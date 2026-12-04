@@ -7,3 +7,12 @@
 - Use: `source ~/miniforge3/bin/activate lerobot312`
 - Note: an unused py3.10 env `lerobot` also exists (failed install); can be deleted.
 - Open: serial port needs dialout group (sudo); second arm not yet plugged in; GitHub CLI now logged in as peterk05 (gh in lerobot312 env).
+
+## 2026-12-04 — OpenVINO / Anomalib env on the same laptop (Arc B390 iGPU, Panther Lake NPU)
+- Followed docs/ERH2026_SETUP.md. Anomalib env in its own venv (separate from lerobot312): `~/anomalib-env` (Python 3.12, uv) with anomalib 2.8.0 [openvino,xpu], torch 2.15.0+xpu, openvino 2026.5.0, nncf 3.5.0.
+  - Install: `uv venv ~/anomalib-env --python 3.12 && VIRTUAL_ENV=~/anomalib-env uv pip install "anomalib[openvino,xpu]==2.8.0" --extra-index-url https://download.pytorch.org/whl/xpu --index-strategy unsafe-best-match`
+  - Gotcha: without the PyTorch XPU index, uv silently falls back to anomalib 2.0.0 with no torch (triton-xpu is not on PyPI).
+- Scratch env `~/ov-env` (system Python 3.14, openvino + nncf + CPU torch) used for the first test; can be deleted.
+- Result: `ov.Core().available_devices` = ['CPU'] only; `torch.xpu.is_available()` = False. Kernel drivers (xe, intel_vpu) and NPU firmware are loaded; user-space GPU/NPU runtimes are missing.
+- CPU baseline: benchmark_app ResNet-50 (1x3x224x224, FP16-compressed IR), `-hint latency`: median 11.4 ms, 85 FPS.
+- Open: Peter must run `sudo bash ~/intel_setup_sudo.sh` (Intel Edge Pack `intel-edge-base-standard`, includes intel-edge-npu and intel-edge-graphics-core) and reboot; then re-check devices and benchmark GPU and NPU.
