@@ -35,3 +35,9 @@
 - Leader wrist_flex fix: servo had a stale multi-turn count (read -3639 with offset 0) -> power-cycled the arm; then homing must be done with wrist_flex halfway between its stops. Final leader wrist_flex range 902-3226.
 - Calibrations stored in Studio DB (~/.local/share/physicalai/data/physicalai.db, project_robots payload). DO NOT recalibrate after recording demos.
 - Next: teleop trial via Studio (Environment -> Dataset -> Start episode).
+
+## 2026-12-05 00:45 — Arm health check + cameras
+- Ports via hub: leader 5C93149332 -> /dev/ttyACM0, follower 5B8E115559 -> /dev/ttyACM1 (Studio matches by serial; port names don't matter). ~/fix_arm_ports.sh = udev rule (1a86:55d3 MODE 0666).
+- Health check: all 12 motors respond, positions within calibrated ranges, EEPROM offsets == Studio-saved calibration.
+- WARNING: follower supply reads 5.4 V (Studio expects >=7 V for follower / 12 V brick). Check power bricks not swapped.
+- Cameras: 2x Intel RealSense D415 (one on USB3 port 4.4.4, one on USB2 port 2.2 -> move to USB3) + built-in HP 5MP. Third external camera not detected.
