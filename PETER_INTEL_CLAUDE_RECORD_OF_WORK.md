@@ -16,3 +16,10 @@
 - Result: `ov.Core().available_devices` = ['CPU'] only; `torch.xpu.is_available()` = False. Kernel drivers (xe, intel_vpu) and NPU firmware are loaded; user-space GPU/NPU runtimes are missing.
 - CPU baseline: benchmark_app ResNet-50 (1x3x224x224, FP16-compressed IR), `-hint latency`: median 11.4 ms, 85 FPS.
 - Open: Peter must run `sudo bash ~/intel_setup_sudo.sh` (Intel Edge Pack `intel-edge-base-standard`, includes intel-edge-npu and intel-edge-graphics-core) and reboot; then re-check devices and benchmark GPU and NPU.
+
+## 2026-12-04 22:10 — Physical AI Studio (organizers' erh2026 branch) on the laptop
+- Cloned open-edge-platform/physical-ai-studio@erh2026 to ~/physical-ai-studio (per docs/ERH2026_SETUP.md).
+- Installed uv (~/.local/bin), Node 22 in conda env `studio-ui`; `uv sync --extra xpu` (backend, Python 3.13, lerobot 0.7) and `npm install` (UI).
+- Running: backend `uv run --extra xpu physicalai-studio serve` (log ~/studio-backend.log, :7860), UI `npm run start` (log ~/studio-ui.log, http://localhost:3000).
+- Intel Edge Pack drivers NOT yet installed: ~/intel_setup_sudo.sh (needs `sudo`, then reboot). Also adds dialout/render/video groups.
+- Arms: only one USB serial (/dev/ttyACM0) seen; motors 1-6 not responding (likely no power supply). Calibration pending.
