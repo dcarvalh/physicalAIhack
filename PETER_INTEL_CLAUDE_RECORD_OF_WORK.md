@@ -23,3 +23,9 @@
 - Running: backend `uv run --extra xpu physicalai-studio serve` (log ~/studio-backend.log, :7860), UI `npm run start` (log ~/studio-ui.log, http://localhost:3000).
 - Intel Edge Pack drivers NOT yet installed: ~/intel_setup_sudo.sh (needs `sudo`, then reboot). Also adds dialout/render/video groups.
 - Arms: only one USB serial (/dev/ttyACM0) seen; motors 1-6 not responding (likely no power supply). Calibration pending.
+
+## 2026-12-04 23:05 — Arm board swap / servo setup troubleshooting
+- Studio servo ID setup failed: "Motor 'gripper' (model 'sts3215') was not found" — scan at all baud rates found no servo -> power/cable/jumper issue on the board side.
+- Board swapped; new board serial 5B8E115559 on /dev/ttyACM0. Port is root:dialout 660 after each replug. ~/intel_setup_sudo.sh was run (intel now in dialout/render; Edge Pack repo added) but needs reboot/re-login to take effect.
+- No Studio robots saved yet; no process holding the port.
+- After reboot: run ~/start_studio.sh (Studio backend + UI). Quick workaround without reboot: `sudo chmod 666 /dev/ttyACM*`.
