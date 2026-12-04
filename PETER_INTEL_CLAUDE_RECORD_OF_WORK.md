@@ -29,3 +29,9 @@
 - Board swapped; new board serial 5B8E115559 on /dev/ttyACM0. Port is root:dialout 660 after each replug. ~/intel_setup_sudo.sh was run (intel now in dialout/render; Edge Pack repo added) but needs reboot/re-login to take effect.
 - No Studio robots saved yet; no process holding the port.
 - After reboot: run ~/start_studio.sh (Studio backend + UI). Quick workaround without reboot: `sudo chmod 666 /dev/ttyACM*`.
+
+## 2026-12-05 00:10 — Both arms calibrated in Physical AI Studio
+- Leader: /dev/ttyACM1 (serial 5C93149332). Follower: /dev/ttyACM0 (serial 5B8E115559, new board).
+- Leader wrist_flex fix: servo had a stale multi-turn count (read -3639 with offset 0) -> power-cycled the arm; then homing must be done with wrist_flex halfway between its stops. Final leader wrist_flex range 902-3226.
+- Calibrations stored in Studio DB (~/.local/share/physicalai/data/physicalai.db, project_robots payload). DO NOT recalibrate after recording demos.
+- Next: teleop trial via Studio (Environment -> Dataset -> Start episode).
