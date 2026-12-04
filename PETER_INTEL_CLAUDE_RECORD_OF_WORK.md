@@ -41,3 +41,8 @@
 - Health check: all 12 motors respond, positions within calibrated ranges, EEPROM offsets == Studio-saved calibration.
 - WARNING: follower supply reads 5.4 V (Studio expects >=7 V for follower / 12 V brick). Check power bricks not swapped.
 - Cameras: 2x Intel RealSense D415 (one on USB3 port 4.4.4, one on USB2 port 2.2 -> move to USB3) + built-in HP 5MP. Third external camera not detected.
+
+## 2026-12-05 00:00 — Edge Pack install failed silently; fix script
+- After the reboot OpenVINO still saw only CPU. Cause: `apt install intel-edge-base-standard` in ~/intel_setup_sudo.sh was refused. On 26.04 it pins Kobuk PPA builds (libigdgmm12 22.10.0, libze1 1.32.0, intel-gsc 1.2.0) that aren't in the Ubuntu archive.
+- Fix: `sudo bash ~/intel_edgepack_fix_sudo.sh` adds the Kobuk snapshot source exactly as Intel's Edge Pack APT page shows for Resolute (snapshot 20260830T100000Z, key 0C0E6AF955CE463C03FC51574D098D70AFBE5E1F), installs Edge Pack, and adds a tmpfiles rule so RAPL energy counters are readable each boot. Dry run (apt -s with that source) resolves: intel-opencl-icd + libze-intel-gpu1 26.27, intel-level-zero-npu/fw/compiler 1.38.0, libze1 1.32.0. Then reboot.
+- Team OpenVINO scripts (device_check, bench, bench_policy, export_patchcore, async_policy, telemetry) copied to ~/openvino-tools; tested with ~/anomalib-env on CPU: ResNet-50 p50 9.9 ms, p99 11.4 ms, cached compile 0.02 s.
