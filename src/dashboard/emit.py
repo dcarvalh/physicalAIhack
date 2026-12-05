@@ -4,6 +4,7 @@
     state("PRESENT", brick=3)                      # light up a state-machine box
     brick(3, "bad", plate="blue", truth="bad", cycle_s=21.4, retries=0, reinspections=1)
     frame(jpeg_bytes)                              # latest camera frame (JPEG bytes), optional
+    sim_frame(jpeg_bytes)                          # latest Isaac Sim render, optional
 
 Everything goes to runs/dashboard/ (gitignored): events.jsonl and live.jpg.
 Inspection verdicts are read straight from runs/inspect/decisions.jsonl (vision.inspector logs them).
@@ -44,9 +45,18 @@ def log(text: str) -> None:
     _write({"type": "log", "text": text})
 
 
+def _jpeg(name: str, jpeg: bytes) -> None:
+    OUT.mkdir(parents=True, exist_ok=True)
+    tmp = OUT / f"{name}.tmp"
+    tmp.write_bytes(jpeg)
+    tmp.replace(OUT / name)
+
+
 def frame(jpeg: bytes) -> None:
     """Latest camera frame as JPEG bytes (e.g. cv2.imencode('.jpg', bgr)[1].tobytes()). Atomic replace."""
-    OUT.mkdir(parents=True, exist_ok=True)
-    tmp = OUT / "live.jpg.tmp"
-    tmp.write_bytes(jpeg)
-    tmp.replace(OUT / "live.jpg")
+    _jpeg("live.jpg", jpeg)
+
+
+def sim_frame(jpeg: bytes) -> None:
+    """Latest Isaac Sim render as JPEG bytes, shown picture-in-picture as the digital twin."""
+    _jpeg("sim.jpg", jpeg)

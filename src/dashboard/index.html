@@ -67,6 +67,12 @@ footer .chip{color:var(--ink3);font-size:12px}
 .cam .now small{display:block;font-size:12px;color:var(--ink2);font-weight:400}
 .cam .bottom .eng{background:#fff}
 .cam .bottom .eng.NPU{background:var(--blue)}
+.pip{position:absolute;right:12px;bottom:12px;width:30%;aspect-ratio:4/3;background:#222;border:2px solid #fff;border-radius:3px;overflow:hidden;cursor:zoom-in;transition:width .25s ease;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.pip.big{width:62%;cursor:zoom-out}
+.pip img,.pip video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.piplbl{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;gap:8px;padding:4px 7px;background:rgba(255,255,255,.94);font-size:11.5px;color:var(--ink);font-weight:500}
+.piplbl span:last-child{color:var(--ink3);font-weight:400}
+.cam .bottom{right:auto}
 .cam .empty{position:absolute;inset:0;display:grid;place-items:center;color:#aab4c0;font-size:13px}
 
 .insp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;flex:1;min-height:0}
@@ -192,6 +198,8 @@ footer .stackline{display:flex;gap:14px}
         <img id="camImg" alt="">
         <div class="empty" id="camEmpty">No frame yet: call dashboard.emit.frame() from the sort loop</div>
         <div class="hud"><span class="pill rec"><span class="dot"></span>Live</span><span class="pill" id="camBrick">brick –</span></div>
+        <div class="pip" id="pip" title="Click to enlarge"><img id="simImg" alt=""><video id="simVid" muted loop autoplay playsinline></video>
+          <div class="piplbl"><span>Isaac Sim twin</span><span id="simKind"></span></div></div>
         <span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span>
         <div class="bottom"><div class="now" id="camState">–<small id="camStateTxt">&nbsp;</small></div><div class="spacer"></div><span id="camEng" class="eng CPU">CPU</span></div>
       </div>
@@ -325,7 +333,7 @@ function renderCam(s){
 }
 
 /* ---------- inspection ---------- */
-const mockCrop = new Image(); mockCrop.src = '/mock/camera.jpg';
+const mockCrop = new Image(); mockCrop.src = 'assets/camera_mock.jpg';
 function jet(v){ // v 0..1 -> rgba heat colour (blue → cyan → yellow → red)
   const stops=[[30,58,138],[34,211,238],[255,204,0],[255,59,48]];
   const x=Math.max(0,Math.min(.999,v))*(stops.length-1), i=Math.floor(x), f=x-i;
@@ -421,7 +429,7 @@ function renderDevices(s){
     <td><span class="eng ${d}">${d==='GPU'?'iGPU':d}</span>${s.devices.switchable && d!==act ? `<button class="devbtn" data-d="${d}">switch</button>`:''}${d===act?'<span class="live">in use</span>':''}</td>
     <td>${fmt(r.p50_ms,1)}</td><td>${fmt(r.p99_ms,1)}</td><td>${fmt(r.mj,0)}</td>
     <td style="text-align:left">${r.mj?`<div class="hb" style="width:${Math.max(2,r.mj/maxmj*100)}%"></div>`:""}</td></tr>`).join('');
-  document.querySelectorAll('.devbtn').forEach(b=>b.onclick=()=>fetch('/api/device?d='+b.dataset.d,{method:'POST'}));
+  document.querySelectorAll('.devbtn').forEach(b=>b.onclick=()=>setDevice(b.dataset.d));
   const cpu = T.CPU||{}, npu = T.NPU||{};
   $('devNote').innerHTML = cpu.mj && npu.mj ? `NPU uses <b>${(cpu.mj/npu.mj).toFixed(0)}× less energy</b> per inspection than CPU${s.source==='mock'?' (simulated numbers)':''}`
     : 'Run OpenVINO bench.py on the PatchCore IR to fill this table';
@@ -506,20 +514,115 @@ function render(s){
   src.className = 'pill' + (s.source==='mock' ? ' mock' : '');
   $('srcTxt').textContent = s.source==='mock' ? 'Mock data' : 'Live from robot';
   const d = new Date(s.now*1000); $('clock').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-  renderSM(s); renderCam(s); renderInspection(s); renderKPIs(s); renderDevices(s); renderTelemetry(s);
+  renderSM(s); renderCam(s); renderSim(s); renderInspection(s); renderKPIs(s); renderDevices(s); renderTelemetry(s);
   scoreChart($('scores'), s.scores||[]); renderPlates(s);
 }
 
-/* ---------- transport: SSE, falls back to polling ---------- */
+
+/* ---------- Isaac Sim twin (picture in picture) ---------- */
+$('pip').onclick = () => $('pip').classList.toggle('big');
+let simShown = '', simFailed = new Set();
+function renderSim(s){
+  let url = s.sim_url, kind = s.sim_kind || 'placeholder';
+  if(url && simFailed.has(url)){ url = 'assets/isaac_overhead_mock.jpg'; kind = 'placeholder'; }
+  $('pip').style.display = url ? '' : 'none';
+  if(!url) return;
+  $('simKind').textContent = {frame:'live', video:'recorded episode', placeholder:'reference render'}[kind] || '';
+  const vid = $('simVid'), img = $('simImg');
+  if(kind === 'video'){
+    img.style.display='none'; vid.style.display='';
+    if(simShown !== url){ simShown = url; vid.onerror = () => { simFailed.add(url); last && renderSim(last); }; vid.src = url; vid.play().catch(()=>{}); }
+  } else {
+    vid.style.display='none'; if(!vid.paused) vid.pause(); img.style.display='';
+    if(kind === 'frame'){ const im = new Image(); im.onload = ()=>{img.src = im.src}; im.src = url+'?t='+Date.now(); }
+    else if(simShown !== url){ simShown = url; img.src = url; }
+  }
+}
+
+/* ---------- static mode: the same mock session, in the browser (GitHub Pages, file://) ---------- */
+function rng(seed){ return () => { seed = (seed*1664525 + 1013904223) % 4294967296; return seed/4294967296; }; }
+function JSMock(){
+  const STATES=['HOME','PRESENT','FREEZE','INSPECT','UNROTATE','PLACE','RETURN'];
+  const DEV={HOME:'CPU',PRESENT:'GPU',FREEZE:'CPU',INSPECT:'NPU',UNROTATE:'CPU',PLACE:'GPU',RETURN:'CPU'};
+  const TXT={HOME:'Move to start pose',PRESENT:'Policy picks a brick',FREEZE:'Hold pose',INSPECT:'Rotate + PatchCore',UNROTATE:'Undo wrist roll',PLACE:'Policy places on plate',RETURN:'Back home, log brick'};
+  const DUR={HOME:1.6,PRESENT:5.5,FREEZE:.6,INSPECT:3.2,UNROTATE:.8,PLACE:4.6,RETURN:2.0};
+  const BENCH={CPU:[41.8,58.3,1460],GPU:[6.4,8.9,182],NPU:[9.7,11.2,74]};
+  const r = rng(7), U=(a,b)=>a+(b-a)*r(), G=(m,sd)=>m+sd*Math.sqrt(-2*Math.log(r()+1e-9))*Math.cos(2*Math.PI*r());
+  const S = {device:'NPU', bricks:[], scores:[], states:[], watts:[], temps:[], temp:52, log:[], n:1, heat:{x:.5,y:.5,r:.18}, inspection:null, lastTick:0};
+  const now = () => Date.now()/1000, hhmmss = () => new Date().toTimeString().slice(0,8);
+  function tick(st){
+    let base = 6.5 + (DEV[st]==='GPU'?9:0); if(st==='INSPECT') base += {CPU:14,GPU:6,NPU:1.8}[S.device];
+    const w = base + G(0,.6); S.temp += (40 + w*1.6 - S.temp)*.05 + G(0,.15);
+    S.watts = [...S.watts, +w.toFixed(2)].slice(-120); S.temps = [...S.temps, +S.temp.toFixed(1)].slice(-120);
+  }
+  function inspect(uncertain){
+    const sc = uncertain ? .5+U(-.045,.045) : Math.min(1.2, Math.max(.05, S.truth==='bad' ? G(.8,.09) : G(.29,.07)));
+    let out = Math.abs(sc-.5)<.05 ? 'uncertain' : sc>=.5 ? 'bad' : 'good';
+    if(!uncertain && r()<.04) out = out==='bad'?'good':'bad';
+    const [p50] = BENCH[S.device], ms = +(p50*U(.92,1.15)).toFixed(2), cls = +(p50*.22*U(.9,1.1)).toFixed(2);
+    let pd = out==='bad'?.93:out==='good'?.05:.55; pd = Math.min(.99, Math.max(.01, pd+U(-.04,.04)));
+    const reason = {bad:`anomalous and classifier says defect (${pd.toFixed(2)})`, good:`normal and classifier says good (${(1-pd).toFixed(2)})`, uncertain:`anomaly score ${sc.toFixed(3)} within 0.05 of threshold 0.500`}[out];
+    S.inspection = {brick:`brick_${String(S.n).padStart(2,'0')}`, outcome:out, route:out==='good'?'good':'bad', score:+sc.toFixed(4), threshold:.5, uncertain_band:.05,
+      probabilities:{good:+(1-pd).toFixed(3), defect:+pd.toFixed(3)}, reason, latency_ms:{patchcore:ms, classifier:cls}, device:{patchcore:S.device, classifier:S.device},
+      ms:+(ms+cls).toFixed(2), heat:{...S.heat, k:Math.max(.05, Math.min(1, (sc-.15)/.75))}, image_url:null, time:hhmmss()};
+    S.scores = [...S.scores, {s:+sc.toFixed(4), o:out, th:.5}].slice(-40);
+  }
+  function newBrick(t){
+    S.truth = r()<.4?'bad':'good'; S.retry = r()<.15; S.unc = r()<.18; S.plan = [];
+    for(const st of STATES){ let d = DUR[st]*U(.85,1.2);
+      if(st==='PRESENT' && S.retry) S.plan.push(['PRESENT', d*.8, 'missed grasp, retry 1'], ['HOME', 1.2, 'retry']);
+      if(st==='INSPECT' && S.unc){ S.plan.push(['INSPECT', d*.6, 'score in uncertain band: one more view']); d *= .7; }
+      S.plan.push([st, d, '']); }
+    S.start = t; S.idx = -1; S.heat = {x:U(.3,.7), y:U(.3,.7), r:U(.12,.22)};
+  }
+  const t0 = now();
+  for(let i=0;i<11;i++){ S.truth = r()<.4?'bad':'good'; S.n = i+1; const re = r()<.15; if(re) inspect(true); inspect(false);
+    const v = S.inspection.route, cyc = +(Object.values(DUR).reduce((a,b)=>a+b)*U(.95,1.25)+(re?2.5:0)).toFixed(1);
+    S.bricks.push({t:t0-(11-i)*18.5, brick:i+1, verdict:v, plate:v==='good'?'green':'blue', truth:S.truth, cycle_s:cyc, retries:+(r()<.12), reinspections:+re, energy_j:+(cyc*U(13.5,16.5)).toFixed(1)}); }
+  S.n = 12; newBrick(t0);
+  const seq = STATES.flatMap(st => Array(Math.max(1, Math.round(DUR[st]*2))).fill(st));
+  for(let k=0;k<120;k++) tick(seq[k%seq.length]);
+  this.setDevice = d => { S.device = d; S.log.push(`${hhmmss()}  PatchCore moved to ${d} (recompiled from cache)`); };
+  this.snapshot = () => {
+    const t = now(), el = t - S.start; let acc = 0, idx = 0, done = true;
+    for(idx=0; idx<S.plan.length; idx++){ if(el < acc + S.plan[idx][1]){ done = false; break; } acc += S.plan[idx][1]; }
+    if(done){ const v = S.inspection ? S.inspection.route : 'good';
+      S.bricks.push({t, brick:S.n, verdict:v, plate:v==='good'?'green':'blue', truth:r()>.03?S.truth:(v==='bad'?'good':'bad'), cycle_s:+el.toFixed(1), retries:+S.retry, reinspections:+S.unc, energy_j:+(S.watts.slice(-Math.round(el*2)).reduce((a,b)=>a+b,0)/2).toFixed(1)});
+      S.log.push(`${hhmmss()}  brick ${String(S.n).padStart(2,'0')} -> ${v} plate (${v==='good'?'green':'blue'}), ${el.toFixed(1)} s`);
+      S.n++; newBrick(t); idx = 0; acc = 0; }
+    if(idx !== S.idx){ const [st,,note] = S.plan[idx]; S.idx = idx; S.states.push([st, S.start+acc]); if(note) S.log.push(`${hhmmss()}  ${st}: ${note}`); if(st==='INSPECT') inspect(!!note); }
+    const [st, d, note] = S.plan[S.idx];
+    if(t - S.lastTick >= .5){ S.lastTick = t; tick(st); }
+    const npu = st==='INSPECT' && S.device==='NPU' ? 88 : U(0,3), gpu = (DEV[st]==='GPU'?72:4) + (st==='INSPECT' && S.device==='GPU'?40:0);
+    return {source:'mock', now:t, states:STATES, state_device:DEV, state_text:TXT,
+      state:{current:st, since:S.start+acc, duration:d, brick:S.n, note, recent:S.states.slice(-40)},
+      inspection:S.inspection, scores:S.scores,
+      devices:{table:Object.fromEntries(Object.entries(BENCH).map(([k,v])=>[k,{p50_ms:v[0],p99_ms:v[1],mj:v[2],model:'patchcore'}])), active:S.device, switchable:true},
+      telemetry:{watts:S.watts.at(-1), temp_c:S.temps.at(-1), npu_pct:+npu.toFixed(1), gpu_pct:+Math.min(99, gpu+U(-3,3)).toFixed(1), gpu_mhz:2050, throttles:0, history:S.watts, temp_history:S.temps},
+      bricks:S.bricks.slice(-200), log:S.log.slice(-8), camera_url:'assets/camera_mock.jpg',
+      sim_url: STATIC_SIM, sim_kind: STATIC_SIM.endsWith('.mp4') ? 'video' : 'placeholder'};
+  };
+}
+const STATIC_SIM = '../videos/isaac_episode.mp4';  // docs/videos/ next to docs/dashboard/ on GitHub Pages
+let mock = null;
+function setDevice(d){ if(mock) mock.setDevice(d); else fetch('/api/device?d='+d,{method:'POST'}); }
+function runStatic(){
+  mock = new JSMock();
+  const step = () => { try{ render(mock.snapshot()); }catch(e){ console.error(e); } };
+  step(); setInterval(step, 500);
+}
+
+/* ---------- transport: SSE from server.py, else the in-browser mock ---------- */
 function connect(){
   const es = new EventSource('/events');
   es.onmessage = e => { try{ render(JSON.parse(e.data)); }catch(err){ console.error(err); } };
   es.onerror = () => { $('src').className='pill off'; $('srcTxt').textContent='Reconnecting'; };
 }
-connect();
+if(location.protocol === 'file:' || new URLSearchParams(location.search).has('static')) runStatic();
+else fetch('/api/state', {cache:'no-store'}).then(r => { if(!r.ok) throw 0; return r.json(); }).then(j => { if(!j || !j.states) throw 0; render(j); connect(); }).catch(runStatic);
 window.addEventListener('resize', ()=> { lastHeatKey=''; last && render(last); });
 document.addEventListener('keydown', e => { // 1/2/3 = CPU/iGPU/NPU (mock rehearsal of the device-switch moment)
-  const d = {'1':'CPU','2':'GPU','3':'NPU'}[e.key]; if(d && last && last.devices.switchable) fetch('/api/device?d='+d,{method:'POST'});
+  const d = {'1':'CPU','2':'GPU','3':'NPU'}[e.key]; if(d && last && last.devices.switchable) setDevice(d);
 });
 </script>
 </body>

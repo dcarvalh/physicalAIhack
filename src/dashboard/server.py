@@ -11,6 +11,8 @@ Reads (all under runs/, all optional, re-read twice a second):
     runs/telemetry-*.csv          power / temperature / NPU+iGPU busy from openvino telemetry.py
     runs/bench/bench-*.json       per-device ms and mJ from openvino bench.py
     runs/bench_inspect.json       per-device ms from vision.bench_inspect
+    runs/dashboard/sim.jpg        latest Isaac Sim frame from dashboard.emit.sim_frame, else
+    docs/videos/isaac*.mp4        newest Isaac Sim recording (make one with src/dashboard/sim_video.py)
 """
 from __future__ import annotations
 
@@ -70,6 +72,19 @@ def fnum(v):
         return None if math.isnan(f) else f
     except (TypeError, ValueError):
         return None
+
+
+VIDEOS = ROOT / "docs" / "videos"
+
+
+def sim_source(mock: bool = False) -> dict:
+    """Isaac Sim twin for the picture-in-picture: a live frame, else the newest recorded Isaac video."""
+    if not mock and (RUNS / "dashboard/sim.jpg").exists():
+        return {"sim_url": "/runs/dashboard/sim.jpg", "sim_kind": "frame"}
+    vids = sorted(VIDEOS.glob("isaac*.mp4"), key=lambda p: p.stat().st_mtime)
+    if vids:
+        return {"sim_url": f"/videos/{vids[-1].name}", "sim_kind": "video"}
+    return {"sim_url": "assets/isaac_overhead_mock.jpg", "sim_kind": "placeholder"}
 
 
 # ----------------------------------------------------------------------------------------- live data
@@ -168,6 +183,7 @@ class Live:
             "bricks": bricks[-200:],
             "log": [e.get("text") for e in events if e.get("type") == "log"][-8:],
             "camera_url": "/runs/dashboard/live.jpg" if live_jpg.exists() else None,
+            **sim_source(),
         }
 
 
@@ -337,7 +353,8 @@ class Mock:
                           "throttles": 0, "history": self.watts, "temp_history": self.temps},
             "bricks": self.bricks[-200:],
             "log": self.log[-8:],
-            "camera_url": "/mock/camera.jpg",
+            "camera_url": "assets/camera_mock.jpg",
+            **sim_source(mock=True),
         }
 
 
@@ -404,8 +421,13 @@ def make_handler(app: App):
                         time.sleep(0.5)
                 except (BrokenPipeError, ConnectionResetError):
                     return
-            if u.path == "/mock/camera.jpg":
-                return self._file(ROOT / "docs/inspect_pose/snap_32_annot.jpg")
+            if u.path.startswith("/assets/"):
+                p = (HERE / u.path.lstrip("/")).resolve()
+                return self._file(p) if p.is_relative_to(HERE / "assets") else self._send(404, b"not found", "text/plain")
+            if u.path.startswith("/videos/"):  # Isaac Sim recordings checked in under docs/videos
+                p = (VIDEOS / u.path[len("/videos/"):]).resolve()
+                ok = p.suffix.lower() in (".mp4", ".webm") and p.is_relative_to(VIDEOS)
+                return self._file(p) if ok else self._send(404, b"not found", "text/plain")
             if u.path.startswith("/runs/"):  # only images under runs/dashboard and runs/inspect
                 p = (ROOT / u.path.lstrip("/")).resolve()
                 ok = p.suffix.lower() in (".jpg", ".jpeg", ".png") and any(

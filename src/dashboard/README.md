@@ -14,12 +14,28 @@ With no files under `runs/` it shows mock data with an orange **MOCK DATA** badg
 In mock mode, keys `1` `2` `3` (or the "use" buttons) move PatchCore to CPU / iGPU / NPU to rehearse the
 device-switch moment.
 
+## On GitHub (no laptop needed)
+
+`docs/dashboard/` is a copy that runs the mock session in the browser, with no server. Rebuild it after
+changing the page: `python src/dashboard/build_static.py`, then commit `docs/dashboard/`.
+GitHub Pages (repo owner, once): Settings → Pages → Deploy from a branch → `main`, `/docs`.
+Then it lives at https://dcarvalh.github.io/physicalAIhack/dashboard/.
+
+## Isaac Sim twin
+
+The camera panel has a picture-in-picture of the Isaac Sim station (click it to enlarge). It shows, in order:
+`runs/dashboard/sim.jpg` from `emit.sim_frame(jpeg)` (live render), else the newest `docs/videos/isaac*.mp4`
+(recorded episode), else a reference render. To make the video from a collected episode:
+`python src/dashboard/sim_video.py captures/<run>/episode-XXXX.h5` → `docs/videos/isaac_episode.mp4`
+(the only folder where .gitignore lets videos in; keep it small).
+
 ## Where each panel gets its data
 
 | Panel | Source | Written by |
 |---|---|---|
 | Control loop, cycle time, recoveries, plates, accuracy | `runs/dashboard/events.jsonl` | `dashboard.emit.state()` / `brick()` from the sort loop |
 | Live camera | `runs/dashboard/live.jpg` | `dashboard.emit.frame(jpeg_bytes)` |
+| Isaac Sim twin | `runs/dashboard/sim.jpg`, else `docs/videos/isaac*.mp4` | `dashboard.emit.sim_frame()`, `sim_video.py` |
 | Inspection verdict, heatmap, score chart, latency | `runs/inspect/decisions.jsonl` + heatmap JPEGs | `vision.inspector` (already logs every decision) |
 | Package power, temperature, NPU / iGPU busy, energy per brick | newest `runs/telemetry-*.csv` | OpenVINO `telemetry.py` |
 | Engine benchmark (p50 / p99 ms, mJ) | newest `runs/bench/bench-*.json`, else `runs/bench_inspect.json` | OpenVINO `bench.py models/patchcore/model.xml`, `vision.bench_inspect` |

@@ -16,5 +16,6 @@ Files under `runs/dashboard/` (gitignored), written with `src/dashboard/emit.py`
   - `{"type":"brick","brick":..,"verdict":"good|bad","plate":"green|blue","truth":"good|bad"|null,"cycle_s":float,"retries":int,"reinspections":int,"policy_ms":float|null}` ← `emit.brick()`
   - `{"type":"log","text":str}` ← `emit.log()`
 - `live.jpg`: latest camera frame ← `emit.frame(jpeg_bytes)` (atomic replace).
+- `sim.jpg`: latest Isaac Sim render ← `emit.sim_frame(jpeg_bytes)`; without it the dashboard plays the newest `docs/videos/isaac*.mp4` (make one with `src/dashboard/sim_video.py EPISODE.h5`).
 The dashboard also reads `runs/inspect/decisions.jsonl` (vision.inspector), `runs/telemetry-*.csv` and `runs/bench/bench-*.json` as they are.
 Server: `python src/dashboard/server.py`, http://localhost:8765. Owner: Peter.

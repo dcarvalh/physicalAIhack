@@ -278,3 +278,7 @@
 
 ## 2026-12-05 ~18:35 CET: Dashboard restyled (Peter's ask: white, Intel blue, professional)
 - src/dashboard/index.html: white panels on light grey, solid Intel-blue (#0068B5) header bar, flat (no glows/gradients), monospace figures, sentence-case labels. Mock demo video + screenshot in project files (dashboard/).
+
+## 2026-12-05 ~19:05 CET: Dashboard on GitHub + Isaac Sim twin
+- Static copy in docs/dashboard/ (mock session runs in the browser, no server; `python src/dashboard/build_static.py` to rebuild). Needs GitHub Pages on (owner: Settings → Pages → main, /docs) → https://dcarvalh.github.io/physicalAIhack/dashboard/. Claude can't enable Pages (not admin, API blocked).
+- Isaac Sim picture-in-picture in the camera panel: live `emit.sim_frame()` → newest docs/videos/isaac*.mp4 (new `src/dashboard/sim_video.py EPISODE.h5`) → reference render (old sim look, from camera-views.jpg). Open: no current Isaac episode video in the repo yet (Michal's captures).
