@@ -1,0 +1,172 @@
+"""Master control loop: check everything, then run the sort cycle (src/vla/sort_cycle.py, Mike) on the arm.
+
+  python3 src/vla/sort_master.py                       # DRY RUN (default): all checks + sort_cycle --dry-run, nothing moves
+  python3 src/vla/sort_master.py --real --hand-pick    # real: brick handed in at the inspect pose (no pick model)
+  python3 src/vla/sort_master.py --real --bricks 3     # real: SmolVLA pick + PatchCore + SmolVLA place, 3 bricks
+
+It re-runs itself with Studio's venv Python (physicalai, lerobot, openvino). Run it from the main checkout
+(~/physicalAIhack): models/ and data/ are not in git. A failed check stops it before anything is opened.
+--real also locks the cameras (src/vla/lock_cameras.sh) and waits for you to type "go" before the arm moves.
+Stop at any time: Ctrl+C or `touch src/vla/STOP` (the arm holds its pose, torque stays on).
+Everything after `--` goes to sort_cycle.py unchanged, e.g. `-- --place-timeout 30`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import glob
+import json
+import os
+import subprocess
+import sys
+import urllib.request
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
+STUDIO_PY = Path.home() / "physical-ai-studio/application/backend/.venv/bin/python"
+if Path(sys.executable).resolve() != STUDIO_PY.resolve() and STUDIO_PY.exists():
+    os.execv(str(STUDIO_PY), [str(STUDIO_PY), "-I", __file__, *sys.argv[1:]])
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent))
+
+MODELS = Path.home() / ".local/share/physicalai/models"
+PLACE_ID = "cee317ce-d36e-421a-84d5-c0b5e4ab2abb"   # smolvla_place_2cam_v1 (green + blue by task text)
+PICK_ID = "8a4d0568-99a6-4d08-97e7-2f7dbe269040"    # smolvla_pick_2cam_v1 ("pick up a brick")
+FOLLOWER_SERIAL = "5B8E115559"
+SIDE_D415 = "243722061698"
+# The box PatchCore was trained on (vision.prepare --box 470 75 440 440, 5 Dec): it reproduces the training
+# crops exactly; [420, 30] differs by ~29 grey levels per pixel.
+TRAINED_CROP = [470, 75, 440, 440]
+DASHBOARD = "http://localhost:8765"
+
+results: list[tuple[str, str, str]] = []   # (status, check, detail)
+
+
+def check(status: str, name: str, detail: str = "") -> None:
+    results.append((status, name, detail))
+    print(f"  [{status:4}] {name}" + (f": {detail}" if detail else ""), flush=True)
+
+
+def holders(dev: str) -> list[str]:
+    """Processes with `dev` open, as 'pid cmd'."""
+    real, out = os.path.realpath(dev), []
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            if any(os.path.realpath(f"/proc/{pid}/fd/{fd}") == real for fd in os.listdir(f"/proc/{pid}/fd")):
+                cmd = Path(f"/proc/{pid}/cmdline").read_bytes().replace(b"\0", b" ").decode(errors="ignore")
+                out.append(f"{pid} {cmd[:70]}")
+        except (PermissionError, FileNotFoundError, ProcessLookupError):
+            pass
+    return out
+
+
+def run_checks(a) -> None:
+    print("\n== software", flush=True)
+    check("OK" if Path(sys.executable).resolve() == STUDIO_PY.resolve() else "FAIL", "Python",
+          str(sys.executable))
+    if ".claude/worktrees" in str(ROOT):
+        check("WARN", "checkout", f"{ROOT} is a worktree; models/ and data/ live in the main checkout")
+    exports = [("place model", PLACE_ID)] + ([] if a.hand_pick else [("pick model", PICK_ID)])
+    for name, mid in exports:
+        p = MODELS / mid / "exports/openvino"
+        ok = (p / "smolvla.xml").exists() and (p / "manifest.json").exists()
+        check("OK" if ok else "FAIL", name, str(p) if ok else f"missing {p}")
+    if a.hand_pick:
+        check("OK", "pick", "by hand (--hand-pick): arm waits open at the inspect pose, Enter = go")
+
+    from vision import config as vconfig
+    vcfg = vconfig.load()
+    pc = vconfig.path(vcfg["models"]["patchcore"])
+    if (pc / "model.xml").exists():
+        md = json.loads((pc / "metadata.json").read_text()) if (pc / "metadata.json").exists() else {}
+        check("OK", "PatchCore", f"{pc} on {vcfg['models']['device']}, per-view threshold {md.get('threshold', '?')}")
+    else:
+        check("FAIL", "PatchCore", f"no {pc}/model.xml (run from the main checkout, or train it)")
+    cls = vcfg["models"].get("classifier") or ""
+    on = bool(cls) and (vconfig.path(cls) / "classifier.json").exists()
+    check("OK", "classifier", f"ON ({cls})" if on else "off: PatchCore only")
+
+    crop = json.loads((HERE / "poses.json").read_text())["inspection_crop_xywh_1280x720"]
+    check("OK" if crop == TRAINED_CROP else "FAIL", "inspection crop",
+          f"poses.json {crop}" + ("" if crop == TRAINED_CROP else f", PatchCore was trained on {TRAINED_CROP}"))
+
+    print("\n== hardware (read only: nothing is opened for streaming or moved)", flush=True)
+    ports = glob.glob(f"/dev/serial/by-id/*{FOLLOWER_SERIAL}*")
+    if not ports:
+        check("FAIL", "follower arm", f"USB serial {FOLLOWER_SERIAL} not connected")
+    else:
+        h = holders(ports[0])
+        check("FAIL" if h else "OK", "follower arm",
+              f"{os.path.realpath(ports[0])} " + (f"HELD BY {h} (close the Studio session)" if h else "free"))
+    from run_policy import OVERHEAD_USB_SERIAL, WRIST_USB_SERIAL, find_color_node
+    for name, serial in (("overhead camera", OVERHEAD_USB_SERIAL), ("wrist camera", WRIST_USB_SERIAL)):
+        try:
+            node = find_color_node(serial, name)
+        except SystemExit as e:
+            check("FAIL", name, str(e))
+            continue
+        h = holders(node)
+        check("FAIL" if h else "OK", name, f"{node} " + (f"HELD BY {h}" if h else "free"))
+    try:
+        import pyrealsense2 as rs
+        serials = [d.get_info(rs.camera_info.serial_number) for d in rs.context().query_devices()]
+        check("OK" if SIDE_D415 in serials else "FAIL", "side D415 (inspection)",
+              "connected" if SIDE_D415 in serials else f"{SIDE_D415} not found (found {serials})")
+    except Exception as e:  # noqa: BLE001
+        check("FAIL", "side D415 (inspection)", f"librealsense: {e}")
+
+    print("\n== run", flush=True)
+    stop = HERE / "STOP"
+    check("WARN" if stop.exists() else "OK", "STOP file", "exists (sort_cycle removes it at start)" if stop.exists()
+          else "none")
+    try:
+        urllib.request.urlopen(DASHBOARD, timeout=1)
+        check("OK", "dashboard", f"{DASHBOARD} is up")
+    except Exception:  # noqa: BLE001
+        check("WARN", "dashboard", f"not running; optional: python3 src/dashboard/server.py, then {DASHBOARD}")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--real", action="store_true", help="really run the arm (default: dry run, nothing moves)")
+    ap.add_argument("--hand-pick", action="store_true", help="no pick model: hand the brick in")
+    ap.add_argument("--bricks", type=int, default=1, help="bricks to sort (0 = until Ctrl+C / STOP); default 1")
+    ap.add_argument("--views", type=int, default=4, help="wrist angles to inspect (sort_cycle default 4)")
+    ap.add_argument("--device", default="GPU", help="OpenVINO device for both policies (GPU = iGPU)")
+    argv = sys.argv[1:]
+    extra = argv[argv.index("--") + 1:] if "--" in argv else []
+    a = ap.parse_args(argv[:argv.index("--")] if "--" in argv else argv)
+
+    print(f"sort master: {'REAL RUN' if a.real else 'DRY RUN (nothing moves)'} from {ROOT}", flush=True)
+    run_checks(a)
+    fails = [r for r in results if r[0] == "FAIL"]
+
+    cmd = [sys.executable, "-I", str(HERE / "sort_cycle.py"), "--place-model", str(MODELS / PLACE_ID / "exports/openvino"),
+           "--bricks", str(a.bricks), "--views", str(a.views), "--policy-device", a.device]
+    cmd += ["--hand-pick"] if a.hand_pick else ["--pick-model", str(MODELS / PICK_ID / "exports/openvino")]
+    cmd += extra
+    env = {**os.environ, "PYTHONPATH": str(HERE.parent)}
+
+    print("\n== sort_cycle settings (its own dry run)", flush=True)
+    subprocess.call([*cmd, "--dry-run"], cwd=ROOT, env=env)
+
+    print(f"\n{len(results) - len(fails)} of {len(results)} checks OK or WARN, {len(fails)} FAILED.", flush=True)
+    if fails:
+        sys.exit("Not running: fix the FAILED checks above first.")
+    if not a.real:
+        print("Dry run done. Nothing was opened or moved. Real run: add --real.", flush=True)
+        return
+
+    print("\n== locking cameras (src/vla/lock_cameras.sh)", flush=True)
+    subprocess.call(["bash", str(HERE / "lock_cameras.sh")])
+    plan = "hand-fed brick" if a.hand_pick else "SmolVLA pick"
+    print(f"\nTHE ARM WILL MOVE: {a.bricks or 'unlimited'} brick(s), {plan} -> {a.views}-view PatchCore -> "
+          "SmolVLA place (green = good, blue = defect).\nStop: Ctrl+C or `touch src/vla/STOP`.", flush=True)
+    if input('Type "go" to start: ').strip().lower() != "go":
+        sys.exit("Not started.")
+    sys.exit(subprocess.call(cmd, cwd=ROOT, env=env))
+
+
+if __name__ == "__main__":
+    main()

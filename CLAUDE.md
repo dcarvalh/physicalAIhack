@@ -34,6 +34,33 @@ Only humans edit this file (`CLAUDE.md`).
 
 Known Studio bugs and workarounds live in `docs/STUDIO_BUGS.md`. Read it before debugging Studio, and when you find a new Studio bug, add it there (symptom, cause, workaround, who and when) and push.
 
+## Sort cycle: what we are doing (master control loop)
+
+Added at the robot-laptop human's request, 5 Dec 2026.
+
+**Goal:** the SO-101 sorts Duplo bricks on its own: pick a brick, show it to the side camera, decide good or defect, put it on the green (good) or blue (defect) plate, repeat.
+
+**One program runs it all**, with no Studio at run time: `src/vla/sort_cycle.py` (Mike). Studio is only for recording, training (Modal) and exporting models.
+
+| Phase | What | How |
+|---|---|---|
+| PRESENT | pick a brick | SmolVLA pick model `8a4d0568…`, task "pick up a brick" (or `--hand-pick`: a human hands the brick in) |
+| FREEZE | lift it to the inspection pose | script |
+| INSPECT | turn the wrist, photo per view from the side D415 | PatchCore (good bricks only), worst view decides |
+| UNROTATE | settle on the place start pose, from below | script |
+| PLACE | put it on the plate | SmolVLA place model `cee317ce…`, task "place the brick on the green plate" / "... blue plate" |
+| RETURN | back to the start pose | script |
+
+**Run it with the master script**, from the main checkout on the robot laptop. It checks the Python env, the models, PatchCore, the crop box, the arm and the cameras (nothing held by Studio), then starts `sort_cycle.py`:
+
+```bash
+python3 src/vla/sort_master.py                      # dry run (default): checks only, nothing moves
+python3 src/vla/sort_master.py --real --hand-pick   # real, brick handed in (Enter = go)
+python3 src/vla/sort_master.py --real --bricks 3    # real, full cycle with the pick model
+```
+
+Rules: the arm moves only with `--real`, and only after the human types `go`. Stop with Ctrl+C or `touch src/vla/STOP` (the arm holds its pose). Optional live view: `python3 src/dashboard/server.py` → http://localhost:8765. Plan and status page: https://claude.ai/artifact/EwiEoJZmpY2aDD7ZwajE3E. How each model was run and checked on the arm: `docs/PLACE_RUN_HANDOFF.md`. Never run a model through a Studio session without the wrong-arm check (`docs/STUDIO_BUGS.md` #1).
+
 ## SO-101 SAGE capture
 
 Use `src/data-collect/sage_record.py --stable-station` to select the team's two arms by USB serial and load the checked-in motor calibrations. Follow the [SAGE station guide](src/data-collect/SAGE-GAPONET.md#record-on-the-robot-station).

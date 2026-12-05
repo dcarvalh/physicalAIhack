@@ -13,11 +13,12 @@
     98.0
   ],
   "inspection_crop_xywh_1280x720": [
-    420,
-    30,
+    470,
+    75,
     440,
     440
   ],
+  "_note_crop": "crop = the box PatchCore was trained on (vision.prepare --box 470 75 440 440, 5 Dec ~18:00; every brick of the 300 photos fits it). Checked 5 Dec 19:15: it reproduces the training crops exactly; the old [420, 30] differs by ~29 grey levels per pixel.",
   "_note_home": "home = the leader's folded rest pose (Peter, 2026-12-05 ~12:00): stable under gravity, so the leader does not drop when its torque is released after a reset.",
   "home": {
     "shoulder_pan": -2.8,

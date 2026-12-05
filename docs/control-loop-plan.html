@@ -60,13 +60,13 @@ pre{background:var(--panel);padding:12px 14px;border-radius:6px;font-size:13.5px
 <header class="band">
 <div class="wrap">
 <h1>The one-program sort cycle is built: Mike's sort_cycle.py</h1>
-<p class="lede">One process opens the follower and the cameras once, keeps the pick and place models loaded, and runs pick, inspect and place in a loop. Studio is not used at run time. Mike wrote it as <code>src/vla/sort_cycle.py</code>: a hand-written 30 Hz loop on LeRobot's follower driver, not the <code>RobotRuntime</code> we first proposed. It reuses the scripts we already tested on the arm. <b>Fix the inspection crop box before trusting a verdict.</b></p>
+<p class="lede">One process opens the follower and the cameras once, keeps the pick and place models loaded, and runs pick, inspect and place in a loop. Studio is not used at run time. Mike wrote it as <code>src/vla/sort_cycle.py</code>: a hand-written 30 Hz loop on LeRobot's follower driver, not the <code>RobotRuntime</code> we first proposed. It reuses the scripts we already tested on the arm. <b>Start it with the master script, <code>src/vla/sort_master.py</code></b>: it checks everything first, and the arm moves only after you type "go".</p>
 <div class="status">
-<span class="ok">Place model runs on the arm (green and blue, 5 Dec)</span>
-<span class="ok">Loop built, dry run passes</span>
-<span class="todo">Not yet run on the arm</span>
-<span class="todo">Crop box doesn't match PatchCore training</span>
-<span class="todo">Pick model still training (use --hand-pick)</span>
+<span class="ok">Place model runs on the arm (green and blue)</span>
+<span class="ok">Pick model grasped and lifted a brick on the arm</span>
+<span class="ok">Crop box fixed to match PatchCore</span>
+<span class="ok">Master script dry run: 13 of 13 checks pass</span>
+<span class="todo">Full loop not yet run on the arm</span>
 </div>
 </div>
 </header>
@@ -168,7 +168,7 @@ pre{background:var(--panel);padding:12px 14px;border-radius:6px;font-size:13.5px
 <tr><th>Loop</th><td data-l="Plan">physicalai <code>RobotRuntime</code> + a SortCycle source</td><td data-l="sort_cycle.py" class="diff">hand-written loop on LeRobot's follower</td></tr>
 <tr><th>Arm</th><td data-l="Plan">opened once, by serial</td><td data-l="sort_cycle.py" class="same">same</td></tr>
 <tr><th>Models</th><td data-l="Plan">both loaded, each only its own cameras</td><td data-l="sort_cycle.py" class="same">same</td></tr>
-<tr><th>Running a model</th><td data-l="Plan">chunk queue with smoothing, as in Studio's place runs</td><td data-l="sort_cycle.py" class="diff">predict, run 25 of 50 actions, predict again; no command during the ~62 ms prediction, no blending</td></tr>
+<tr><th>Running a model</th><td data-l="Plan">as in Studio's place runs: predict 50 actions, play 25, predict again (a ~62 ms pause each time), then blend into the new plan over 5 ticks</td><td data-l="sort_cycle.py" class="diff">same predict, play 25, pause; but it switches to the new plan at once, with no 5-tick blend</td></tr>
 <tr><th>Phase end</th><td data-l="Plan">PickJudge, PlaceJudge</td><td data-l="sort_cycle.py" class="same">same, plus timeouts and 2 pick retries</td></tr>
 <tr><th>Inspection</th><td data-l="Plan">12 views, as recorded</td><td data-l="sort_cycle.py" class="diff">4 views by default (<code>--views</code>), worst view decides</td></tr>
 <tr><th>Place start</th><td data-l="Plan">settle from below</td><td data-l="sort_cycle.py" class="same">same</td></tr>
@@ -185,16 +185,18 @@ pre{background:var(--panel);padding:12px 14px;border-radius:6px;font-size:13.5px
 <div>
 <h2>Before the first arm run</h2>
 <ol>
-<li><span class="fix">Fix the crop box.</span> The loop crops the side frame with <code>poses.json</code> <code>[420, 30, 440, 440]</code>; PatchCore was trained on <code>[470, 75, 440, 440]</code>. A 50 px shift makes the scores untrustworthy.</li>
-<li>Watch the place motion: chunks run unblended, with a pause at each prediction, unlike the smooth Studio runs.</li>
+<li><span class="fix">Crop box: fixed.</span> <code>poses.json</code> now says <code>[470, 75, 440, 440]</code>, the box PatchCore was trained on; it reproduces the training crops exactly. The old <code>[420, 30]</code> was off by ~29 grey levels per pixel.</li>
+<li>Watch the motion at each chunk switch, about every 0.8 s: the loop jumps straight to the new plan, where Studio blended over 5 ticks.</li>
 <li>Check the overhead image once librealsense has the side D415 open; it once undid a camera lock.</li>
 <li>The pick <code>start</code> pose sits ~3.6 above the pick demos on shoulder_lift (gravity sag). Minor.</li>
-<li>First run, one hand-fed brick:
-<pre>PYTHONPATH=src $PY -I src/vla/sort_cycle.py --hand-pick --bricks 1</pre></li>
+<li>Run it with the master script, from the main checkout:
+<pre>python3 src/vla/sort_master.py                     # dry run
+python3 src/vla/sort_master.py --real --hand-pick  # 1 hand-fed brick
+python3 src/vla/sort_master.py --real --bricks 3   # full cycle</pre></li>
 </ol>
 </div>
 </div>
-<p class="wrap note">Updated 5 Dec 2026, 18:45, from <code>src/vla/sort_cycle.py</code> on main and the place runs that day. <code>$PY</code> is Studio's backend venv Python. Procedure and context: <code>docs/PLACE_RUN_HANDOFF.md</code>.</p>
+<p class="wrap note">Updated 5 Dec 2026, 19:20, from <code>src/vla/sort_cycle.py</code> and <code>src/vla/sort_master.py</code> on main and that day's arm runs. The master script runs itself with Studio's venv Python. Procedure and context: <code>docs/PLACE_RUN_HANDOFF.md</code>; team summary in <code>CLAUDE.md</code>.</p>
 </section>
 </body>
 </html>
