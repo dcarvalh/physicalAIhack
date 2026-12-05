@@ -184,3 +184,14 @@
 - Decided with Peter: a thin state machine around the policy (pure ML can't tell when a stage is done, and PatchCore's verdict must pick the place task). Same pattern as Ricotta Pi (Junction 2026, 2nd).
 - Wrote `docs/SORT_PLAN.md`: status (policies trained on 25 present episodes, barely work), control loop states with exit and failure rules, device split (policy iGPU, PatchCore NPU, CPU supervisor), training via Modal → OpenVINO, and ordered priorities (replay check first, then more data).
 - Visual reference page (private to Peter): https://claude.ai/artifact/GVbPWcU5j714uFYsrHCtbQ
+
+## 2026-12-05 ~12:00: why the present policies fail: few data, but also messy data
+- Pipeline: the replay on episode 0 (ACT MAE 3.3, SmolVLA 2.0) only shows the models load and read their inputs correctly. ACT rollout 10:17 (`~/vla-rollouts/first_working.mp4`) picks the yellow brick and presents it to the side camera, so plumbing and units are fine on the arm. No pipeline bug found.
+- SmolVLA 5k and Pi0.5 1.5k rollouts reach the brick and nudge it but never close the gripper (18 s / 15 s of hovering).
+- present_v1 (25 episodes, 13,206 frames) is small **and** inconsistent, so each mode has only ~5–10 demos:
+  - Start pose not fixed: std lift 16, elbow 18, wrist flex 19, roll 28 normalized units; in ~8 episodes the arm starts already above a brick.
+  - At least two different "present" end poses: arm reaching out with wrist up (elbow −60..−3, wrist flex 60–95) vs arm tucked with wrist down (elbow 40–70, wrist flex −28..23).
+  - Episodes 20–24 start and end with wrist roll −56..−74; episodes 0–19 are near 0.
+  - Duration 7.5–27.8 s, and the gripper opens only to ~22–35 in many episodes.
+  - Scenes have 3–7 bricks; the rollout tests used 1–2.
+- Recording guidance: home pose before every episode (`move_to_start.py`), one fixed present pose and roll, open the gripper wide, decisive single pass, vary only brick position/colour; also test on scenes like the training ones. Hold out 2–3 episodes for replay to measure generalization.

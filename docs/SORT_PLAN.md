@@ -61,7 +61,7 @@ Studio record → `src/vla/prepare_dataset.py` → **Modal** training → OpenVI
 
 ## Priorities
 
-1. **Find out why the policies fail (~30 min, before recording).** Replay each model on its own training episodes (`run_policy.py --replay`). If predictions don't track the recorded actions, it's a pipeline bug: check `use_degrees=False`, camera-to-slot mapping, live resize = training resize, start pose. If replay is fine, the data is the problem.
+1. **Find out why the policies fail (~30 min, before recording).** Replay each model on its own training episodes (`run_policy.py --replay`). If predictions don't track the recorded actions, it's a pipeline bug: check `use_degrees=False`, camera-to-slot mapping, live resize = training resize, start pose. If replay is fine, the data is the problem. **Done ~12:00:** no pipeline bug (ACT presented a brick on the arm). The data is small *and* inconsistent: no fixed start pose, two different present poses, last 5 episodes with wrist roll −60..−74, see the work record.
 2. **Record much more, cleaner data.** PRESENT 25 → 100–150 episodes (same start pose, varied brick positions, decisive motions). PLACE about 40–50 per plate, starting from the UNROTATE pose.
 3. **Train on Modal through Studio → OpenVINO → iGPU.** Prove the chain with a cheap SmolVLA/ACT run first. Consider one ACT model per stage (present, place-green, place-blue): the state machine picks the model, no language needed; ACT learns well from small data and takes ~3 ms per chunk on the iGPU (Ricotta Pi).
 4. **PatchCore, in parallel** (another person): ~200 good, ~100 marked, ~20 empty photos → train → NPU. See `src/vision/README.md`.
