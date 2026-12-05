@@ -92,3 +92,11 @@
 - Tests: 8 unit tests pass with stand-in OpenVINO models; end-to-end run in the add-classic MuJoCo sim works (crop box 87 px at 640x480 confirms brick is small at the current inspection point).
 - Decision rule adapted from Ahmed-Berrada/brick-sorter (MIT). Root .gitignore now ignores /data /models /runs.
 - Open: not yet run on the laptop (needs real photos); move inspection_xyz closer to the inspection D415; Zurich rule on reusing outside code unconfirmed.
+
+## 2026-12-05 — Studio environment created; power and camera check
+- Studio restarted after reboot (~/start_studio.sh). REST API at http://localhost:7860/api (OpenAPI at /api/openapi.json). Project "EWBN #3" (a8d6bf43-...).
+- Both D415s now on USB 3 (5 Gb/s). Overhead D415 is added as a plain USB camera (colour only); table side D415 uses the RealSense driver.
+- Motor voltage read: leader 5.3 V, follower 5.4 V on all motors -> follower still NOT on the 12 V brick. Temps 27-30 C.
+- Follower torque disabled on request (all 6 motors Torque_Enable=0).
+- Created environment "Brick sorting station" (f04e7e6c-...) via POST /api/projects/{id}/environments: follower teleoperated by leader, cameras table side + overhead + end effector.
+- Not set yet: Hugging Face token, Modal training target.
