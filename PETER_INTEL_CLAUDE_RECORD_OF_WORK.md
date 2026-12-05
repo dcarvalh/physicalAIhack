@@ -304,3 +304,8 @@
 ## 2026-12-05 ~20:15 CET: Dashboard frame rate + defect snapshots
 - Low FPS cause: David's CameraFeed wrote live.jpg at 4 Hz and the page re-fetched it only on each 2 Hz state update. Now CameraFeed 15 fps (emit.py every_s=1/15; ~2 ms/frame off-loop per David's measurement) and server.py streams new frames as MJPEG (/stream/live.mjpg; tested 45 frames in 3 s).
 - Defects: "Defects caught" filmstrip (last 3 PatchCore bad decisions + count, click to pin); a new defect is held on the Inspection panel for 12 s with a red flash. Images = runs/inspect heatmaps (saved on disk). Tested live with fake decisions: defect stays after a later good view.
+
+## 2026-12-05 ~20:40 CET: SmolVLA for pick + place (judges' preference), compression plan
+- Peter: judges find SmolVLA more impressive than ACT → SmolVLA for both, ACT backup only.
+- Compression = Studio "Optimize to INT8" (POST /api/models/{id}/optimize, NNCF INT8_SYM weight-only, `int8` variant beside FP16). Check vs FP16 with check_studio_export.py before arm use; no full INT8. iGPU FP16 explicit device, async chunks (~1.9 s/chunk measured earlier). Section added to docs/OPENVINO_MAC_TO_LAPTOP.md.
+- Open: INT8 variant not yet made or measured; variants/int8 path unverified on the laptop.

@@ -72,3 +72,19 @@ The good crops must be real photos from the laptop's inspection camera.
 
 YOLO11n-cls works the same way: `~/yolo-env/bin/python -m vision.train_yolo --epochs 30` on the Mac (pin
 `openvino` to the laptop's version in `~/yolo-env`), then steps 4 to 6 with its `model.xml`.
+
+## Decision 5 Dec 20:36: SmolVLA for pick and place
+
+The judges told Peter SmolVLA is more impressive than ACT. So SmolVLA runs both pick and place; ACT is only a backup if
+SmolVLA is too slow on the arm.
+
+- **Device:** iGPU (`GPU`), FP16, set explicitly (never AUTO). Earlier measured ~1.9 s per chunk, so compute the next
+  chunk while the arm runs the current one (async), as in `/openvino/async_policy.py` from the playbook.
+- **Compression:** Studio model page → formats → **Optimize** → **Optimize to INT8**
+  (or `curl -X POST localhost:7860/api/models/<model id>/optimize`). This is NNCF `INT8_SYM` **weight-only**
+  compression, saved as a separate `int8` variant; the FP16 original stays. Never use full INT8 (weights + activations)
+  on a policy: 27-38 deg joint drift at Junction.
+- **Check before arm use:** compare FP16 and INT8 error per joint and ms per chunk offline:
+  `EXP=<model dir>/exports/openvino[/variants/int8] $PY -I src/vla/check_studio_export.py GPU 0 1`
+  (the `variants/int8` path is from Studio's code, not yet seen on the laptop). Use INT8 only if its error is about the same.
+- **Pitch:** FP16 vs INT8 ms per chunk on the iGPU, with PatchCore on the NPU at the same time, plus J per brick.
