@@ -1,0 +1,50 @@
+{
+  "project": "EWBN #3",
+  "environment": "Brick sorting station",
+  "requested_hz": 50,
+  "teleop_hz": 100,
+  "grace_s": 3,
+  "follower_robot_id": "6c236a96-a7ee-45d6-9d52-f6f875db5b5b",
+  "leader_robot_id": "279596ab-8286-46b6-bd41-4a815d8eebb7",
+  "joint_map_source": "workshop_nominal",
+  "format_version": 1,
+  "source": "physical-ai-studio teleop over the runtime websocket",
+  "payload": "empty_gripper",
+  "position_unit": "rad",
+  "timestamp_unit": "us",
+  "timestamps": "host monotonic at websocket receipt; Studio's own stamp per sample is in studio_stream.jsonl",
+  "control": "the target in Studio's store when the state was sampled (leader reading, due one teleop tick later)",
+  "velocity": "finite differences of measured positions",
+  "torque": "not available from Studio; written as zeros",
+  "joint_map_rad": {
+    "Rotation": [
+      -1.9198621771937625,
+      1.9198621771937625
+    ],
+    "Pitch": [
+      -1.7453292519943295,
+      1.7453292519943295
+    ],
+    "Elbow": [
+      -1.7453292519943295,
+      1.5707963267948966
+    ],
+    "Wrist_Pitch": [
+      -1.6580627893946132,
+      1.6580627893946132
+    ],
+    "Wrist_Roll": [
+      -2.792526803190927,
+      2.792526803190927
+    ],
+    "Jaw": [
+      -0.17453292519943295,
+      1.7453292519943295
+    ]
+  },
+  "state_samples": 2996,
+  "command_samples": 2996,
+  "duration_s": 59.98878883300131,
+  "median_state_hz": 50.27670790955791,
+  "max_state_gap_s": 0.0420685200006119
+}
