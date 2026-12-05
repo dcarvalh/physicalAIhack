@@ -25,7 +25,7 @@ modal run --detach src/data-collect/modal_collect.py::collect --episodes 120 --e
 modal volume get so101-station-test station-120/seed-0-count-120 ./station-120
 ```
 
-One worker starts Isaac Sim once. It runs up to three environments together, replaces the scene after each group, and advances the seed until it saves 120 successful episodes. Rejected attempts do not count. The worker has a 24-hour time limit. Run the download command after collection finishes.
+One worker starts Isaac Sim once. For this command, it runs up to three environments at a time. Between groups, the shared planner resets the arms, moves the existing bricks and plates, and reuses the cameras. It advances the seed until it saves 120 successful episodes. Rejected attempts do not count. The worker has a 24-hour time limit. Run the download command after collection finishes.
 
 The volume contains one HDF5 file per accepted episode and a collector log. Choose a new run name for a new collection. The `batch` entry point also supports continuous collection. Both entry points accept `--count` as an alias for `--episodes`. For individual seed replay, `batch --seeds 2,19,36` still starts a separate collector for each specified seed.
 

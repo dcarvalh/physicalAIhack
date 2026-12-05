@@ -225,6 +225,7 @@ def collect_planner_episodes(args, station_type):
             sim = station_type(batch)
         else:
             sim.reset(batch)
+            print(f"Planner reset complete for seed {seed}.", flush=True)
         remaining -= run_planner(sim, batch)
         seed += batch.envs
 

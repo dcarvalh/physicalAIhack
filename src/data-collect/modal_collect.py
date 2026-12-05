@@ -137,6 +137,7 @@ def collect(
                     "Traceback",
                     "Environment ",
                     "Planner batch",
+                    "Planner reset complete",
                     "Saved ",
                     "Rejected ",
                     "RuntimeWarning",
