@@ -179,3 +179,8 @@
 - Cause 1: after a USB replug, `/dev/v4l/by-id/*344223022170-video-index0` pointed at the D415 **depth** node (/dev/video4, Z16), not colour. Each D415 has two index-0 nodes (interface :1.0 depth, :1.3 colour) and udev links whichever registered last.
 - Cause 2: with a bare /dev/videoN path, OpenCV's CAP_ANY picks the FFMPEG backend, which can't set width/height/fps, so LeRobot raised "failed to set capture_width".
 - Fix (`src/vla/run_policy.py`): find each camera by USB serial in sysfs and pick the node that can capture YUYV/MJPG (VIDIOC_ENUM_FMT), and force the V4L2 backend. Verified: dry run with ACT, 90 steps in 3 s, none over budget; overhead/side/wrist frames correct and in colour.
+
+## 2026-12-05 ~11:30: sort plan (state machine + priorities)
+- Decided with Peter: a thin state machine around the policy (pure ML can't tell when a stage is done, and PatchCore's verdict must pick the place task). Same pattern as Ricotta Pi (Junction 2026, 2nd).
+- Wrote `docs/SORT_PLAN.md`: status (policies trained on 25 present episodes, barely work), control loop states with exit and failure rules, device split (policy iGPU, PatchCore NPU, CPU supervisor), training via Modal → OpenVINO, and ordered priorities (replay check first, then more data).
+- Visual reference page (private to Peter): https://claude.ai/artifact/GVbPWcU5j714uFYsrHCtbQ
