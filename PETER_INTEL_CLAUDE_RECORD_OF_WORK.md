@@ -110,3 +110,8 @@
 ## 2026-12-05 03:55 — Studio bug log for the team
 - New docs/STUDIO_BUGS.md: stale port cache swaps arms after replug; environment with the leader as a robot loads nothing; UI freezes on "Writing Calibration".
 - CLAUDE.md (at Peter's request): short section pointing all agents to docs/STUDIO_BUGS.md and asking them to add new Studio bugs there.
+
+## 2026-12-05 04:10 — Follower power fixed (7.5 V brick)
+- Follower misbehaved in teleop at 5.4 V. Peter swapped power bricks; for a while the follower's motors didn't answer at all (no servo power: no reply on any ID or baud; USB board present, port free).
+- Now on a 7.5 V brick: all 6 follower motors read 7.7 V, 27-28 C. Leader stays on 5 V (5.3-5.4 V). Studio wants >= 7 V for the follower.
+- Ports unchanged (follower ACM0, leader ACM1), so no Studio restart needed; reload the environment in the UI.
