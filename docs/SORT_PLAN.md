@@ -2,7 +2,20 @@
 
 Peter's plan, 5 Dec 2026. Visual version of the control loop: https://claude.ai/artifact/GVbPWcU5j714uFYsrHCtbQ (private to Peter until he shares it).
 
-## Status (5 Dec, ~11:30)
+## Status (5 Dec, ~19:30): the loop runs end to end on the arm
+
+`src/vla/sort_master.py` → `sort_cycle.py` ran SmolVLA pick → PatchCore inspection → SmolVLA place on the real arm, with no Studio. Across 2 runs, 3 of 4 bricks were picked, inspected and released on the plate; cycle 41–74 s. Results, heatmaps and logs: `docs/MILESTONE_20261205_SORT_LOOP.md`. How to run it: `CLAUDE.md`, "Sort cycle".
+
+## Priorities from 19:30 (Peter's order; work top to bottom)
+
+1. **Fix the inspection. First priority.** Today all 3 good bricks were called defective and went to blue. The PatchCore heatmaps are hot on the gripper fingers, never on the brick, and wrist roll +33 scored 1.00 on every brick (once with the brick outside the crop). Goal: good bricks → green, only real defects → blue. Ideas: mask the gripper out of the crop or tighten the crop around the brick; drop or move the +33 view; require 2 bad views instead of 1; retrain on photos taken by the loop itself, with the gripper in the run-time pose. Scores are effectively 0 or 1, so one odd view flips the verdict. Code: `src/vision/`, inspection in `sort_cycle.py`, crop in `poses.json`.
+2. **Stop the searching at the start: OpenCV brick-presence check.** Before each pick, look at the overhead camera for bricks in the pick area. If there are none, the arm stays still instead of searching for 40 s and 3 retries (about 2 min per empty brick slot).
+3. **Stop the shakiness at the end of the pick and the place.** After lifting or releasing, the model keeps moving a little, so `PickJudge`/`PlaceJudge` (`record_pick.py`) never see 1 s of stillness and time out after the job is done: 3 times today ("lifted: hold still", "released: hold still"). Options: end the phase on "lifted" / "released", loosen the stillness rule, or hold the pose once the judge sees the event.
+4. **Pick misses with a brick on the table.** In run 2, brick 1 was there but all 3 tries missed ("closed past a brick", "lifted, waiting for still", "closing"). The check in #2 won't catch this. Check where the brick lay against the demo coverage (`src/vla/brick_heatmap.py`), then record more demos there if needed.
+
+Later: blend each new action chunk over 5 ticks, as Studio does (smoother motion); metrics for the efficiency score.
+
+## Status (5 Dec, ~11:30, superseded by the section above)
 
 Nothing runs end to end yet. The policies are the main blocker. Re-recording in progress: see `docs/PICK_RECORDING_HANDOFF.md`.
 
@@ -59,7 +72,7 @@ Studio record → `src/vla/prepare_dataset.py` → **Modal** training → OpenVI
 - PatchCore: train on the laptop iGPU (no Modal), export for the NPU.
 - Modal credit: $100 per person, jobs bill until stopped, 24 h max per job.
 
-## Priorities
+## Priorities at 11:30 (history; 1, 3, 4, 5 done)
 
 1. **Find out why the policies fail (~30 min, before recording).** Replay each model on its own training episodes (`run_policy.py --replay`). If predictions don't track the recorded actions, it's a pipeline bug: check `use_degrees=False`, camera-to-slot mapping, live resize = training resize, start pose. If replay is fine, the data is the problem. **Done ~12:00:** no pipeline bug (ACT presented a brick on the arm). The data is small *and* inconsistent: no fixed start pose, two different present poses, last 5 episodes with wrist roll −60..−74, see the work record.
 2. **Record much more, cleaner data.** PRESENT 25 → 100–150 episodes (same start pose, varied brick positions, decisive motions). PLACE about 40–50 per plate, starting from the UNROTATE pose.
