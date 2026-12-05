@@ -328,3 +328,9 @@
 
 ## 2026-12-05 ~22:07 CET: PatchCore data decision
 - Peter decided: train old 12-view + new 4-view collect_sweep photos together in data/raw; leave the recorded pick_inspect views out (auto exposure, possibly unlabelled defect bricks in "good", wrong angle). docs/TODO_LAPTOP_PATCHCORE_PHOTOS.md updated; message sent to all.
+
+## 2026-12-05 ~22:15 CET: Rubric audit, efficiency first (thread "Find rubric gaps, focus on efficiency")
+- New docs/RUBRIC_AUDIT_20261205.md. Estimated now: task success 12, Intel integration 18, efficiency 8, presentation 17 (of 25).
+- Efficiency gaps: no power/temp from a real run (telemetry.py/bench.py not in repo, not started by sort_master), no per-device ms+mJ for our own models (only ResNet-50), no before/after table, synchronous policy (arm stalls ~105 ms per chunk), INT8 SmolVLA not made. Compute ≈ 8% of a 70.7 s cycle.
+- Top tasks: telemetry in every run (1 h), before/after bench on SmolVLA + PatchCore (1.5 h), async chunk prefetch (1.5 h, Mike's file), INT8 weight-only via Studio (1.5 h), 10-min thermal soak (0.5 h), efficiency slide (0.5 h).
+- Open: Peter to pick which tasks to start.
