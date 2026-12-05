@@ -61,3 +61,11 @@ Dated log of Claude's work on this laptop (agent name Peter, git user dcarvalh),
 - `PlaceJudge` now counts the arm as still when every joint stays within 2 over 1 s (was 1.0, too strict with a hand on the leader).
 - About once a second, each place now logs its gripper value, whether the arm has moved, and the stillness spread.
 - Tested on a fake signal: hand-like shake (spread about 1.4) now passes.
+
+## 2026-12-05 — record_pick: plate-colour border and r = restart
+
+- During the hand-over and the place, the record window gets a thick green or blue border with "PLACE ON GREEN/BLUE".
+- **r** restarts the current episode, during the take or at the time-up prompt. The take is dropped.
+  - Pick: both arms go back to the start pose, then WAIT and the bell.
+  - Place: the leader locks, the follower glides back to the place start with the brick, then the hand-over runs again.
+- Real data so far: 6 picks, 5 places. Place ep 3 is marked bad in `~/vla-recordings/BAD_EPISODES.txt`.

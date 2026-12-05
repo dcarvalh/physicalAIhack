@@ -12,14 +12,16 @@ Each cycle (default; --pick-only gives the old pick + put-back loop):
   2. WAIT (bell): put a brick on the table by hand, hold the leader, space = GO (releases the leader). GO first re-checks the current frames
      (exposure, sharpness, moved, frozen, crop): on a FAIL it says why and waits; g = go anyway.
   3. GO, recorded: teleoperate. Pick the brick, lift it ~5 cm, hold still. Ends and is kept by itself (PickJudge),
-     or k = keep, d/Backspace = discard, q = quit (discards the open episode).
+     or k = keep, d/Backspace = discard, r = restart (pick: arms back to start, WAIT again; place: follower
+     glides back with the brick, hand-over again), q = quit (discards the open episode).
      After --max-seconds the episode stops and waits for keep/discard.
   4. Kept -> scripted, not recorded (let go of the leader: it holds its pose): raise, glide to `inspect`,
      one inspection camera view saved to <name>_inspect/ (b = mark defect); --sweep = full wrist-roll sweep instead.
   5. The leader glides onto the follower. Hold it, press space (its torque goes off). Recorded into the second
      dataset <place-name>: put the brick on the plate shown on screen (green and blue alternate, so both tasks
      "place the brick on the green plate" / "... blue plate" get the same number of demos), open the gripper,
-     hold still: kept by itself (PlaceJudge). Then back to 1.
+     hold still: kept by itself (PlaceJudge). The window has a green / blue border during the hand-over and the
+     place. Then back to 1.
   Discarded -> teleop on, fix the scene, space = reset.
 Poses (poses.json): "start" = episode start (--start); "home" = the leader's folded rest pose (--home), where a
 locked leader is parked on quit before its torque goes off. --pick-only releases the leader at the start pose.
@@ -367,7 +369,7 @@ def record_episode(robot, leader, ds, task: str, judge, show, max_seconds: float
             print(f"  place {el:4.1f}s: gripper {state[5]:.0f} (open >= {judge.open_at:.0f}), "
                   f"moved {'yes' if judge.moved else 'no'}, still spread {judge.spread:.1f} "
                   f"(< {judge.still_tol:.0f} for 1 s) -> {verdict}", flush=True)
-        k = show(f"REC {label} {el:4.1f}s  {verdict}   (k=keep d=discard)", obs)
+        k = show(f"REC {label} {el:4.1f}s  {verdict}   (k=keep d=discard r=restart)", obs)
         if good:
             decision = "keep"
             print(f"auto: GOOD {label}", flush=True)
@@ -375,14 +377,16 @@ def record_episode(robot, leader, ds, task: str, judge, show, max_seconds: float
             decision = "keep"
         elif k in (ord("d"), 8):
             decision = "discard"
+        elif k == ord("r"):
+            decision = "restart"
         elif k == ord("q"):
             decision = "quit"
         elif el > max_seconds:
             print("max time: keep (k) or discard (d)?", flush=True)
             beep("dialog-warning")
             while decision is None:
-                k = show("TIME UP  k=keep  d=discard  q=quit", obs)
-                decision = {ord("k"): "keep", ord("d"): "discard", 8: "discard",
+                k = show("TIME UP  k=keep  d=discard  r=restart  q=quit", obs)
+                decision = {ord("k"): "keep", ord("d"): "discard", 8: "discard", ord("r"): "restart",
                             ord("q"): "quit"}.get(k)
         if decision is None:
             t_rec = time.perf_counter() - t0
@@ -437,6 +441,8 @@ def main():
     cv2.namedWindow("record", cv2.WINDOW_NORMAL)
     cv2.resizeWindow("record", 560, 1010)   # cameras stacked vertically: overhead, wrist, side
 
+    ui = {"plate": None}   # "green"/"blue" while a place is handed over / recorded: coloured border
+
     def show(status, obs):
         if obs is not None:
             tiles = [cv2.cvtColor(resize_frame(obs[c]), cv2.COLOR_RGB2BGR) for c in ("overhead", "wrist", "side")]
@@ -448,6 +454,10 @@ def main():
         cv2.putText(bar, counts, (12, 28), 0, 0.9, (0, 255, 255), 2)
         cv2.putText(bar, status, (12, 60), 0, 0.75, (0, 255, 255), 2)
         img = np.vstack([bar, img])
+        if ui["plate"]:
+            col = (60, 200, 0) if ui["plate"] == "green" else (230, 160, 0)   # BGR
+            img = cv2.copyMakeBorder(img, 40, 40, 40, 40, cv2.BORDER_CONSTANT, value=col)
+            cv2.putText(img, f"PLACE ON {ui['plate'].upper()}", (50, 32), 0, 1.0, (255, 255, 255), 3)
         cv2.imshow("record", img)
         return cv2.waitKey(1) & 0xFF
 
@@ -518,6 +528,9 @@ def main():
                 print(f"discarded pick ({n} frames, {rate:.1f} Hz)", flush=True)
             if decision == "quit":
                 break
+            if decision == "restart":
+                print("restart pick: put the brick back; arms go to the start pose", flush=True)
+                continue
             if decision != "keep" or args.pick_only:
                 if not not_recorded("brick back, open gripper" if args.pick_only else "fix the scene"):
                     break
@@ -534,11 +547,30 @@ def main():
             plate = "blue" if label == "defect" or ds_place.num_episodes % 2 else "green"
             task = TASK_PLACE_BLUE if plate == "blue" else TASK_PLACE_GREEN
             print(f"next: place on the {plate.upper()} plate", flush=True)
-            if not hand_over(robot, leader, pose, show):
+            ui["plate"] = plate
+            handed = True
+            while True:
+                if not hand_over(robot, leader, pose, show):
+                    handed = False   # q at the hand-over: nothing recorded
+                    break
+                leader_locked = False
+                decision, act, n, rate = record_episode(robot, leader, ds_place, task, PlaceJudge(), show,
+                                                        args.max_seconds, f"place {plate.upper()}")
+                if decision != "restart":
+                    break
+                # r: drop this take, follower glides back (brick still in the gripper) and the place starts over
+                ds_place.clear_episode_buffer()
+                print(f"restart place ({n} frames dropped): follower back to the start of the place", flush=True)
+                lock_leader(leader)
+                leader_locked = True
+                try:
+                    Script(robot, show).glide(pose, "back to the start of the place")
+                except Abort:
+                    handed = False
+                    break
+            ui["plate"] = None
+            if not handed:
                 break
-            leader_locked = False
-            decision, act, n, rate = record_episode(robot, leader, ds_place, task, PlaceJudge(), show,
-                                                    args.max_seconds, f"place {plate.upper()}")
             if decision == "keep":
                 lock_leader(leader)
                 leader_locked = True
