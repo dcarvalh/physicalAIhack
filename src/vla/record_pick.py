@@ -65,6 +65,41 @@ def open_dataset(root: Path, size):
                                  robot_type="SO101_Follower", use_videos=True, streaming_encoding=True)
 
 
+class PickJudge:
+    """Ends a pick episode by itself: the gripper closes on a brick (stops in the holding range; an empty gripper
+    closes further), the arm then moves (lift), then everything is still for `still_s`.
+    Checked on pick_v1: open 30, holding a Duplo 2x2 ~17, empty close 8-13."""
+
+    def __init__(self, hold=(14.0, 26.0), lift_min=6.0, still_s=1.0, fps=FPS):
+        self.hold, self.lift_min, self.n_still = hold, lift_min, int(still_s * fps)
+        self.hist: list[np.ndarray] = []
+        self.close_pose = None
+        self.moved = False
+
+    def update(self, state: np.ndarray) -> tuple[str, bool]:
+        self.hist = (self.hist + [state])[-self.n_still:]
+        g = state[5]
+        recent = np.stack(self.hist)
+        g_settled = len(self.hist) >= 10 and np.ptp(recent[-10:, 5]) < 1.0
+        if g > self.hold[1] + 2:                      # open (again): a new grasp may follow
+            self.close_pose, self.moved = None, False
+            return "gripper open", False
+        if g < self.hold[0] and g_settled:
+            return "EMPTY GRIP? (closed past a brick)", False
+        if self.close_pose is None and self.hold[0] <= g <= self.hold[1] and g_settled:
+            self.close_pose = state[:5].copy()
+        if self.close_pose is None:
+            return "closing", False
+        if np.abs(state[:5] - self.close_pose).max() > self.lift_min:
+            self.moved = True
+        if not self.moved:
+            return "holding brick: lift it", False
+        still = len(self.hist) == self.n_still and np.ptp(recent, axis=0).max() < 1.0
+        if still:
+            return "GOOD: lifted and still", True
+        return "lifted: hold still", False
+
+
 def to_dict(pose):
     return {f"{j}.pos": float(v) for j, v in zip(JOINTS, pose)}
 
@@ -143,6 +178,7 @@ def main():
             t0 = time.perf_counter()
             n = 0
             decision = None
+            judge = PickJudge()
             while decision is None:
                 tick = time.perf_counter()
                 act = leader_pose(leader)
@@ -155,8 +191,12 @@ def main():
                 ds.add_frame(frame)
                 n += 1
                 el = time.perf_counter() - t0
-                k = show(f"REC {el:4.1f}s  space=keep  d=discard  q=quit", obs)
-                if k in (ord(" "), 13):
+                verdict, good = judge.update(state)
+                k = show(f"REC {el:4.1f}s  {verdict}   (d=discard)", obs)
+                if good:
+                    decision = "keep"
+                    print("auto: GOOD (closed on brick, lifted, still)", flush=True)
+                elif k in (ord(" "), 13):
                     decision = "keep"
                 elif k in (ord("d"), 8):
                     decision = "discard"
