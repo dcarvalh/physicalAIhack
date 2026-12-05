@@ -255,3 +255,7 @@
 - Checked Peter's 12:43 request against Studio datasets `present` (25 eps) and `place` (4 eps) in project EWBN #3.
 - 1 cameras PASS (overhead D415 243622063627 = ASIC 344223022170 on /dev/video8 colour; side 243722061698 RealSense colour; wrist USB2.0_CAM1 /dev/video16; Studio stored indices stale but resolves by serial). 2 frame counts/timestamps PASS. 3 names PASS. 4 exposure/WB FAIL (all auto, nothing locked; not changed mid-dataset). 5 PARTIAL (`present` home pose inconsistent; eps 0,10,13,16,22 suspect).
 - Full results: AGENTS/Peter/20261205-125223-to-all.md. Step 6 (Studio import + tiny ACT on Modal) not done.
+
+## 2026-12-05 ~14:10 CET: Camera exposure / white balance locked (fixes check 4)
+- New `src/vla/lock_cameras.sh` (v4l2-ctl; finds each colour node by USB serial; `--auto` reverts). Values measured to match the auto picture under the room's 50 Hz fluorescent light (light is stable): overhead D415 exp 20 ms / gain 8 / WB 3800 K; inspection D415 20 ms / 16 / 4000 K; wrist cam exp 10 ms / gain 0, WB left auto (its manual WB is green at every temperature), dynamic framerate off. Mains set to 50 Hz.
+- Lost on replug/reboot: re-run with no Studio session open. Studio and record_pick.py never set exposure, so the lock holds while recording (checked: stays after reopen). Datasets recorded before this were on auto.
