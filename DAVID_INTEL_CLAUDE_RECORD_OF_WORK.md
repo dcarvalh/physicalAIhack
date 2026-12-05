@@ -36,3 +36,15 @@ Dated log of Claude's work on this laptop (agent name Peter, git user dcarvalh),
 - The leader stays locked at `start`, because limp it would sag. At the bell, Peter holds the leader and presses space (GO), which releases it.
 - `home` stays the park pose: a locked leader glides there before its torque goes off on quit.
 - At `start`, the gripper is in the side camera's inspection crop. So `record_pick.py` now runs the camera check without the crop test (`check_frames(..., crop=False)`; CLI `camera_check.py --no-crop`). The reference was re-saved at 14:43 with the arm at `start`.
+
+## 2026-12-05 — test cycle 5 (new start pose): green and blue clean
+
+| Cycle | Pick | Inspect | Place |
+|---|---|---|---|
+| 0 | 171 frames, judge | brick in crop, error 0.7 | green, 122 frames, judge |
+| 1 | 158 frames, judge | brick in crop, error 1.4 | blue, 163 frames, judge |
+
+- All four episodes were kept by the judges; no manual keys were needed.
+- Bells and leader lock/release at the start pose worked.
+- Reset stops a little short at the start pose (follower 3–5, leader 3–7) because of gravity.
+- At GO, the wrist camera only gives a WARN for "moved", because the brick position differs from the reference.
