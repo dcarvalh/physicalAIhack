@@ -183,7 +183,7 @@ def test_mask_set_and_pixels_stay_aligned_in_each_episode(tmp_path):
         images_for(1),
         {name: image for name, image in images.items() if name != "wrist_mask"},
         images | {"wrist_mask": np.zeros((8, 6), dtype=np.uint8)},
-        images | {"side_mask": np.full((6, 8), 7, dtype=np.uint8)},
+        images | {"side_mask": np.full((6, 8), 21, dtype=np.uint8)},
         images | {"overhead_mask": np.zeros((6, 8), dtype=np.float32)},
         images | {"wrist_depth": np.zeros((6, 8), dtype=np.float32)},
     ):
@@ -199,6 +199,7 @@ def test_mask_set_and_pixels_stay_aligned_in_each_episode(tmp_path):
             "bricks1": 4,
             "plates0": 5,
             "plates1": 6,
+            **{f"bricks{i}": i + 5 for i in range(2, 16)},
         }
         assert "wrist_depth" not in data
         for index in range(2):

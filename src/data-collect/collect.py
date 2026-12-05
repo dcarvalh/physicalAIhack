@@ -25,7 +25,7 @@ def options(argv=None):
     p.add_argument("--physics-hz", type=int, default=120)
     p.add_argument("--fps", type=int, default=15)
     p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--shape", choices=["2-2-2", "4-2-1"], default="2-2-2")
+    p.add_argument("--shape", choices=["2-2-2", "4-2-1", "2-2-4"], help="Fix the target shape. The default samples all three shapes.")
     p.add_argument("--brick-color")
     p.add_argument("--plate-color")
     p.add_argument(
@@ -55,8 +55,8 @@ def options(argv=None):
             p.error(f"--{name.replace('_', '-')} must be positive.")
     if not 60 <= args.physics_hz <= 1000:
         p.error("Select a physics rate from 60 to 1000 Hz.")
-    if not 1 <= args.fps <= 60 or args.physics_hz % args.fps:
-        p.error("Select a frame rate from 1 to 60 that divides the physics rate.")
+    if not 1 <= args.fps <= 60:
+        p.error("Select a frame rate from 1 to 60.")
     try:
         args.actuator_profile = load_profile(args.actuators)
     except (OSError, ValueError) as exc:
@@ -97,6 +97,7 @@ def metadata(sim, args, i):
         "plate_color": station["plates"][0]["color"],
         "fps": args.fps,
         "physics_hz": args.physics_hz,
+        "control_hz": args.fps,
         "actuator_profile": sim.actuator_profile,
         "station": station,
         "inspection_xyz": station["inspection_xyz"],
@@ -105,7 +106,7 @@ def metadata(sim, args, i):
 
 
 def run_planner(sim, args):
-    from planner import BASE, plan
+    from planner import plan
     from record import Episode
     from station import normalized
 
@@ -114,16 +115,11 @@ def run_planner(sim, args):
         for i, info in enumerate(sim.layouts):
             initial = sim.truth(i)
             pose = initial["brick_xyz_wxyz"]
-            other_starts[i] = initial["other_brick_xyz_wxyz"][:3]
+            other_starts[i] = initial["other_bricks_xyz_wxyz"][:, :3]
             size = info["bricks"][0]["size"]
             yaw = Rotation.from_quat(pose[[4, 5, 6, 3]]).as_euler("zyx")[0]
             plate = info["plates"][0]
-            drop_xy = np.array(plate["xy"])
-            if plate["color"] == "blue":
-                # The near side of the blue plate is within reach.
-                base_to_plate = drop_xy - BASE[:2]
-                drop_xy -= 0.060 * base_to_plate / np.linalg.norm(base_to_plate)
-            drop = [*drop_xy, 0.006 + size[2] / 2]
+            drop = [*plate["drop_xy"], 0.006 + size[2] / 2]
             try:
                 plans[i] = plan(
                     pose[:3],
@@ -145,8 +141,7 @@ def run_planner(sim, args):
                 state, images, truth = sim.read(i)
                 pos = truth["brick_xyz_wxyz"][:3]
                 if (
-                    np.linalg.norm(truth["other_brick_xyz_wxyz"][:3] - other_starts[i])
-                    > 0.012
+                    (np.linalg.norm(truth["other_bricks_xyz_wxyz"][:, :3] - other_starts[i], axis=1) > 0.012).any()
                 ):
                     failures[i] = "The gripper moved the other brick."
                     writer.abort()
@@ -166,7 +161,7 @@ def run_planner(sim, args):
                     del recordings[i]
                     continue
                 last_stage[i] = stage
-                writer.add(stage, state, normalized(q), images, k / args.fps, truth)
+                writer.add(stage, state, normalized(q), images, sim.elapsed_ticks / args.physics_hz, truth)
                 targets[i] = q
             if not recordings:
                 break

@@ -30,9 +30,10 @@ For a simulation with masks, supply all three masks on every frame. Each mask mu
 | 1 | Robot |
 | 2 | Table |
 | 3 | Selected brick (`bricks0`) |
-| 4 | Other brick (`bricks1`) |
+| 4 | First additional brick (`bricks1`) |
 | 5 | Destination plate (`plates0`) |
 | 6 | Other plate (`plates1`) |
+| 7–20 | Additional bricks (`bricks2` through `bricks15`) |
 
 ## Local LeRobot export
 
@@ -80,5 +81,5 @@ from lerobot.datasets.lerobot_dataset import LeRobotDataset
 
 pick = LeRobotDataset("local/pick", root="exported-masks/pick")
 mask = pick[0]["observation.images.side_mask"]
-ids = (mask[0] * 255).round().to(torch.uint8)  # Height × width, IDs 0 through 6
+ids = (mask[0] * 255).round().to(torch.uint8)  # Height × width, IDs 0 through 20
 ```
