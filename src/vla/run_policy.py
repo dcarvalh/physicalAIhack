@@ -126,12 +126,11 @@ def find_color_node(usb_serial: str, what: str) -> str:
     return hits[0]
 
 
-def make_robot(cameras, port: str | None, max_rel: float, release_torque: bool):
+def camera_configs(cameras) -> dict:
+    """LeRobot camera configs for our cameras, each found by its serial (shared with camera_check.py)."""
     from lerobot.cameras.configs import Cv2Backends
     from lerobot.cameras.opencv import OpenCVCameraConfig
     from lerobot.cameras.realsense import RealSenseCameraConfig
-    from lerobot.robots.so_follower import SOFollowerRobotConfig
-    from lerobot.robots.utils import make_robot_from_config
 
     V4L2 = Cv2Backends.V4L2  # with a bare /dev/videoN, CAP_ANY picks FFMPEG, which can't set size/fps
     cams = {}
@@ -144,6 +143,14 @@ def make_robot(cameras, port: str | None, max_rel: float, release_torque: bool):
             **CAPTURE)
     if "side" in cameras:
         cams["side"] = RealSenseCameraConfig(serial_number_or_name=SIDE_REALSENSE_SERIAL, **CAPTURE)
+    return cams
+
+
+def make_robot(cameras, port: str | None, max_rel: float, release_torque: bool):
+    from lerobot.robots.so_follower import SOFollowerRobotConfig
+    from lerobot.robots.utils import make_robot_from_config
+
+    cams = camera_configs(cameras)
     port = port or find_one(f"/dev/serial/by-id/*{FOLLOWER_SERIAL}*", "follower arm")
     # Per-step cap on |target - present| for the arm joints. Demos stay < 25; gripper uncapped so it
     # can still squeeze a brick.

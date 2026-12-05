@@ -98,6 +98,14 @@ locked in the air it is first glided home (LeRobot's disconnect would drop it). 
 **Only tested on a fake robot. Watch the first real cycle closely** (raise, glide to inspect with a brick,
 hand-over, the PlaceJudge thresholds).
 
+### `camera_check.py`: are the cameras OK before recording?
+`$PY src/vla/camera_check.py [--show]` (arms at home, table clear). Opens the 3 cameras like the recorder, checks
+1280×720, ≥25 fps, not frozen, exposure, sharpness and "not moved" vs the reference (`runs/camera_check/reference/`,
+saved 5 Dec 13:50 with `--save-reference`; re-save after moving a camera on purpose), inspection crop = plain wall,
+plus Studio warnings (env camera serials, swapped arm roles). Contact sheet in `runs/camera_check/`. `record_pick.py`
+runs it at startup (FAIL = stop, `--skip-camera-check` to bypass) and re-checks the live frames on every GO
+(FAIL = says why and waits; `g` = go anyway).
+
 ### `inspect_pose.py`: find/adjust poses with teleop
 `$PY src/vla/inspect_pose.py --out runs/inspect_pose/<name> [--full --views 12]`. Follower eases onto the leader
 then copies it. Inspection camera window with the crop square, brick size/distance/offset/sharpness. Auto

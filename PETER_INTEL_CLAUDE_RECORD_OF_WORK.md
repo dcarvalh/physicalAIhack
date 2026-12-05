@@ -246,3 +246,7 @@
 
 ## 2026-12-05 ~13:55: Pitch deck draft in Canva
 - 6 slides (title, problem, Intel stack end to end, live demo moments, measured numbers with XX placeholders, learned/next): https://canva.link/rwc9pvdvg20dwir. Plain editorial style (off-white, one blue accent, photo frames for our own robot photos), no AI imagery. Fill XX after the OpenVINO benchmarks; fix typo "RAPl" -> "RAPL".
+
+## 2026-12-05 ~13:55: Camera check before recording (Studio checked, new camera_check.py)
+- Studio (EWBN #3, env "Brick sorting station"): all 3 cameras stream the right view at 1280×720 through Studio's own camera websocket (its USB cameras match by serial; the stored /dev/video index is stale but only used for camera settings). Arms: Studio's last connect (12:18) opened the follower 5B8E115559 as role=leader again (STUDIO_BUGS #1): restart the Studio backend before any Studio teleop/recording. Doesn't affect record_pick.py (finds arms and cameras by serial).
+- New `src/vla/camera_check.py`: resolution, fps, frozen, exposure, sharpness and camera-moved vs a saved reference, inspection crop plain, Studio warnings; contact sheet in runs/camera_check/. Caught all faked faults (30 px shift, covered lens, blur, object in the crop). Reference saved 13:50. `record_pick.py` runs it at startup and re-checks the frames on every GO (`g` = go anyway). `run_policy.camera_configs()` split out of `make_robot()` so both open the cameras the same way.

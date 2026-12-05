@@ -4,9 +4,12 @@
   $PY src/vla/record_pick.py                       # appends to ~/vla-recordings/pick
   $PY src/vla/record_pick.py --name pick --home -3,-99,100,-58,-53,29
 
+Startup: camera_check.py runs first (cameras live, 1280x720, exposure, sharpness, not moved vs the reference
+in runs/camera_check/reference/, inspection crop plain): any FAIL stops here, before anything moves.
 Each cycle (default; --pick-only gives the old pick + put-back loop):
   1. RESET (hands off the leader): leader and follower glide together to the home pose, then the leader goes limp.
-  2. WAIT: put a brick on the table by hand, hands out of view, space = GO.
+  2. WAIT: put a brick on the table by hand, hands out of view, space = GO. GO first re-checks the current frames
+     (exposure, sharpness, moved, frozen, crop): on a FAIL it says why and waits; g = go anyway.
   3. GO, recorded: teleoperate. Pick the brick, lift it ~5 cm, hold still. Ends and is kept by itself (PickJudge),
      or space/Enter = keep, d/Backspace = discard, q = quit (discards the open episode).
      After --max-seconds the episode stops and waits for keep/discard.
@@ -39,6 +42,7 @@ from common import (DEFAULT_SIZE, STUDIO_CAMERA_MAP, TASK_PLACE_BLUE, TASK_PLACE
                     resize_frame)
 from move_to_start import JOINTS, read_state  # noqa: E402
 from run_policy import find_one, make_robot  # noqa: E402
+import camera_check  # noqa: E402
 
 TASK_PICK = "pick up a brick"
 LEADER_SERIAL = "5C93149332"
@@ -350,12 +354,20 @@ def main():
                     help="home pose, 6 normalized values (pan,lift,elbow,wflex,roll,gripper)")
     ap.add_argument("--reset-seconds", type=float, default=3.0)
     ap.add_argument("--max-seconds", type=float, default=45.0)
+    ap.add_argument("--skip-camera-check", action="store_true",
+                    help="don't run camera_check.py at startup (the per-GO check still warns)")
     ap.add_argument("--pick-only", action="store_true",
                     help="old loop: no inspect/place, put the brick back by teleop after each episode")
     args = ap.parse_args()
 
     from lerobot.teleoperators.so_leader import SOLeaderTeleopConfig
     from lerobot.teleoperators.utils import make_teleoperator_from_config
+
+    # Camera check before anything moves or any dataset is touched (cameras are released again after).
+    if not args.skip_camera_check and not camera_check.run(quiet=True):
+        sys.exit("camera check FAILED: fix the cameras (or re-save the reference: "
+                 "camera_check.py --save-reference), or run with --skip-camera-check")
+    cam_ref = camera_check.load_reference()
 
     home = np.array([float(v) for v in args.home.split(",")])
     assert home.shape == (6,), "--home needs 6 values"
@@ -407,11 +419,32 @@ def main():
             leader_locked = False
             if not args.pick_only:
                 print("put a brick on the table, hands out of view, then space = GO", flush=True)
-                k = None
-                while k not in (ord(" "), 13, ord("q")):
+                k, status, prev, frozen = None, "WAIT: brick on table, hands out, space=GO", {}, {}
+                while True:
                     tick = time.perf_counter()
-                    k = show("WAIT: brick on table, hands out, space=GO", robot.get_observation())
+                    obs = robot.get_observation()
+                    for c in camera_check.CAMS:   # same frame over and over = stalled camera
+                        small = obs[c][::16, ::16]
+                        frozen[c] = frozen.get(c, 0) + 1 if c in prev and np.array_equal(small, prev[c]) else 0
+                        prev[c] = small
+                    k = show(status, obs)
                     time.sleep(max(0.0, 1 / FPS - (time.perf_counter() - tick)))
+                    if k == ord("q"):
+                        break
+                    if k == ord("g"):          # go anyway after a failed camera check
+                        print("GO despite the camera check (g)", flush=True)
+                        break
+                    if k in (ord(" "), 13):    # camera check on the current frames before each new episode
+                        rows = camera_check.check_frames(obs, cam_ref)
+                        rows += [(c, "FAIL", "frozen (same frame 0.5 s)") for c, n in frozen.items() if n >= 15]
+                        bad = [r for r in rows if r[1] == "FAIL"]
+                        for who, lvl, msg in rows:
+                            if lvl != "PASS":
+                                print(f"  camera {lvl} {who}: {msg}", flush=True)
+                        if not bad:
+                            break
+                        status = f"CAM FAIL {bad[0][0]}: fix, space / g=go anyway"
+                        print("camera check FAILED: fix it and press space again, or g = go anyway", flush=True)
                 if k == ord("q"):
                     break
 
