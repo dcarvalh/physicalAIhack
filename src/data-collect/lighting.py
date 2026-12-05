@@ -20,6 +20,13 @@ def _temperature(light, kelvin):
     light.CreateColorTemperatureAttr(kelvin)
 
 
+def transform(prim, name):
+    attribute = prim.GetPrim().GetAttribute("xformOp:" + name)
+    if attribute:
+        return attribute
+    return getattr(prim, "Add" + name[0].upper() + name[1:] + "Op")()
+
+
 class Lighting:
     """Use one sun and dome per batch. Give each station its own lamps and window."""
 
@@ -65,15 +72,16 @@ class Lighting:
         dome.CreateTextureFormatAttr("latlong")
         dome.CreateTextureFileAttr(Sdf.AssetPath(str(texture)))
         dome.CreateIntensityAttr(self.dome["intensity"])
-        dome.AddRotateZOp().Set(self.dome["yaw_deg"])
-        dome.OrientToStageUpAxis()
+        transform(dome, "rotateZ").Set(self.dome["yaw_deg"])
+        if not dome.GetPrim().HasAttribute("xformOp:rotateX:orientToStageUpAxis"):
+            dome.OrientToStageUpAxis()
         sun = UsdLux.DistantLight.Define(stage, "/World/Lighting/Sun")
         sun.CreateAngleAttr(self.sun["diameter_deg"])
         sun.CreateIntensityAttr(self.sun["intensity"])
         _temperature(sun, self.sun["temperature_k"])
         UsdLux.ShadowAPI.Apply(sun.GetPrim()).CreateShadowEnableAttr(True)
         turn = Gf.Rotation(Gf.Vec3d(0, 0, -1), Gf.Vec3d(*self.ray))
-        sun.AddOrientOp().Set(Gf.Quatf(turn.GetQuat()))
+        transform(sun, "orient").Set(Gf.Quatf(turn.GetQuat()))
         return {
             "batch_seed": self.batch_seed,
             "sun": self.sun.copy(),
@@ -83,7 +91,7 @@ class Lighting:
     def spawn_station(self, stage, env_path, origin, seed):
         rng = np.random.default_rng([int(seed), 1])
         root = str(env_path) + "/Lighting"
-        UsdGeom.Xform.Define(stage, root).AddTranslateOp().Set(Gf.Vec3d(*origin))
+        transform(UsdGeom.Xform.Define(stage, root), "translate").Set(Gf.Vec3d(*origin))
         cfg = self.config["lamps"]
         lamps = []
         for i, pos in enumerate(cfg["positions_m"]):
@@ -100,8 +108,8 @@ class Lighting:
                 )
             }
             sample["center_m"] = center.tolist()
-            lamp.AddTranslateOp().Set(Gf.Vec3d(*center))
-            lamp.AddRotateZOp().Set(sample["yaw_deg"])
+            transform(lamp, "translate").Set(Gf.Vec3d(*center))
+            transform(lamp, "rotateZ").Set(sample["yaw_deg"])
             lamp.CreateWidthAttr(sample["width_m"])
             lamp.CreateHeightAttr(sample["height_m"])
             lamp.CreateIntensityAttr(sample["intensity"])
@@ -129,8 +137,8 @@ class Lighting:
         for name, dx, dz, width, height in pieces:
             cube = UsdGeom.Cube.Define(stage, f"{root}/Window/{name}")
             cube.CreateSizeAttr(1.0)
-            cube.AddTranslateOp().Set(Gf.Vec3d(*(center + [dx, 0, dz])))
-            cube.AddScaleOp().Set(Gf.Vec3f(width, depth, height))
+            transform(cube, "translate").Set(Gf.Vec3d(*(center + [dx, 0, dz])))
+            transform(cube, "scale").Set(Gf.Vec3f(width, depth, height))
             cube.CreateDisplayColorAttr([(0.38, 0.40, 0.42)])
         window = {
             "center_m": center.tolist(),

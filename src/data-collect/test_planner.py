@@ -145,8 +145,6 @@ def test_grasp_uses_settled_face_and_world_heading(roll):
 
 def test_continuous_planner_replaces_rejected_scenes(monkeypatch):
     from argparse import Namespace
-    from types import ModuleType, SimpleNamespace
-    import sys
     import collect
 
     events = []
@@ -155,23 +153,12 @@ def test_continuous_planner_replaces_rejected_scenes(monkeypatch):
         def __init__(self, args):
             events.append(("start", args.seed, args.envs))
 
-        def release_scene(self):
-            events.append("release")
+        def reset(self, args):
+            events.append(("reset", args.seed, args.envs))
 
-    def new_stage():
-        events.append("new stage")
-        return True
-
-    omni = ModuleType("omni")
-    omni.usd = ModuleType("omni.usd")
-    omni.usd.get_context = lambda: SimpleNamespace(new_stage=new_stage)
-    monkeypatch.setitem(sys.modules, "omni", omni)
-    monkeypatch.setitem(sys.modules, "omni.usd", omni.usd)
     results = iter([1, 2, 1])
     monkeypatch.setattr(collect, "run_planner", lambda station, args: next(results))
     collect.collect_planner_episodes(Namespace(seed=7, envs=2, episodes=4), Station)
     assert events == [
-        ("start", 7, 2), "release", "new stage",
-        ("start", 9, 2), "release", "new stage",
-        ("start", 11, 1),
+        ("start", 7, 2), ("reset", 9, 2), ("reset", 11, 1),
     ]

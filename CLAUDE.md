@@ -46,7 +46,7 @@ For cloud collection, `src/data-collect/modal_collect.py` installs Isaac Sim 6.2
 
 The simulator's planner and teleoperation collector load `src/data-collect/actuators.toml` by default. To collect with the SAGE fit's timing, use `collect.py` with `--physics-hz 200 --fps 50`. See the [collector guide](src/data-collect/README.md#simulation-setup).
 
-The collector samples full 3D brick orientations and lets physics run for two simulated seconds before recording. It samples 1–6 arena bricks and 0–5 bricks on each plate. Use `--physics-hz 200 --fps 30` for local policy data. Set `--envs 3 --episodes N` to collect N successful episodes in one Isaac Sim process. See the [station settings](src/data-collect/README.md#station-settings).
+The collector samples full 3D brick orientations and lets physics run for two simulated seconds before recording. It samples 1–6 arena bricks and 0–5 bricks on each plate. Use `--physics-hz 210 --fps 30` for local policy data. Between groups, the collector moves the existing bodies and keeps the cameras and render products. Set `--envs 3 --episodes N` to collect N successful episodes in one Isaac Sim process. See the [station settings](src/data-collect/README.md#station-settings).
 
 ## Git
 

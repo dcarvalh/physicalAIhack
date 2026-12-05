@@ -104,3 +104,17 @@ def test_zero_sun_and_fixed_hdri(tmp_path):
         for p in stage.Traverse()
         if p.IsA(UsdLux.DistantLight)
     )
+
+
+def test_reset_updates_existing_lights():
+    from lighting import Lighting
+
+    stage, first_sky, first_station = make_stage()
+    paths = [prim.GetPath() for prim in stage.Traverse()]
+    lights = Lighting(DEFAULT_CONFIG, HDRI_DIR, 29)
+    sky = lights.spawn_global(stage)
+    station = lights.spawn_station(stage, "/World/Env", np.zeros(3), 29)
+    assert paths == [prim.GetPath() for prim in stage.Traverse()]
+    assert (sky, station) != (first_sky, first_station)
+    _, expected_sky, expected_station = make_stage(29)
+    assert (sky, station) == (expected_sky, expected_station)

@@ -5,10 +5,7 @@ import numpy as np
 import torch
 from actuator_profile import configure_actuators, verify_actuators
 from asset_paths import HDRI_DIR, SCENE_ASSETS, STATION_ARM_USD
-from camera_calibration import (
-    inspection_point,
-)
-from isaaclab.assets import Articulation, RigidObject, RigidObjectCfg
+from isaaclab.assets import Articulation
 from isaaclab.sensors import TiledCamera, TiledCameraCfg
 from isaaclab.sim import SimulationContext
 from isaacsim.core.utils.semantics import add_labels
@@ -20,7 +17,8 @@ from pxr import UsdGeom, UsdShade
 from record import MASK_IDS
 from so101 import SO101_CFG
 from so101_joints import JOINT_NAMES, normalized
-from station_geometry import StationGeometry, object_prim
+from station_geometry import StationGeometry
+from station_pool import ObjectPool, spawn_pool
 
 def spawn_tape(stage, path, origin, bounds):
     root = UsdGeom.Xform.Define(stage, path)
@@ -54,7 +52,10 @@ class Station(StationGeometry):
         self._prepare_cameras(args)
         self.physics = SimulationContext(
             lab.SimulationCfg(
-                dt=1 / args.physics_hz, device=args.device, render_interval=args.physics_hz // args.fps
+                # Isaac Sim truncates the reciprocal to get an integer rate.
+                dt=float(np.nextafter(1 / args.physics_hz, 0.0)),
+                device=args.device,
+                render_interval=args.physics_hz // args.fps,
             )
         )
         self.physics.set_camera_view([0.62, -0.52, 0.40], [0.20, 0, 0.07])
@@ -102,44 +103,14 @@ class Station(StationGeometry):
                 path + "/Table", surface, translation=tuple(origin + [0.15, 0, -0.02])
             )
             spawn_tape(stage, path + "/Tape", origin, info["tape_bounds"])
-            objects = {"bricks": info["bricks"] + info["plate_bricks"], "plates": info["plates"]}
-            for kind, items in objects.items():
-                for j, item in enumerate(items):
-                    object_prim(
-                        stage,
-                        f"{path}/{kind}{j}",
-                        item,
-                        origin,
-                        kind == "bricks",
-                        material,
-                    )
-                    add_labels(stage.GetPrimAtPath(f"{path}/{kind}{j}"), [f"{kind}{j}"])
+            spawn_pool(stage, path, origin, info["plates"], material, add_labels)
             for name in ("Robot", "Table"):
                 add_labels(stage.GetPrimAtPath(f"{path}/{name}"), [name.lower()])
-            info["lighting"] = {
-                "global": sky,
-                "station": lighting.spawn_station(stage, path, origin, args.seed + i),
-            }
-            self._spawn_cameras(args, info, path, origin)
-            camera = info["cameras"][args.inspection_camera]
-            info["inspection_xyz"] = args.inspection
-            if info["inspection_xyz"] is None:
-                info["inspection_xyz"] = inspection_point(
-                    info["seed"], camera["pos"], camera["quat_wxyz"]
-                ).tolist()
+            self._configure_station(args, info, path, origin, lighting, sky)
+
         env = "/World/env_.*"
         cfg.prim_path, cfg.spawn = env + "/Robot", None
         self.robot = Articulation(cfg)
-        self.bricks = [RigidObject(RigidObjectCfg(prim_path=f"{env}/bricks0", spawn=None))]
-        self.distractors = []
-        for i, info in enumerate(self.layouts):
-            count = len(info["bricks"]) + len(info["plate_bricks"])
-            others = [
-                RigidObject(RigidObjectCfg(prim_path=f"/World/env_{i:06d}/bricks{j}", spawn=None))
-                for j in range(1, count)
-            ]
-            self.distractors.append(others)
-            self.bricks.extend(others)
         self.cams = {}
         for name, (width, height) in self.camera_render_sizes.items():
             parent = "/Robot/gripper" if name == "wrist" else ""
@@ -159,9 +130,17 @@ class Station(StationGeometry):
                 )
             )
         self.physics.reset()
+        if not np.isclose(self.physics.get_physics_dt(), 1 / args.physics_hz):
+            raise RuntimeError("The physics step does not match the capture settings.")
         self.ids = self.robot.find_joints(list(JOINT_NAMES), preserve_order=True)[0]
         verify_actuators(self.robot, self.ids, JOINT_NAMES, overrides)
         self.hand = self.robot.find_bodies("gripper")[0][0]
+        self.pool = ObjectPool(self.physics.physics_sim_view, stage, self.origins)
+        self._settle(args)
+
+    def _settle(self, args):
+        self.pool.reset(self.layouts)
+        self.robot.reset()
         q = self.robot.data.default_joint_pos.clone()
         q[:, self.ids] = torch.as_tensor(HOME, device=self.device, dtype=q.dtype)
         self.robot.write_joint_state_to_sim(q, torch.zeros_like(q))
@@ -173,11 +152,8 @@ class Station(StationGeometry):
         self.frame_index = self.elapsed_ticks = 0
         for _ in range(4):
             self.physics.render()
-        print(
-            "Robot base pose:",
-            self.robot.data.root_state_w[0, :7].cpu().tolist(),
-            flush=True,
-        )
+        for camera in self.cams.values():
+            camera.update(1 / self.fps, force_recompute=True)
 
     def _create_camera(self, path, location, quat, aperture, vertical_aperture, focal):
         cam = lab.PinholeCameraCfg(
@@ -193,20 +169,13 @@ class Station(StationGeometry):
             orientation=tuple(quat),
         )
 
-    def brick_speed(self, i):
-        return self.bricks[0].data.root_lin_vel_w[i].norm().item()
-
     def joints(self):
         return self.robot.data.joint_pos[:, self.ids].detach().cpu().numpy().copy()
 
     def truth(self, i):
         local = self.origins[i]
-        pose = self.bricks[0].data.root_state_w[i, :7].cpu().numpy().copy()
-        pose[:3] -= local
-        others = np.empty((len(self.distractors[i]), 7), dtype=np.float32)
-        for j, brick in enumerate(self.distractors[i]):
-            others[j] = brick.data.root_state_w[0, :7].cpu().numpy()
-        others[:, :3] -= local
+        poses = self.pool.poses(i)
+        pose, others = poses[0], poses[1:]
         hand = self.robot.data.body_state_w[i, self.hand, :7].cpu().numpy().copy()
         hand[:3] -= local
         plate = self.layouts[i]["plates"][0]
@@ -260,20 +229,9 @@ class Station(StationGeometry):
         for camera in self.cams.values():
             camera.update(steps / self.physics_hz)
 
-    def _brick_velocities(self, i):
-        bodies = [(self.bricks[0], i)] + [(brick, 0) for brick in self.distractors[i]]
-        return [body.data.root_state_w[index, 7:13] for body, index in bodies]
-
-    def release_scene(self):
-        self.cams.clear()
-        self.physics.clear_instance()
-        self.physics.stop()
-
     def _advance_physics(self, steps):
         dt = self.physics.get_physics_dt()
         for _ in range(steps):
             self.robot.write_data_to_sim()
             self.physics.step(render=False)
             self.robot.update(dt)
-            for brick in self.bricks:
-                brick.update(dt)

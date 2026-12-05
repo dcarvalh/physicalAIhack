@@ -115,7 +115,7 @@ def run_planner(sim, args):
 
     recordings, plans, failures, other_starts = {}, {}, {}, {}
     try:
-        for i, info in enumerate(sim.layouts):
+        for i, info in enumerate(sim.layouts[:args.envs]):
             initial = sim.truth(i)
             pose = initial["brick_xyz_wxyz"]
             other_starts[i] = initial["other_bricks_xyz_wxyz"][:, :3]
@@ -199,40 +199,34 @@ def run_planner(sim, args):
             else:
                 print(f"Saved {writer.finish()}  final brick xyz={pos}", flush=True)
         if failures:
-            message = f"Rejected {len(failures)} of {sim.n} demonstrations: {failures}"
+            message = f"Rejected {len(failures)} of {args.envs} demonstrations: {failures}"
             if args.episodes is None:
                 raise RuntimeError(message)
             print(message, flush=True)
-        return sim.n - len(failures)
+        return args.envs - len(failures)
     finally:
         for writer in recordings.values():
             writer.abort()
 
 
 def collect_planner_episodes(args, station_type):
-    import gc
     from argparse import Namespace
-
-    import omni.usd
 
     remaining = args.episodes if args.episodes is not None else args.envs
     seed = args.seed
+    sim = None
     while remaining:
         batch = Namespace(**vars(args))
         batch.envs = min(args.envs, remaining)
         batch.seed = seed
         print(f"Planner batch starts at seed {seed} with {batch.envs} environments. "
               f"{remaining} successful episodes remaining.", flush=True)
-        sim = station_type(batch)
+        if sim is None:
+            sim = station_type(batch)
+        else:
+            sim.reset(batch)
         remaining -= run_planner(sim, batch)
         seed += batch.envs
-        if remaining:
-            # Release the cameras before removing their USD render products.
-            sim.release_scene()
-            del sim
-            gc.collect()
-            if not omni.usd.get_context().new_stage():
-                raise RuntimeError("Could not create the next episode stage.")
 
 
 def main():

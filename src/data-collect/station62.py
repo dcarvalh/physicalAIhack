@@ -13,13 +13,13 @@ from pxr import Gf, PhysxSchema, UsdGeom, UsdPhysics, UsdShade
 
 from actuator_profile import joint_overrides
 from asset_paths import HDRI_DIR, SCENE_ASSETS, STATION_ARM_USD
-from camera_calibration import inspection_point
 from layout import layout
 from lighting import Lighting
 from planner import HOME
 from record import MASK_IDS
 from so101_joints import JOINT_NAMES, normalized
-from station_geometry import StationGeometry, object_prim
+from station_geometry import StationGeometry
+from station_pool import ObjectPool, spawn_pool
 
 
 def box(stage, path, center, size, color):
@@ -86,9 +86,10 @@ class Station(StationGeometry):
         scene.CreateGravityDirectionAttr((0, 0, -1))
         scene.CreateGravityMagnitudeAttr(9.81)
         px = PhysxSchema.PhysxSceneAPI.Apply(scene.GetPrim())
-        px.CreateTimeStepsPerSecondAttr(args.physics_hz)
         px.CreateSolverTypeAttr("TGS")
         SimulationManager.setup_simulation(dt=1 / args.physics_hz, device=args.device)
+        # Isaac Sim converts the step duration to an integer rate. Restore the exact rate.
+        px.CreateTimeStepsPerSecondAttr().Set(args.physics_hz)
         SimulationManager.enable_fabric(True)
         self.origins = np.zeros((self.n, 3))
         self.origins[:, 1] = 3 * np.arange(self.n)
@@ -131,38 +132,11 @@ class Station(StationGeometry):
                         link
                     ).CreateMaxDepenetrationVelocityAttr(5.0)
             table(stage, path, origin, info["tape_bounds"])
-            objects = {
-                "bricks": info["bricks"] + info["plate_bricks"],
-                "plates": info["plates"],
-            }
-            for kind, items in objects.items():
-                for j, item in enumerate(items):
-                    object_prim(
-                        stage,
-                        f"{path}/{kind}{j}",
-                        item,
-                        origin,
-                        kind == "bricks",
-                        material,
-                    )
-                    add_labels(
-                        stage.GetPrimAtPath(f"{path}/{kind}{j}"), labels=[f"{kind}{j}"]
-                    )
+            spawn_pool(stage, path, origin, info["plates"], material, add_labels)
             for key in ("Robot", "Table"):
                 add_labels(stage.GetPrimAtPath(path + "/" + key), labels=[key.lower()])
-            info["lighting"] = {
-                "global": sky,
-                "station": lighting.spawn_station(stage, path, origin, args.seed + i),
-            }
             self.cameras.append({})
-            self._spawn_cameras(args, info, path, origin)
-            view = info["cameras"][args.inspection_camera]
-            info["inspection_xyz"] = (
-                args.inspection
-                or inspection_point(
-                    info["seed"], view["pos"], view["quat_wxyz"]
-                ).tolist()
-            )
+            self._configure_station(args, info, path, origin, lighting, sky)
 
         omni.timeline.get_timeline_interface().play()
         SimulationManager.initialize_physics()
@@ -173,22 +147,9 @@ class Station(StationGeometry):
         )
         self.sim_view.set_subspace_roots("/")
         self.arm = self.sim_view.create_articulation_view("/World/env_*/Robot")
-        self.target_bricks = self.sim_view.create_rigid_body_view(
-            "/World/env_*/bricks0"
-        )
-        self.distractors = [
-            [
-                self.sim_view.create_rigid_body_view(f"/World/env_{i:06d}/bricks{j}")
-                for j in range(1, len(info["bricks"]) + len(info["plate_bricks"]))
-            ]
-            for i, info in enumerate(self.layouts)
-        ]
-        if (
-            self.arm.count != self.n
-            or self.target_bricks.count != self.n
-            or any(body.count != 1 for group in self.distractors for body in group)
-        ):
-            raise RuntimeError("PhysX did not load each arm and brick.")
+        self.pool = ObjectPool(self.sim_view, stage, self.origins)
+        if self.arm.count != self.n:
+            raise RuntimeError("PhysX did not load each arm.")
         self.rows = torch.arange(self.n, device=self.device, dtype=torch.int32)
         meta = self.arm.shared_metatype
         if not meta.fixed_base:
@@ -199,6 +160,10 @@ class Station(StationGeometry):
             self.arm.get_root_transforms()[:, :3].cpu().numpy(), self.origins, atol=1e-4
         )
         self._configure_drives(args.actuator_profile)
+        self._settle(args)
+
+    def _settle(self, args):
+        self.pool.reset(self.layouts)
         q = self.arm.get_dof_positions().clone()
         q[:, self.ids] = torch.as_tensor(HOME, device=self.device, dtype=q.dtype)
         self.arm.set_dof_positions(q, self.rows)
@@ -278,15 +243,10 @@ class Station(StationGeometry):
     def truth(self, i):
         origin = self.origins[i]
         plate = self.layouts[i]["plates"][0]
-        others = np.asarray(
-            [
-                pose_wxyz(body.get_transforms()[0], origin)
-                for body in self.distractors[i]
-            ],
-            dtype=np.float32,
-        ).reshape(-1, 7)
+        poses = self.pool.poses(i)
+        others = poses[1:]
         return {
-            "brick_xyz_wxyz": pose_wxyz(self.target_bricks.get_transforms()[i], origin),
+            "brick_xyz_wxyz": poses[0],
             "other_bricks_xyz_wxyz": others,
             **({"other_brick_xyz_wxyz": others[0]} if len(others) else {}),
             "gripper_xyz_wxyz": pose_wxyz(
@@ -296,22 +256,6 @@ class Station(StationGeometry):
                 [*plate["xy"], 0.0, plate["yaw"]], dtype=np.float32
             ),
         }
-
-    def _brick_velocities(self, i):
-        return [self.target_bricks.get_velocities()[i],
-                *(body.get_velocities()[0] for body in self.distractors[i])]
-
-    def release_scene(self):
-        for cameras in self.cameras:
-            for product, annotators in cameras.values():
-                for annotator in annotators.values():
-                    annotator.detach(product)
-                product.destroy()
-        self.cameras.clear()
-        omni.timeline.get_timeline_interface().stop()
-
-    def brick_speed(self, i):
-        return self.target_bricks.get_velocities()[i, :3].norm().item()
 
     def step(self, targets):
         q = self.arm.get_dof_positions().clone()

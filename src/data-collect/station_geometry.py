@@ -4,9 +4,10 @@ import numpy as np
 from pxr import Gf, PhysxSchema, UsdGeom, UsdPhysics, UsdShade
 from scipy.spatial.transform import Rotation
 
-from layout import PALETTE
-from asset_paths import SCENE_ASSETS
-from camera_calibration import CLASSIC_NAMES, render_projection, scale_intrinsics
+from layout import PALETTE, layout
+from lighting import Lighting
+from asset_paths import SCENE_ASSETS, HDRI_DIR
+from camera_calibration import CLASSIC_NAMES, inspection_point, render_projection, scale_intrinsics
 from so101_joints import LOW, HIGH
 
 
@@ -51,6 +52,34 @@ def object_prim(stage, path, item, origin, dynamic, material):
 
 
 class StationGeometry:
+    def reset(self, args):
+        lighting = Lighting(args.lighting, HDRI_DIR, args.seed)
+        sky = lighting.spawn_global(self.stage)
+        for i, origin in enumerate(self.origins):
+            seed = args.seed + i
+            path = f"/World/env_{i:06d}"
+            info = layout(seed, SCENE_ASSETS, args.shape, args.brick_color, args.plate_color)
+            self._configure_station(args, info, path, origin, lighting, sky, update=True)
+            self.layouts[i] = info
+        self._settle(args)
+
+    def _configure_station(self, args, info, path, origin, lighting, sky, update=False):
+        info["lighting"] = {
+            "global": sky,
+            "station": lighting.spawn_station(self.stage, path, origin, info["seed"]),
+        }
+        self._spawn_cameras(args, info, path, origin, update)
+        camera = info["cameras"][args.inspection_camera]
+        info["inspection_xyz"] = args.inspection or inspection_point(
+            info["seed"], camera["pos"], camera["quat_wxyz"]
+        ).tolist()
+
+    def brick_speed(self, i):
+        return self.pool.velocities(i)[0, :3].norm().item()
+
+    def _brick_velocities(self, i):
+        return self.pool.velocities(i)
+
     def _record_settled_poses(self, args):
         for i, info in enumerate(self.layouts):
             truth = self.truth(i)
@@ -97,7 +126,7 @@ class StationGeometry:
                 self.camera_maps[name] = pixel_map
             self.camera_render_sizes[name] = max(2, width), max(2, height)
 
-    def _spawn_cameras(self, args, info, path, origin):
+    def _spawn_cameras(self, args, info, path, origin, update=False):
         # The two fixed poses use the table frame. The wrist pose uses the gripper frame.
         for name, pos, target, up, vfov in [
             (
@@ -144,9 +173,13 @@ class StationGeometry:
                 focal = aperture * height / width / (2 * np.tan(np.deg2rad(vfov) / 2))
             location = pos if wrist else origin + pos
             parent = path + ("/Robot/gripper" if wrist else "")
-            self._create_camera(
-                f"{parent}/{name}", location, quat, aperture, vertical_aperture, focal
-            )
+            camera_path = f"{parent}/{name}"
+            if not update:
+                self._create_camera(camera_path, location, quat, aperture, vertical_aperture, focal)
+            elif wrist and entry is None:
+                prim = self.stage.GetPrimAtPath(camera_path)
+                prim.GetAttribute("xformOp:translate").Set(Gf.Vec3d(*location))
+                prim.GetAttribute("xformOp:orient").Set(Gf.Quatf(*quat))
             settings = {
                 "pos": list(pos),
                 "quat_wxyz": quat,

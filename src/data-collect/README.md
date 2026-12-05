@@ -55,7 +55,7 @@ Inside the container, run one small test. The default local profile uses one env
 
 Both simulation modes load the two-parameter SAGE fit from [actuators.toml](actuators.toml). The shared damping-to-stiffness ratio is 0.147 s. The jaw speed limit is 1.23666667 rad/s. The collector checks the settings in PhysX and saves the applied overrides in each episode's `actuator_profile` metadata. Use `--actuators PATH` for a different compact TOML file or a SAGE per-joint JSON file. The JSON accepts `stiffness`, `damping`, `effort_limit_sim`, and `velocity_limit_sim`. Omitted JSON fields use workshop values.
 
-Use `--physics-hz 200 --fps 50` to match the fit's physics and command rates. For a 30 Hz policy, use `--physics-hz 200 --fps 30`. Each command produces one recorded frame. The timestamp gives the actual physics tick. The existing collection defaults are 120 Hz physics and 15 frames per second.
+Use `--physics-hz 200 --fps 50` to match the fit's physics and command rates. For a 30 Hz policy, use `--physics-hz 210 --fps 30` for seven physics steps per frame. Each command produces one recorded frame. The timestamp gives the actual physics tick. The existing collection defaults are 120 Hz physics and 15 frames per second.
 
 For sim teleop, start the workshop's interactive container with its display, USB, and calibration mounts. Add the three mounts shown above. Use a terminal in the container. Set the leader port and calibration ID for your station. [Workshop container setup](https://github.com/isaac-sim/Sim-to-Real-SO-101-Workshop/blob/ce807d99724cb65671abec01f908a2fcb4a6eab7/docker/README.md)
 
@@ -85,7 +85,7 @@ Depth is rendered in the calibrated, aligned color view of each D415. The raw re
 
 ### Cloud collection
 
-The cloud profile starts eight parallel environments at 640 × 480. Set the dimensions to the camera profiles used on the physical station. Use separate wrist dimensions when needed. Set `--envs` to fit the GPU memory. Set `--episodes` to the number of successful episodes to save. For example, `--envs 3 --episodes 100` keeps one Isaac Sim process open. The planner resets the scene after each group, assigns new seeds, and retries rejected demonstrations with new scenes. The last group uses only the environments still needed. Omit `--episodes` to make one attempt per environment.
+The cloud profile starts eight parallel environments at 640 × 480. Set the dimensions to the camera profiles used on the physical station. Use separate wrist dimensions when needed. Set `--envs` to fit the GPU memory. Set `--episodes` to the number of successful episodes to save. For example, `--envs 3 --episodes 100` keeps one Isaac Sim process open. After each group, the planner assigns new seeds, moves the arm home, and resets the bricks and plates in place. It keeps the same cameras, render products, and physics scene. It retries rejected demonstrations with fresh layouts. The last group uses only the environments still needed. Omit `--episodes` to make one attempt per environment.
 
 ```bash
 /isaac-sim/python.sh collect.py planner --profile cloud --envs 8 \
