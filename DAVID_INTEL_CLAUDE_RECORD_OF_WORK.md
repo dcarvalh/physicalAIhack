@@ -54,3 +54,10 @@ Dated log of Claude's work on this laptop (agent name Peter, git user dcarvalh),
 - Started recording into `~/vla-recordings/pick` and `~/vla-recordings/place`.
 - Bad-episode list: `~/vla-recordings/BAD_EPISODES.txt`. Drop those episodes before training.
 - Place ep 3 (blue, 549 frames) fumbled: space was pressed to save, but keep is now `k`, so the judge kept it late.
+
+## 2026-12-05 — place judge: stillness 2, per-second log
+
+- Place ep 4 timed out at 45 s without ending by itself, and was discarded.
+- `PlaceJudge` now counts the arm as still when every joint stays within 2 over 1 s (was 1.0, too strict with a hand on the leader).
+- About once a second, each place now logs its gripper value, whether the arm has moved, and the stillness spread.
+- Tested on a fake signal: hand-like shake (spread about 1.4) now passes.

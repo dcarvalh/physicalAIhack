@@ -141,8 +141,10 @@ class PlaceJudge:
     """Ends a place episode by itself: the arm moves away from the inspection pose, the gripper opens (brick
     released), then everything is still for `still_s`."""
 
-    def __init__(self, move_min=10.0, open_at=27.0, still_s=1.0, fps=FPS):
+    def __init__(self, move_min=10.0, open_at=27.0, still_s=1.0, still_tol=2.0, fps=FPS):
         self.move_min, self.open_at, self.n_still = move_min, open_at, int(still_s * fps)
+        self.still_tol = still_tol   # max joint range over still_s (was 1.0: too strict for a hand on the leader)
+        self.spread = float("nan")   # last joint range over the still window, for the log
         self.hist: list[np.ndarray] = []
         self.start = None
         self.moved = False
@@ -157,7 +159,8 @@ class PlaceJudge:
             return "move over the plate", False
         if state[5] < self.open_at:
             return "over the plate? open the gripper", False
-        still = len(self.hist) == self.n_still and np.ptp(np.stack(self.hist), axis=0).max() < 1.0
+        self.spread = float(np.ptp(np.stack(self.hist), axis=0).max())
+        still = len(self.hist) == self.n_still and self.spread < self.still_tol
         if still:
             return "GOOD: released", True
         return "released: hold still", False
@@ -360,6 +363,10 @@ def record_episode(robot, leader, ds, task: str, judge, show, max_seconds: float
         n += 1
         el = time.perf_counter() - t0
         verdict, good = judge.update(state)
+        if isinstance(judge, PlaceJudge) and n % FPS == 0:   # ~1/s: why a place does (not) end by itself
+            print(f"  place {el:4.1f}s: gripper {state[5]:.0f} (open >= {judge.open_at:.0f}), "
+                  f"moved {'yes' if judge.moved else 'no'}, still spread {judge.spread:.1f} "
+                  f"(< {judge.still_tol:.0f} for 1 s) -> {verdict}", flush=True)
         k = show(f"REC {label} {el:4.1f}s  {verdict}   (k=keep d=discard)", obs)
         if good:
             decision = "keep"
