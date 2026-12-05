@@ -76,3 +76,7 @@ Dated log of Claude's work on this laptop (agent name Peter, git user dcarvalh),
 - Now: pick 10 episodes, place 9.
 - Checked: the later episodes are identical after renumbering (frames, state, images, task).
 - Removed pick 9's inspection photo and renumbered the photos after it to match.
+
+## 2026-12-05 — confirm keep after each episode
+
+The judges no longer keep episodes silently. When a pick or place ends by itself, recording stops, the bell rings, and the recorder waits: k or Enter = keep, d = discard, r = restart, q = quit.
