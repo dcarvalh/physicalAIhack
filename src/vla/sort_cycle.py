@@ -1,0 +1,426 @@
+"""The whole sort cycle on the SO-101: pick (model) -> inspect (script + PatchCore) -> place (model), repeat.
+
+One process opens the follower and the cameras once and keeps both models loaded. This is option B of
+docs/control-loop-plan.html (LeRobot follower + physicalai InferenceModel); Studio is not used at run time.
+
+  PY=~/physical-ai-studio/application/backend/.venv/bin/python
+  PYTHONPATH=src $PY -I src/vla/sort_cycle.py --dry-run                        # check settings, no hardware
+  PYTHONPATH=src $PY -I src/vla/sort_cycle.py --hand-pick --bricks 3           # no pick model: hand the brick in
+  PYTHONPATH=src $PY -I src/vla/sort_cycle.py --pick-model <export dir> --bricks 5
+
+One cycle (dashboard states in capitals, see INTERFACES.md):
+  PRESENT  glide to `start` (poses.json), run the pick model ("pick up a brick") until PickJudge (record_pick.py)
+           says the brick is held, lifted and still. Timeout -> back to `start`, try again.
+  FREEZE   raise, glide to `inspect`, cancel the gravity sag (as record_pick.inspect).
+  INSPECT  turn wrist_roll through --views angles over inspect_roll_sweep. At each: crop the side D415 frame with the
+           poses.json box and score it with PatchCore (vision.inspector.Inspector, device from vision.toml).
+           Verdict = the WORST view: any view defective -> defect, any uncertain -> [decision] uncertain_route.
+           No brick in the crop in any view = dropped -> back to PRESENT.
+  UNROTATE wrist back, settle onto the place demos' start pose from below (as settle_place_start.py).
+  PLACE    place model with "place the brick on the green plate" (good) or "... blue plate" (defect),
+           until PlaceJudge says released and still.
+  RETURN   raise, back to `start`.
+Stop: Ctrl+C or `touch src/vla/STOP`. The arm holds where it is (torque stays on).
+Before: close Studio (it holds the arm and the cameras) and run src/vla/lock_cameras.sh (overhead + wrist).
+The side D415 gets the same lock as the PatchCore photos: data/camera_lock.json if it exists, else
+vision.collect_sweep.PICK_LOCK (the same rule collect_sweep.py uses).
+Logs: runs/sort/<time>/cycles.jsonl, crop + heatmap per view; dashboard events (src/dashboard/emit.py);
+inspector decisions in runs/inspect/decisions.jsonl.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))          # src/vla modules
+sys.path.insert(0, str(HERE.parent))   # src: vision, dashboard
+
+from common import STUDIO_CAMERA_MAP, TASK_PLACE_BLUE, TASK_PLACE_GREEN  # noqa: E402
+
+JOINTS = ["shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll", "gripper"]
+LIFT, ELBOW, ROLL, GRIP = 1, 2, 4, 5
+POSES = json.loads((HERE / "poses.json").read_text())
+START = np.array([POSES["start"][j] for j in JOINTS], float)
+INSPECT = np.array([POSES["inspect"][j] for j in JOINTS], float)
+ROLL_LO, ROLL_HI = POSES["inspect_roll_sweep"]
+CROP_BOX = POSES["inspection_crop_xywh_1280x720"]        # x, y, w, h in the 1280x720 side frame
+# Median first state of the place demos (docs/PLACE_RUN_HANDOFF.md); settle_place_start.py uses the same.
+PLACE_START = np.array([-23.6, -8.3, -3.7, 66.1, -53.0, 17.2])
+PLACE_MODEL = "~/.local/share/physicalai/models/cee317ce-d36e-421a-84d5-c0b5e4ab2abb/exports/openvino"
+TASK_PICK = "pick up a brick"          # as record_pick.py recorded the pick demos
+SIDE_SERIAL = "243722061698"           # inspection (side) D415
+SHORT_TO_STUDIO = {v: k for k, v in STUDIO_CAMERA_MAP.items()}   # overhead -> "overhead camera " etc.
+STOP_FILE = HERE / "STOP"
+FPS = 30
+SPEED = 40.0        # scripted glides, normalized units per second
+RAISE = 12.0        # shoulder_lift units: lift clear of the table / plate before gliding
+GRIP_SQUEEZE = 5.0  # carry: command this much below where the gripper stopped on the brick (as record_pick)
+SAG_MAX = 8.0       # max over-command to cancel gravity sag
+GRIP_HOLD = 17.2    # gripper command while holding (place demos start here)
+GRIP_OPEN = 50.0    # hand-pick: open wide
+
+
+class Stop(Exception):
+    pass
+
+
+def emit(kind: str, *args, **kw) -> None:
+    """Dashboard events (INTERFACES.md). Never let the dashboard stop the arm."""
+    try:
+        from dashboard import emit as dash
+        getattr(dash, kind)(*args, **kw)
+    except Exception as e:  # noqa: BLE001
+        print(f"(dashboard {kind}: {e})", flush=True)
+
+
+class Arm:
+    """Follower commands at 30 Hz. Every command checks the STOP file."""
+
+    def __init__(self, robot):
+        self.robot = robot
+        self.obs = robot.get_observation()
+        self.cmd = self.state()
+
+    def state(self, fresh: bool = True) -> np.ndarray:
+        if fresh:
+            self.obs = self.robot.get_observation()
+        return np.array([self.obs[f"{j}.pos"] for j in JOINTS], dtype=float)
+
+    def send(self, pose) -> None:
+        if STOP_FILE.exists():
+            raise Stop(f"{STOP_FILE} exists")
+        self.cmd = np.asarray(pose, float).copy()
+        self.robot.send_action({f"{j}.pos": float(v) for j, v in zip(JOINTS, self.cmd)})
+
+    def glide(self, target, speed: float = SPEED, min_s: float = 0.6) -> None:
+        start, target = self.cmd.copy(), np.asarray(target, float)
+        n = max(1, int(max(min_s, float(np.abs(target - start).max()) / speed) * FPS))
+        for i in range(1, n + 1):
+            t = time.perf_counter()
+            u = i / n
+            self.send(start + (target - start) * (3 * u**2 - 2 * u**3))
+            time.sleep(max(0.0, 1 / FPS - (time.perf_counter() - t)))
+
+    def hold(self, seconds: float) -> None:
+        end = time.perf_counter() + seconds
+        while time.perf_counter() < end:
+            t = time.perf_counter()
+            self.send(self.cmd)
+            time.sleep(max(0.0, 1 / FPS - (time.perf_counter() - t)))
+
+    def sag_fixed(self, target: np.ndarray) -> np.ndarray:
+        """Gravity holds the arm below `target` under a brick: command past it by the error, once."""
+        self.hold(0.3)
+        sag = np.clip(target - self.state(), -SAG_MAX, SAG_MAX)
+        sag[ROLL] = sag[GRIP] = 0.0
+        cmd = target + sag
+        if np.abs(sag).max() > 1.5:
+            self.glide(cmd)
+        return cmd
+
+    def settle(self, target: np.ndarray, tol: float = 1.5) -> float:
+        """Approach shoulder_lift and elbow from below (from above they stop ~5 short), as settle_place_start.py."""
+        err = np.inf
+        for attempt in range(3):
+            via = target.copy()
+            via[LIFT] -= 6 + 3 * attempt
+            via[ELBOW] -= 6 + 3 * attempt
+            self.glide(via, speed=12.0, min_s=2.0)
+            self.hold(0.3)
+            self.glide(target, min_s=1.5)
+            self.hold(0.8)
+            err = float(np.abs(self.state() - target)[:5].max())
+            if err <= tol:
+                break
+        return err
+
+
+class Policy:
+    """A Studio export (exports/openvino), as check_studio_export.py and the place run use it."""
+
+    def __init__(self, path: str, device: str, cams: list[str]):
+        from physicalai.inference import InferenceModel
+        t = time.time()
+        self.model = InferenceModel(str(Path(path).expanduser()), backend="openvino", device=device)
+        print(f"loaded {path} on {device} in {time.time() - t:.1f} s; cameras {cams}", flush=True)
+        self.cams = cams   # short names: each model gets only its own cameras
+
+    def chunk(self, obs: dict, task: str) -> tuple[np.ndarray, float]:
+        x = {"state": np.array([[obs[f"{j}.pos"] for j in JOINTS]], np.float32), "task": [task]}
+        for c in self.cams:
+            x[f"images.{SHORT_TO_STUDIO[c]}"] = np.asarray(obs[c], dtype=np.uint8)[None]
+        t = time.perf_counter()
+        a = np.asarray(self.model.predict_action_chunk(x), dtype=float).reshape(-1, len(JOINTS))
+        return a, (time.perf_counter() - t) * 1e3
+
+
+def run_model(arm: Arm, pol: Policy, task: str, judge, timeout_s: float, exec_steps: int) -> tuple[bool, dict]:
+    """Predict a chunk, run its first exec_steps actions at 30 Hz, repeat until the judge says done or timeout."""
+    pol.model.reset()
+    t0, lat = time.perf_counter(), []
+    status, _ = judge.update(arm.state())   # the judge's start = the pose before the first action
+    while True:
+        acts, ms = pol.chunk(arm.obs, task)
+        lat.append(ms)
+        for a in acts[:exec_steps]:
+            t = time.perf_counter()
+            arm.send(a)
+            status, done = judge.update(arm.state())
+            if done or t - t0 > timeout_s:
+                info = {"task": task, "s": round(t - t0, 2), "chunks": len(lat), "status": status,
+                        "policy_ms": round(float(np.mean(lat)), 1)}
+                print(f"  {task!r}: {'done' if done else 'TIMEOUT'} after {info['s']} s ({status}); "
+                      f"{len(lat)} chunks, {info['policy_ms']} ms each", flush=True)
+                return done, info
+            time.sleep(max(0.0, 1 / FPS - (time.perf_counter() - t)))
+
+
+class SideCamera:
+    """Inspection D415, opened and locked exactly as collect_sweep.py took the PatchCore photos."""
+
+    def __init__(self):
+        from vision import config as vconfig
+        from vision.collect import LOCK_FILE, apply_lock, grab, open_realsense
+        from vision.collect_sweep import PICK_LOCK
+
+        self._grab = grab
+        self.pipe, sensor, intr = open_realsense(SIDE_SERIAL, 1280, 720, 30)
+        self.fx = float(intr[0])
+        for _ in range(30):
+            grab(self.pipe)
+        lock_file = vconfig.path(LOCK_FILE)
+        vals = json.loads(lock_file.read_text()) if lock_file.exists() else PICK_LOCK
+        apply_lock(sensor, vals)
+        try:
+            import pyrealsense2 as rs
+            sensor.set_option(rs.option.power_line_frequency, 1)   # 50 Hz, as collect_sweep / lock_cameras.sh
+        except Exception as e:  # noqa: BLE001
+            print("could not set power line frequency:", e)
+        for _ in range(10):
+            grab(self.pipe)
+        print(f"side camera locked ({lock_file if lock_file.exists() else 'PICK_LOCK'}): {vals}", flush=True)
+
+    def frame(self) -> np.ndarray:
+        for _ in range(3):   # drop buffered frames
+            rgb = self._grab(self.pipe)
+        return rgb
+
+    def close(self) -> None:
+        self.pipe.stop()
+
+
+def inspect(arm: Arm, side: SideCamera, inspector, views: int, out: Path, n: int, check_drop: bool) -> dict:
+    """FREEZE + INSPECT. Returns verdict info; 'dropped' if no view shows a brick in the crop."""
+    import cv2
+    from inspect_pose import find_brick
+    from vision.crop import cut
+    from vision.inspector import _log, overlay
+
+    emit("state", "FREEZE", brick=n)
+    grip = min(arm.cmd[GRIP], arm.state()[GRIP] - GRIP_SQUEEZE)
+    up = arm.cmd.copy()
+    up[LIFT] -= RAISE
+    up[GRIP] = grip
+    arm.glide(up)
+    insp = INSPECT.copy()
+    insp[GRIP] = grip
+    arm.glide(insp, min_s=2.0)
+    insp = arm.sag_fixed(insp)
+
+    emit("state", "INSPECT", brick=n)
+    rolls = [insp[ROLL]] if views <= 1 else list(np.linspace(ROLL_LO, ROLL_HI, views))
+    rank = {"good": 0, "uncertain": 1, "bad": 2}
+    per_view, worst, in_crop = [], None, 0
+    for k, roll in enumerate(rolls):
+        tgt = insp.copy()
+        tgt[ROLL] = roll
+        arm.glide(tgt)
+        arm.hold(0.35)
+        rgb = side.frame()
+        crop = cut(rgb, CROP_BOX, inspector.size)
+        ins, amap = inspector.run([crop])
+        _log(ins, crop, amap, f"b{n:03d}v{k:02d}", inspector.cfg)          # runs/inspect/decisions.jsonl
+        b = find_brick(cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR), side.fx, crop=tuple(CROP_BOX[:3]))
+        in_crop += bool(b and b["in_crop"])
+        vis = overlay(crop, amap)
+        cv2.imwrite(str(out / f"b{n:03d}_v{k:02d}_{ins.outcome}_{ins.score:.3f}.jpg"), vis)
+        emit("frame", cv2.imencode(".jpg", vis)[1].tobytes())
+        per_view.append({"roll": round(float(roll), 1), "outcome": ins.outcome, "score": round(ins.score, 4),
+                         "brick_in_crop": bool(b and b["in_crop"]), "ms": round(ins.latency_ms["patchcore"], 1)})
+        if worst is None or (rank[ins.outcome], ins.score) > (rank[worst.outcome], worst.score):
+            worst = ins
+        print(f"  view {k + 1}/{len(rolls)} roll {roll:+.0f}: {ins.outcome} {ins.score:.3f} "
+              f"(threshold {ins.threshold:.3f}), brick in crop: {bool(b and b['in_crop'])}", flush=True)
+    route = inspector.cfg["decision"]["uncertain_route"] if worst.outcome == "uncertain" else worst.outcome
+    dropped = check_drop and in_crop == 0
+    return {"verdict": route, "worst": worst.outcome, "max_score": round(worst.score, 4),
+            "threshold": round(worst.threshold, 4), "views": per_view, "dropped": dropped, "hold_cmd": insp}
+
+
+def pick_or_hand(arm: Arm, pick: Policy | None, args, n: int) -> tuple[bool, dict]:
+    from record_pick import PickJudge
+
+    emit("state", "PRESENT", brick=n)
+    if pick is None:   # --hand-pick: the arm waits at the inspect pose with the gripper open
+        pose = INSPECT.copy()
+        pose[GRIP] = GRIP_OPEN
+        arm.glide(pose, min_s=2.0)
+        if input(f"brick {n}: put a brick between the fingers, Enter = go (q = quit): ").strip().lower() == "q":
+            raise Stop("quit")
+        pose[GRIP] = GRIP_HOLD
+        arm.glide(pose, min_s=1.5)
+        arm.hold(0.5)
+        return True, {"task": "hand", "s": 0.0}
+    arm.glide(START, min_s=3.0)
+    arm.hold(0.5)
+    return run_model(arm, pick, args.pick_task, PickJudge(), args.pick_timeout, args.exec_steps)
+
+
+def cycle(arm, side, inspector, pick, place, args, n: int, out: Path, log) -> None:
+    from record_pick import PlaceJudge
+
+    t0 = time.time()
+    rec = {"brick": n, "retries": 0}
+    for attempt in range(args.retries + 1):
+        ok, rec["pick"] = pick_or_hand(arm, pick, args, n)
+        if not ok:
+            rec["retries"] += 1
+            continue
+        rec["inspect"] = inspect(arm, side, inspector, args.views, out, n, not args.no_drop_check)
+        if rec["inspect"]["dropped"]:
+            print("  no brick in the inspection crop: dropped? back to the pick", flush=True)
+            rec["retries"] += 1
+            continue
+        break
+    else:
+        print(f"brick {n}: no brick after {args.retries + 1} tries, skipping", flush=True)
+        emit("log", f"brick {n}: pick failed {args.retries + 1} times")
+        log.write(json.dumps({**rec, "result": "pick failed"}, default=str) + "\n")
+        log.flush()
+        return
+
+    verdict = rec["inspect"].pop("verdict")
+    hold_cmd = rec["inspect"].pop("hold_cmd")
+    task = TASK_PLACE_BLUE if verdict == "bad" else TASK_PLACE_GREEN
+    plate = "blue" if verdict == "bad" else "green"
+    print(f"brick {n}: verdict {verdict.upper()} (worst view {rec['inspect']['worst']}, max score "
+          f"{rec['inspect']['max_score']}) -> {plate} plate", flush=True)
+
+    emit("state", "UNROTATE", brick=n)
+    back = hold_cmd.copy()
+    back[ROLL] = PLACE_START[ROLL]
+    arm.glide(back)
+    target = PLACE_START.copy()
+    target[GRIP] = GRIP_HOLD
+    rec["place_start_error"] = round(arm.settle(target), 2)
+
+    emit("state", "PLACE", brick=n)
+    ok, rec["place"] = run_model(arm, place, task, PlaceJudge(), args.place_timeout, args.exec_steps)
+
+    emit("state", "RETURN", brick=n)
+    arm.cmd = arm.state()   # start the scripted moves from where the model left the arm
+    up = arm.cmd.copy()
+    up[LIFT] -= RAISE
+    arm.glide(up)
+    pose = START.copy() if pick is not None else INSPECT.copy()
+    pose[GRIP] = START[GRIP] if pick is not None else GRIP_OPEN
+    arm.glide(pose, min_s=2.0)
+
+    rec.update({"verdict": verdict, "plate": plate, "placed": ok, "cycle_s": round(time.time() - t0, 1)})
+    log.write(json.dumps(rec, default=str) + "\n")
+    log.flush()
+    ms = [p["policy_ms"] for p in (rec["pick"], rec["place"]) if p.get("policy_ms")]
+    emit("brick", n, verdict, plate=plate, cycle_s=rec["cycle_s"], retries=rec["retries"],
+         policy_ms=float(np.mean(ms)) if ms else None)
+    print(f"brick {n}: {plate} plate, {'placed' if ok else 'PLACE TIMEOUT'}, cycle {rec['cycle_s']} s", flush=True)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--pick-model", help="pick export dir (exports/openvino); required unless --hand-pick")
+    ap.add_argument("--place-model", default=PLACE_MODEL, help="place export dir (one model, green and blue)")
+    ap.add_argument("--hand-pick", action="store_true", help="no pick model: hand the brick in at the inspect pose")
+    ap.add_argument("--pick-task", default=TASK_PICK, help="exact pick task text the pick model was trained on")
+    ap.add_argument("--pick-cams", default="overhead,wrist", help="cameras the pick model was trained on")
+    ap.add_argument("--place-cams", default="overhead,wrist", help="cameras the place model was trained on")
+    ap.add_argument("--policy-device", default="GPU", help="OpenVINO device for both policies (GPU = iGPU)")
+    ap.add_argument("--views", type=int, default=4, help="wrist angles to inspect (1 = no rotation)")
+    ap.add_argument("--bricks", type=int, default=0, help="bricks to sort (0 = until Ctrl+C / STOP)")
+    ap.add_argument("--retries", type=int, default=2, help="extra pick tries per brick")
+    ap.add_argument("--exec-steps", type=int, default=25, help="actions run from each 50-action chunk")
+    ap.add_argument("--pick-timeout", type=float, default=40.0)
+    ap.add_argument("--place-timeout", type=float, default=20.0)
+    ap.add_argument("--max-rel", type=float, default=25.0, help="per-step joint cap for model actions (0 = off)")
+    ap.add_argument("--no-drop-check", action="store_true", help="don't treat 'no brick in the crop' as dropped")
+    ap.add_argument("--out", type=Path, default=HERE.parent.parent / "runs" / "sort" / datetime.now().strftime("%m%d-%H%M"))
+    ap.add_argument("--dry-run", action="store_true", help="print the settings and check the files, no hardware")
+    a = ap.parse_args()
+
+    pick_cams, place_cams = a.pick_cams.split(","), a.place_cams.split(",")
+    for c in pick_cams + place_cams:
+        if c not in SHORT_TO_STUDIO:
+            sys.exit(f"unknown camera {c!r}; use {list(SHORT_TO_STUDIO)}")
+    if not a.hand_pick and not a.pick_model:
+        sys.exit("give --pick-model <export dir>, or --hand-pick to hand the brick in")
+    for name, p in (("pick", None if a.hand_pick else a.pick_model), ("place", a.place_model)):
+        if p and not Path(p).expanduser().exists():
+            print(f"WARNING: {name} model not found: {p}", flush=True)
+
+    from vision import config as vconfig
+    vcfg = vconfig.load()
+    pc = vconfig.path(vcfg["models"]["patchcore"])
+    print(f"poses: start {START.tolist()}\n       inspect {INSPECT.tolist()}\n       place start {PLACE_START.tolist()}")
+    rolls = [INSPECT[ROLL]] if a.views <= 1 else np.linspace(ROLL_LO, ROLL_HI, a.views).round(1).tolist()
+    print(f"inspect: {a.views} view(s) at wrist_roll {rolls}, crop {CROP_BOX}, PatchCore {pc} on "
+          f"{vcfg['models']['device']}, classifier {vcfg['models'].get('classifier') or 'off'}")
+    print(f"tasks: pick {'(by hand)' if a.hand_pick else repr(a.pick_task)}; place {TASK_PLACE_GREEN!r} / "
+          f"{TASK_PLACE_BLUE!r}; policies on {a.policy_device}; logs -> {a.out}")
+    if not (pc / "model.xml").exists():
+        print(f"WARNING: no PatchCore model at {pc}/model.xml (train it first: src/vision/README.md)")
+    if a.dry_run:
+        print("dry run: nothing opened or moved")
+        return
+
+    if STOP_FILE.exists():
+        STOP_FILE.unlink()
+        print(f"removed an old {STOP_FILE}", flush=True)
+    a.out.mkdir(parents=True, exist_ok=True)
+    from run_policy import make_robot
+    from vision.inspector import Inspector
+
+    inspector = Inspector(vcfg)
+    place = Policy(a.place_model, a.policy_device, place_cams)
+    pick = None if a.hand_pick else Policy(a.pick_model, a.policy_device, pick_cams)
+    side = SideCamera()
+    robot = make_robot(tuple(sorted(set(pick_cams + place_cams))), None, a.max_rel, release_torque=False)
+    robot.connect()
+    log = (a.out / "cycles.jsonl").open("a")
+    emit("state", "HOME", note="sort_cycle started")
+    n = 0
+    try:
+        arm = Arm(robot)
+        while a.bricks == 0 or n < a.bricks:
+            n += 1
+            print(f"\n=== brick {n} ===", flush=True)
+            cycle(arm, side, inspector, pick, place, a, n, a.out, log)
+        emit("state", "DONE")
+    except (Stop, KeyboardInterrupt) as e:
+        print(f"\nstopped: {e or 'Ctrl+C'}. The arm holds where it is.", flush=True)
+        emit("state", "STOP", note=str(e))
+    finally:
+        log.close()
+        side.close()
+        robot.disconnect()   # torque stays on: the follower holds its pose
+        print(f"logs: {a.out}", flush=True)
+
+
+if __name__ == "__main__":
+    main()
