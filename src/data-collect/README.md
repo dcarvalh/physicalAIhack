@@ -83,7 +83,7 @@ Depth is rendered in the calibrated, aligned color view of each D415. The raw re
 
 ### Cloud collection
 
-The cloud profile starts eight parallel environments at 640 × 480. Set the dimensions to the camera profiles used on the physical station. Use separate wrist dimensions when needed. Set `--envs` to fit the GPU memory. One invocation makes one attempt per environment. One seed identifies each scene. The next batch starts at seed + environment count.
+The cloud profile starts eight parallel environments at 640 × 480. Set the dimensions to the camera profiles used on the physical station. Use separate wrist dimensions when needed. Set `--envs` to fit the GPU memory. Set `--episodes` to the number of successful episodes to save. For example, `--envs 3 --episodes 100` keeps one Isaac Sim process open. The planner resets the scene after each group, assigns new seeds, and retries rejected demonstrations with new scenes. The last group uses only the environments still needed. Omit `--episodes` to make one attempt per environment.
 
 ```bash
 /isaac-sim/python.sh collect.py planner --profile cloud --envs 8 \
@@ -108,7 +108,7 @@ Omit color arguments to sample the target colors. A rejected attempt leaves the 
 
 Each scene starts with 1–6 bricks inside the tape. Each plate starts with 0–5 bricks. The planner reserves a clear drop site on both plates. Only the target brick has the requested pick color. The green plate stays nearer the robot than the blue plate. Each plate moves by up to 4 mm and rotates by up to 2° between scenes. The tape dimensions and nominal plate poses are estimates from the station photo. The seed also selects an indoor sky dome and changes the overhead lamps and window sunlight. Set the lighting ranges in `lighting.toml`, or supply a second file with `--lighting PATH`. [Lighting settings](LIGHTING.md) Without a calibration file, the wrist mount varies by ±2 mm and ±2° per axis. The side and overhead cameras stay fixed. The raw file contains the sampled settings and simulator poses. The planner reads the poses directly from PhysX. The D415 depth images are ideal optical-axis distances. For real data the D415 supplies the measured depth.
 
-The planner assumes a level table and upright bricks. It uses a vertical grasp, lifts the brick, holds it at inspection, moves it to the plate, opens the jaw, and withdraws. It uses the near side of the blue plate. Inspection decisions are external to this project. The scripts collect demonstrations. Policy training is a later step.
+Each arena and plate brick starts with a uniform random 3D rotation. The arm holds its home pose for two simulated seconds while the bricks settle. Recording starts at simulation time zero relative to the end of settling. The metadata stores the spawn orientation and settled pose. The planner uses the settled face for a vertical grasp and rejects moving bricks and targets tilted more than 15° from a face-down pose. It uses a vertical grasp, lifts the brick, holds it at inspection, moves it to the plate, opens the jaw, and withdraws. It uses the near side of the blue plate. Inspection decisions are external to this project. The scripts collect demonstrations. Policy training is a later step.
 
 ## Simulated masks
 

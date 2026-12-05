@@ -1,4 +1,4 @@
-"""Collect one simulated pick and place demonstration per environment."""
+"""Collect simulated pick and place demonstrations."""
 
 import argparse
 from pathlib import Path
@@ -15,6 +15,7 @@ def options(argv=None):
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--profile", choices=["local", "cloud"], default="local")
     p.add_argument("--envs", type=int)
+    p.add_argument("--episodes", type=int, help="Number of successful planner episodes to save in this run.")
     p.add_argument("--width", type=int)
     p.add_argument("--height", type=int)
     p.add_argument("--wrist-width", type=int)
@@ -47,6 +48,8 @@ def options(argv=None):
     add_leader_args(p)
     args = p.parse_args(argv)
     cloud = args.profile == "cloud"
+    if args.episodes is not None and (args.episodes < 1 or args.mode != "planner"):
+        p.error("--episodes needs planner mode and a positive count.")
     if args.envs is None:
         args.envs = 8 if cloud and args.mode == "planner" else 1
     for name in ("envs", "width", "height", "wrist_width", "wrist_height"):
@@ -106,7 +109,7 @@ def metadata(sim, args, i):
 
 
 def run_planner(sim, args):
-    from planner import plan
+    from planner import grasp_geometry, plan
     from record import Episode
     from so101_joints import normalized
 
@@ -117,10 +120,12 @@ def run_planner(sim, args):
             pose = initial["brick_xyz_wxyz"]
             other_starts[i] = initial["other_bricks_xyz_wxyz"][:, :3]
             size = info["bricks"][0]["size"]
-            yaw = Rotation.from_quat(pose[[4, 5, 6, 3]]).as_euler("zyx")[0]
             plate = info["plates"][0]
-            drop = [*plate["drop_xy"], 0.006 + size[2] / 2]
             try:
+                if not info["settled"]:
+                    raise ValueError("The bricks did not settle in their starting areas.")
+                yaw, size = grasp_geometry(pose[3:], size)
+                drop = [*plate["drop_xy"], 0.006 + size[2] / 2]
                 plans[i] = plan(
                     pose[:3],
                     yaw,
@@ -167,12 +172,18 @@ def run_planner(sim, args):
                 break
             sim.step(targets)
         for i, writer in recordings.items():
-            pos = sim.truth(i)["brick_xyz_wxyz"][:3]
+            pose = sim.truth(i)["brick_xyz_wxyz"]
+            pos = pose[:3]
             info = sim.layouts[i]
             size = info["bricks"][0]["size"]
             plate = info["plates"][0]
-            supported_radius = min(plate["size"][:2]) / 2 - np.linalg.norm(size[:2]) / 2
-            expected_z = 0.006 + size[2] / 2
+            axes = Rotation.from_quat(np.roll(pose[3:], -1)).as_matrix()
+            half_height = np.abs(axes[2]) @ size / 2
+            # Maximum horizontal radius of the eight rotated bounding-box corners.
+            corners = np.array([[x, y, z] for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)])
+            offsets = (corners * size / 2) @ axes[:2].T
+            supported_radius = min(plate["size"][:2]) / 2 - np.linalg.norm(offsets, axis=1).max()
+            expected_z = 0.006 + half_height
             speed = sim.brick_speed(i)
             jaw = sim.joints()[i, -1]
             if (
@@ -188,12 +199,38 @@ def run_planner(sim, args):
             else:
                 print(f"Saved {writer.finish()}  final brick xyz={pos}", flush=True)
         if failures:
-            raise RuntimeError(
-                f"Rejected {len(failures)} of {sim.n} demonstrations: {failures}"
-            )
+            message = f"Rejected {len(failures)} of {sim.n} demonstrations: {failures}"
+            if args.episodes is None:
+                raise RuntimeError(message)
+            print(message, flush=True)
+        return sim.n - len(failures)
     finally:
         for writer in recordings.values():
             writer.abort()
+
+
+def collect_planner_episodes(args, station_type):
+    import gc
+    from argparse import Namespace
+
+    import omni.usd
+
+    remaining = args.episodes if args.episodes is not None else args.envs
+    seed = args.seed
+    while remaining:
+        batch = Namespace(**vars(args))
+        batch.envs = min(args.envs, remaining)
+        batch.seed = seed
+        sim = station_type(batch)
+        remaining -= run_planner(sim, batch)
+        seed += batch.envs
+        if remaining:
+            # Release the cameras before removing their USD render products.
+            sim.release_scene()
+            del sim
+            gc.collect()
+            if not omni.usd.get_context().new_stage():
+                raise RuntimeError("Could not create the next episode stage.")
 
 
 def main():
@@ -222,12 +259,12 @@ def main():
             from station62 import Station
         else:
             from station import Station
-        sim = Station(args)
         if args.mode == "planner":
-            run_planner(sim, args)
+            collect_planner_episodes(args, Station)
         else:
             from teleop import run_sim_teleop
 
+            sim = Station(args)
             idle = sim.render if use_native else sim.physics.render
             run_sim_teleop(sim, args, metadata(sim, args, 0), idle=idle)
     except BaseException:

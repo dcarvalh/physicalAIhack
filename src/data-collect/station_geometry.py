@@ -21,10 +21,12 @@ def camera_rot(eye, target, up):
 def object_prim(stage, path, item, origin, dynamic, material):
     body = UsdGeom.Xform.Define(stage, path)
     center = np.array(item["center"])
-    size = item["size"]
-    z = item.get("support_z", 0) + size[2] / 2 + 0.001 if dynamic else 0
+    z = item["spawn_z"] if dynamic else 0
     body.AddTranslateOp().Set(Gf.Vec3d(*(origin + [*item["xy"], z])))
-    body.AddRotateZOp().Set(float(np.rad2deg(item["yaw"])))
+    if dynamic:
+        body.AddOrientOp().Set(Gf.Quatf(*item["spawn_quat_wxyz"]))
+    else:
+        body.AddRotateZOp().Set(float(np.rad2deg(item["yaw"])))
     model = UsdGeom.Xform.Define(stage, path + "/Model")
     p = model.GetPrim()
     p.GetReferences().AddReference(str(SCENE_ASSETS / item["file"]))
@@ -49,6 +51,28 @@ def object_prim(stage, path, item, origin, dynamic, material):
 
 
 class StationGeometry:
+    def _record_settled_poses(self, args):
+        for i, info in enumerate(self.layouts):
+            truth = self.truth(i)
+            poses = [truth["brick_xyz_wxyz"], *truth["other_bricks_xyz_wxyz"]]
+            items = info["bricks"] + info["plate_bricks"]
+            info["settle_seconds"] = 2.0
+            info["settled"] = True
+            for item, pose, velocity in zip(items, poses, self._brick_velocities(i), strict=True):
+                item["settled_xyz_wxyz"] = pose.tolist()
+                if not (velocity[:3].norm().item() < 0.005 and velocity[3:].norm().item() < 0.1):
+                    info["settled"] = False
+                if "plate_color" in item:
+                    plate = next(p for p in info["plates"] if p["color"] == item["plate_color"])
+                    if np.linalg.norm(pose[:2] - plate["xy"]) > min(plate["size"][:2]) / 2:
+                        info["settled"] = False
+                else:
+                    lower, upper = info["tape_bounds"]
+                    if np.any(pose[:2] < lower) or np.any(pose[:2] > upper):
+                        info["settled"] = False
+        if args.mode == "sim-teleop" and not self.layouts[0]["settled"]:
+            raise RuntimeError("The bricks did not settle in their starting areas.")
+
     def next_physics_steps(self):
         self.frame_index += 1
         next_tick = (self.frame_index * self.physics_hz + self.fps // 2) // self.fps

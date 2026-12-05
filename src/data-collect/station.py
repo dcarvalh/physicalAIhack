@@ -167,8 +167,9 @@ class Station(StationGeometry):
         self.robot.write_joint_state_to_sim(q, torch.zeros_like(q))
         self.robot.set_joint_position_target(q)
         self.robot.write_data_to_sim()
-        for _ in range(5):
-            self.step(self.joints())
+        # Keep the arm at home while gravity and contact determine the initial poses.
+        self._advance_physics(2 * self.physics_hz)
+        self._record_settled_poses(args)
         self.frame_index = self.elapsed_ticks = 0
         for _ in range(4):
             self.physics.render()
@@ -252,15 +253,27 @@ class Station(StationGeometry):
             np.asarray(targets), dtype=torch.float32, device=self.device
         )
         self.robot.set_joint_position_target(q, joint_ids=self.ids)
-        dt = self.physics.get_physics_dt()
         # Select the physics tick nearest to the next policy update.
         steps = self.next_physics_steps()
+        self._advance_physics(steps)
+        self.physics.render()
+        for camera in self.cams.values():
+            camera.update(steps / self.physics_hz)
+
+    def _brick_velocities(self, i):
+        bodies = [(self.bricks[0], i)] + [(brick, 0) for brick in self.distractors[i]]
+        return [body.data.root_state_w[index, 7:13] for body, index in bodies]
+
+    def release_scene(self):
+        self.cams.clear()
+        self.physics.clear_instance()
+        self.physics.stop()
+
+    def _advance_physics(self, steps):
+        dt = self.physics.get_physics_dt()
         for _ in range(steps):
             self.robot.write_data_to_sim()
             self.physics.step(render=False)
             self.robot.update(dt)
             for brick in self.bricks:
                 brick.update(dt)
-        self.physics.render()
-        for camera in self.cams.values():
-            camera.update(steps * dt)

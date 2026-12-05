@@ -92,3 +92,25 @@ def test_random_counts_shapes_colors_and_clear_drop_sites():
                 assert separation > (np.linalg.norm(b["size"][:2]) + np.linalg.norm(other["size"][:2])) / 2
     assert counts == {"arena": set(range(1, 7)), "green": set(range(6)), "blue": set(range(6))}
     assert shapes == {"2-2-2", "4-2-1", "2-2-4"}
+
+
+def test_spawn_rotations_cover_all_faces_and_clear_other_bricks():
+    from scipy.spatial.transform import Rotation
+
+    faces = set()
+    for seed in range(32):
+        scene = layout(seed, SCENE_ASSETS)
+        boxes = []
+        for obj in scene["bricks"] + scene["plate_bricks"]:
+            q = obj["spawn_quat_wxyz"]
+            np.testing.assert_allclose(np.linalg.norm(q), 1)
+            axes = Rotation.from_quat(np.roll(q, -1)).as_matrix()
+            axis = np.argmax(abs(axes[2]))
+            faces.add((axis, np.sign(axes[2, axis])))
+            half = abs(axes) @ np.asarray(obj["size"]) / 2
+            center = np.array([*obj["xy"], obj["spawn_z"]])
+            assert center[2] - half[2] > obj.get("support_z", 0)
+            for other, extents in boxes:
+                assert np.any(abs(center - other) > half + extents)
+            boxes.append((center, half))
+    assert len(faces) == 6

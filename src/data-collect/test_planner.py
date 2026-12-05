@@ -130,3 +130,48 @@ def test_narrow_brick_approach_clears_plate_rim():
     # The open jaw passed over the plate rim at this stage on the narrow brick.
     last_open = round(1.10 * 15) + round(0.65 * 15) - 1
     assert 0.18 < frames[last_open][1][-1] <= 0.30
+
+
+@pytest.mark.parametrize("roll", [0, 90, 180, 270])
+def test_grasp_uses_settled_face_and_world_heading(roll):
+    from planner import grasp_geometry
+    from scipy.spatial.transform import Rotation
+
+    rotation = Rotation.from_euler("z", 37, degrees=True) * Rotation.from_euler("x", roll, degrees=True)
+    yaw, size = grasp_geometry(np.roll(rotation.as_quat(), 1), [0.016, 0.032, 0.043])
+    np.testing.assert_allclose(yaw, np.deg2rad(37))
+    np.testing.assert_allclose(size, [0.016, 0.043, 0.032] if roll % 180 else [0.016, 0.032, 0.043])
+
+
+def test_continuous_planner_replaces_rejected_scenes(monkeypatch):
+    from argparse import Namespace
+    from types import ModuleType, SimpleNamespace
+    import sys
+    import collect
+
+    events = []
+
+    class Station:
+        def __init__(self, args):
+            events.append(("start", args.seed, args.envs))
+
+        def release_scene(self):
+            events.append("release")
+
+    def new_stage():
+        events.append("new stage")
+        return True
+
+    omni = ModuleType("omni")
+    omni.usd = ModuleType("omni.usd")
+    omni.usd.get_context = lambda: SimpleNamespace(new_stage=new_stage)
+    monkeypatch.setitem(sys.modules, "omni", omni)
+    monkeypatch.setitem(sys.modules, "omni.usd", omni.usd)
+    results = iter([1, 2, 1])
+    monkeypatch.setattr(collect, "run_planner", lambda station, args: next(results))
+    collect.collect_planner_episodes(Namespace(seed=7, envs=2, episodes=4), Station)
+    assert events == [
+        ("start", 7, 2), "release", "new stage",
+        ("start", 9, 2), "release", "new stage",
+        ("start", 11, 1),
+    ]

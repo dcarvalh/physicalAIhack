@@ -4,6 +4,7 @@ from functools import cache
 
 import numpy as np
 from pxr import Usd, UsdGeom
+from scipy.spatial.transform import Rotation
 
 TAPE_BOUNDS = ((0.148, -0.090), (0.355, 0.165))
 PLATE_SLOTS = {"green": (0.070, -0.189), "blue": (0.280, -0.178)}
@@ -40,12 +41,12 @@ def asset_info(path):
 
 def layout(seed, assets, shape=None, brick_color=None, plate_color=None):
     rng = np.random.default_rng(seed)
-    def brick_item(shape, color, xy, yaw):
+    def brick_item(shape, color, xy):
         shape = shape or str(rng.choice(SHAPES))
         asset = asset_info(assets / f"duplo-brick-{shape}.usd")
         if color not in asset["colors"]:
             raise ValueError(f"Select a brick color from {asset['colors']}.")
-        return dict(**asset, shape=shape, color=color, xy=list(xy), yaw=float(yaw))
+        return dict(**asset, shape=shape, color=color, xy=list(xy))
 
     plate = asset_info(assets / "plate.usd")
     if plate_color == "light_blue":
@@ -63,8 +64,7 @@ def layout(seed, assets, shape=None, brick_color=None, plate_color=None):
     for index in order[:rng.integers(1, 7)]:
         xy = np.array(cells[index]) + rng.uniform(-0.002, 0.002, 2)
         color = str(rng.choice(other_colors)) if bricks else target
-        bricks.append(brick_item(None if bricks else shape, color, xy,
-                                 np.pi / 2 + rng.uniform(-0.12, 0.12)))
+        bricks.append(brick_item(None if bricks else shape, color, xy))
 
     # Use a separate random stream so the requested colors cannot move a plate.
     plate_rng = np.random.default_rng([seed, 2])
@@ -97,10 +97,22 @@ def layout(seed, assets, shape=None, brick_color=None, plate_color=None):
             x, y = slots[slot] if count > 1 else (-0.028, 0)
             xy = center + rotation @ (forward * x + across * y)
             shape_on_plate = str(rng.choice(SHAPES if count == 1 else SHAPES[:2]))
-            obj = brick_item(shape_on_plate, str(rng.choice(other_colors)), xy,
-                             yaw + np.arctan2(forward[1], forward[0]))
+            obj = brick_item(shape_on_plate, str(rng.choice(other_colors)), xy)
             obj.update(plate_color=item["color"], support_z=0.010)
             plate_bricks.append(obj)
+    orientation_rng = np.random.default_rng([seed, 3])
+    boxes = []
+    for brick in bricks + plate_bricks:
+        rotation = Rotation.random(random_state=orientation_rng)
+        half = np.abs(rotation.as_matrix()) @ np.asarray(brick["size"]) / 2
+        xy = np.asarray(brick["xy"])
+        bottom = brick.get("support_z", 0) + 0.005
+        for other_xy, other_half, top in boxes:
+            if np.all(np.abs(xy - other_xy) < half[:2] + other_half[:2] + 0.002):
+                bottom = max(bottom, top + 0.003)
+        brick["spawn_z"] = float(bottom + half[2])
+        brick["spawn_quat_wxyz"] = rotation.as_quat()[[3, 0, 1, 2]].tolist()
+        boxes.append((xy, half, bottom + 2 * half[2]))
     target_plate = plate_color or str(plate_rng.choice(list(PLATE_SLOTS)))
     plates.sort(key=lambda item: item["color"] != target_plate)
 

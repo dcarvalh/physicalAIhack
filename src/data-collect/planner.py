@@ -1,4 +1,4 @@
-"""Plan upright brick transfers for the workshop SO-101 USD on a level table.
+"""Plan vertical grasps for settled bricks for the workshop SO-101 USD on a level table.
 
 Positions are bounding-box centers in metres, relative to the environment.
 The base link has the authored +90 degree Z rotation and zero translation.
@@ -102,6 +102,19 @@ def _inspection_target(center, yaw, width, jaw, roll):
         except ValueError:
             continue
     raise ValueError("Inspection point exceeds the reach of the arm.")
+
+
+def grasp_geometry(quat_wxyz, local_size):
+    """Return horizontal grasp axis, footprint dimensions, and vertical extent."""
+    axes = Rotation.from_quat(np.roll(quat_wxyz, -1)).as_matrix()
+    vertical = np.argmax(np.abs(axes[2]))
+    if abs(axes[2, vertical]) < np.cos(np.deg2rad(15)):
+        raise ValueError("The settled brick is too tilted for a vertical grasp.")
+    horizontal = [axis for axis in range(3) if axis != vertical]
+    narrow, wide = sorted(horizontal, key=lambda axis: local_size[axis])
+    yaw = atan2(axes[1, narrow], axes[0, narrow])
+    height = np.abs(axes[2]) @ local_size
+    return yaw, [local_size[narrow], local_size[wide], height]
 
 
 def plan(

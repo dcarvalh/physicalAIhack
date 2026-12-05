@@ -198,8 +198,8 @@ class Station(StationGeometry):
         self.arm.set_dof_positions(q, self.rows)
         self.arm.set_dof_velocities(torch.zeros_like(q), self.rows)
         self.arm.set_dof_position_targets(q, self.rows)
-        for _ in range(5):
-            SimulationManager.step(steps=self.next_physics_steps(), update_fabric=True)
+        SimulationManager.step(steps=2 * self.physics_hz, update_fabric=True)
+        self._record_settled_poses(args)
         self.frame_index = self.elapsed_ticks = 0
         for _ in range(30):
             self.render()
@@ -290,6 +290,19 @@ class Station(StationGeometry):
                 [*plate["xy"], 0.0, plate["yaw"]], dtype=np.float32
             ),
         }
+
+    def _brick_velocities(self, i):
+        return [self.target_bricks.get_velocities()[i],
+                *(body.get_velocities()[0] for body in self.distractors[i])]
+
+    def release_scene(self):
+        for cameras in self.cameras:
+            for product, annotators in cameras.values():
+                for annotator in annotators.values():
+                    annotator.detach(product)
+                product.destroy()
+        self.cameras.clear()
+        omni.timeline.get_timeline_interface().stop()
 
     def brick_speed(self, i):
         return self.target_bricks.get_velocities()[i, :3].norm().item()
