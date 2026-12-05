@@ -269,7 +269,7 @@ footer .stackline{display:flex;gap:14px}
         <table class="dev"><thead><tr><th>Device</th><th>p50</th><th>p99</th><th>mJ</th><th class="barc" style="text-align:left">Energy</th></tr></thead><tbody id="devBody"></tbody></table>
         <div class="note" id="devNote">From runs/bench/bench-*.json (OpenVINO bench.py, RAPL energy)</div>
         <div class="dsub">SmolVLA pick, one 50-action chunk</div>
-        <table class="dev"><thead><tr><th>Device</th><th>p50</th><th>p99</th><th>mJ</th><th class="barc" style="text-align:left">vs PyTorch</th></tr></thead><tbody id="polBody"></tbody></table>
+        <table class="dev"><thead><tr><th>Device</th><th>p50</th><th>p99</th><th>mJ</th><th class="barc" style="text-align:left">vs CPU</th></tr></thead><tbody id="polBody"></tbody></table>
         <div class="note" id="effNote"></div>
       </div>
       <div class="panel">
@@ -522,15 +522,18 @@ function renderDevices(s){
 
 function renderEfficiency(s){
   const E = s.efficiency||{}, P0 = E.policy||[], P = P0.some(r=>r.model==='smolvla_pick') ? P0.filter(r=>r.model==='smolvla_pick') : P0, base = E.torch_chunk_ms||1500;
+  const cpu = (P.find(r=>r.device==='CPU'&&r.variant==='fp16')||{}).p50_ms;
   $('polBody').innerHTML = P.length ? P.map(r=>`<tr><td><span class="eng ${r.device}">${r.device==='GPU'?'iGPU':r.device}</span> <small>${r.variant==='fp16'?'FP16':String(r.variant).toUpperCase()}</small></td>
     <td>${fmt(r.p50_ms,0)}</td><td>${fmt(r.p99_ms,0)}</td><td>${fmt(r.mj,0)}</td>
-    <td style="text-align:left">${r.p50_ms?`<b>${(base/r.p50_ms).toFixed(r.p50_ms>base/3?1:0)}×</b> faster`:''}</td></tr>`).join('')
+    <td style="text-align:left">${r.p50_ms&&cpu&&r.device!=='CPU'?`<b>${(cpu/r.p50_ms).toFixed(1)}×</b> faster`:''}</td></tr>`).join('')
     : `<tr><td colspan="5" style="color:var(--ink3)">Run src/metrics/bench_models.py to fill this table</td></tr>`;
+  // measured CPU FP16 run of the same model is the baseline; the old PyTorch figure was never re-measured
+  
   const bits = [];
   if(E.compute) bits.push(`Inference is <b>${(E.compute.share*100).toFixed(0)}%</b> of a ${fmt(E.compute.cycle_s,0)} s cycle (${fmt(E.compute.compute_s,1)} s per brick)`);
   if(E.concurrent) bits.push(`policy (iGPU) and PatchCore (NPU) together: ${fmt(E.concurrent.policy_p50_ms,0)} / ${fmt(E.concurrent.patchcore_p50_ms,0)} ms`);
   if(E.soak) bits.push(`${Math.round((E.soak.seconds||0)/60)} min soak: max ${fmt(E.soak.max_temp_c,0)} °C, ${E.soak.throttles} throttle events`);
-  $('effNote').innerHTML = bits.length ? bits.join(' · ') + (s.source==='mock'?' (simulated numbers)':'') : `Before OpenVINO: PyTorch ~${base} ms per chunk`;
+  $('effNote').innerHTML = bits.length ? bits.join(' · ') + (s.source==='mock'?' (simulated numbers)':'') : `Earlier PyTorch on the iGPU: ~1–2 s per chunk (not re-measured)`;
 }
 
 /* ---------- charts (SVG) ---------- */

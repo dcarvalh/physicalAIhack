@@ -82,7 +82,7 @@ def fnum(v):
 
 
 VIDEOS = ROOT / "docs" / "videos"
-TORCH_CHUNK_MS = 1500   # before OpenVINO: PyTorch on XPU via run_policy.py, ~1000-2000 ms per chunk (docs/SORT_PLAN.md)
+TORCH_CHUNK_MS = 1500   # before OpenVINO: PyTorch on XPU via run_policy.py, ~1000-2000 ms per chunk (docs/SORT_PLAN.md; not re-measured)
 
 
 def efficiency(models_json: Path | None, cycles: Path | None) -> dict:
@@ -133,11 +133,12 @@ class Live:
         if not p:
             return {}
         try:
-            rows = list(csv.DictReader(p.open()))[-120:]
+            allrows = list(csv.DictReader(p.open()))   # 1 row/s; the whole file so J per brick works for every brick
         except OSError:
             return {}
-        if not rows:
+        if not allrows:
             return {}
+        rows = allrows[-120:]
         pkg = next((k for k in rows[-1] if k.startswith("package") and k.endswith("_W")), None)
         pkg_j = pkg[:-2] + "_J" if pkg else None
         last = rows[-1]
@@ -148,7 +149,7 @@ class Live:
             "gpu_mhz": fnum(last.get("gpu_mhz")), "throttles": fnum(last.get("throttles")),
             "history": [fnum(r.get(pkg)) for r in rows] if pkg else [],
             "temp_history": [fnum(r.get("pkg_C")) for r in rows],
-            "_series": [(fnum(r.get("t")), fnum(r.get(pkg_j))) for r in rows] if pkg_j else [],
+            "_series": [(fnum(r.get("t")), fnum(r.get(pkg_j))) for r in allrows] if pkg_j else [],
             "_path": p,
         }
 

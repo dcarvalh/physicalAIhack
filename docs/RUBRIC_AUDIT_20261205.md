@@ -17,7 +17,7 @@ Peter asked for an honest audit of the four 25-point categories against what `ma
 - PatchCore (NPU): ~62 ms/view in the loop, 30 ms offline; first view 138–149 ms (no warm-up).
 - ResNet-50 bench only: CPU 11.3 ms / 419 mJ, GPU 0.97 ms / 29 mJ, NPU 1.29 ms / 16.5 mJ.
 - Dashboard already computes J per brick and shows package power + temp **if** `runs/telemetry-*.csv` exists, and a per-device table **if** `runs/bench/bench-*.json` exists. Neither is produced by the loop: `telemetry.py` and `bench.py` live only in `~/openvino-tools` on the laptop, not in the repo, and `sort_master.py` doesn't start telemetry.
-- Compute is a small share of the cycle: brick 1 = 33+15 chunks × ~107 ms + 4 × 62 ms ≈ 5.4 s of a 70.7 s cycle (~8 %). The rest is motion, judge stillness waits and scripted moves. Say this in the pitch: it shows we know where time goes.
+- Compute is a small share of the cycle: over the 3 MVP bricks, inference is 3.9 s of a 71 s average cycle (5 %; brick 1 alone 5.4 s of 70.7 s). The rest is motion, judge stillness waits and scripted moves. Say this in the pitch: it shows we know where time goes.
 
 ## Ranked tasks (points ÷ hours)
 

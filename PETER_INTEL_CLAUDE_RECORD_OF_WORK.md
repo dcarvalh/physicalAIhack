@@ -346,3 +346,9 @@
 - Dashboard: "Inference by device" panel now also shows SmolVLA pick per device (FP16/INT8, × faster than PyTorch ~1500 ms), compute share of the cycle (from runs/sort/*/cycles.jsonl: MVP run = 5%, 3.9 s of 71 s per brick), concurrent iGPU+NPU and soak lines (from runs/bench/models-*.json). Checked in mock and live with Playwright, no JS errors.
 - sort_cycle.py (Mike's, announced): opt-in `--async-chunks` (`--async-lead 5`): next chunk predicted on a worker thread from the obs 5 ticks before the chunk ends, first 5 actions of the new chunk skipped. Logs stall_ms + late_ticks per phase in cycles.jsonl. Fake test: stall 105 → 0 ms, 120 steps 4.52 → 4.10 s, actions stay continuous. Sync path unchanged. Not run on the arm.
 - TODO_LAPTOP_EFFICIENCY.md step 7: A/B real runs with and without --async-chunks.
+
+## 2026-12-05 ~22:55 CET: Review pass of tonight's efficiency work
+- Fixed: dashboard J per brick only looked at the last 120 s of telemetry, so every brick but the latest showed "–" on 50–93 s cycles; now uses the whole CSV (test: 3 bricks 100 s apart → 950/1000/1000 J, before: None/None/1000).
+- Changed: SmolVLA "× faster" now compares with our own measured CPU FP16 run instead of the unmeasured ~1.5 s PyTorch figure (that one is shown only as text, marked not re-measured). Honest numbers for Intel judges.
+- Audit doc: compute share corrected to the 3-brick average (5%, 3.9 s of 71 s).
+- Reviewed and kept: async alignment (obs taken after the send, lead actions skipped, main thread owns the bus), sync path unchanged, bench idle subtraction, telemetry start/stop in sort_master.
