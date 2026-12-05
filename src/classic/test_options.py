@@ -2,9 +2,12 @@
 
 import unittest
 from dataclasses import replace
+from pathlib import Path
 
+import mujoco
 import numpy as np
 
+from .calibration import load_calibration
 from .config import Item, load
 from .hardware import MotorMap
 from .perception import Frame, Pose, estimate
@@ -44,11 +47,32 @@ class OptionsTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Too few depth pixels"):
                 estimate("plane", cfg.items[0], [frame])
 
-    def test_tripod_mount(self) -> None:
+    def test_fixed_camera_mount(self) -> None:
         cfg = load()
         with Sim(cfg) as station:
-            for name in cfg.views:
-                self.assertGreaterEqual(station.model.geom(f"{name}_leg0").id, 0)
+            for name in cfg.cameras.keys() - {"wrist"}:
+                housing = station.model.geom(f"{name}_housing")
+                post = station.model.geom(f"{name}_post")
+                self.assertEqual((post.contype.item(), post.conaffinity.item()), (0, 0))
+                self.assertEqual(mujoco.MjvOption().geomgroup[post.group.item()], 0)
+                np.testing.assert_allclose(post.pos[:2], housing.pos[:2])
+                axis = station.data.geom_xmat[post.id].reshape(3, 3)[:, 2]
+                np.testing.assert_allclose(np.abs(axis), [0, 0, 1], atol=1e-12)
+                self.assertAlmostEqual(post.pos[2] + post.size[1], housing.pos[2])
+                self.assertLess(post.pos[2] - post.size[1], 0)
+                for part in ("mast", "boom", "leg0", "leg1", "leg2"):
+                    with self.assertRaises(KeyError):
+                        station.model.geom(f"{name}_{part}")
+
+    def test_sort_with_real_station_calibration(self) -> None:
+        station_files = Path(__file__).resolve().parents[2] / "calibrations" / "station"
+        cfg = load_calibration(
+            load(station_files / "local-station.toml"),
+            station_files / "local-cameras.json",
+        )
+        with Sim(cfg) as station:
+            results = sort(cfg, station)
+        self.assertEqual([(r.brick, r.plate) for r in results], [("blue", "green"), ("purple", "red")])
 
     def test_waypoint_and_inspector(self) -> None:
         cfg = load()

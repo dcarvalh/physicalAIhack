@@ -23,6 +23,8 @@ JOINTS = (
     "gripper",
 )
 JAW_BODIES = ("gripper", "moving_jaw_so101_v1")
+# MuJoCo leaves group 4 off by default, keeping posts out of sensor renders.
+CAMERA_POST_GROUP = 4
 
 
 def numbers(values: Iterable[float]) -> str:
@@ -60,7 +62,7 @@ def duplo_stl() -> bytes:
     return bytes(80) + len(faces).to_bytes(4, "little") + faces.tobytes()
 
 
-def tripod(world: ET.Element, name: str, cam: Camera) -> None:
+def fixed_camera_mount(world: ET.Element, name: str, cam: Camera) -> None:
     axes = cam.optical_axes()
     back = np.array(cam.xyz) - axes[:, 2] * 0.015
     color = ".15 .16 .17 1"
@@ -76,24 +78,19 @@ def tripod(world: ET.Element, name: str, cam: Camera) -> None:
     )
     if cam.stand_xy is None:
         return
-    top = np.array([*cam.stand_xy, back[2]])
-    hub = np.array([*cam.stand_xy, back[2] * 0.4])
-    beams = [("mast", hub, top), ("boom", top, back)]
-    for i in range(3):
-        angle = 2 * np.pi * i / 3
-        foot = [hub[0] + 0.085 * np.cos(angle), hub[1] + 0.085 * np.sin(angle), 0.004]
-        beams.append((f"leg{i}", hub, foot))
-    for label, start, end in beams:
-        if np.linalg.norm(np.subtract(start, end)) > 0.001:
-            ET.SubElement(
-                world,
-                "geom",
-                name=f"{name}_{label}",
-                type="capsule",
-                size=".004",
-                fromto=numbers([*start, *end]),
-                rgba=color,
-            )
+    bottom = [*back[:2], min(-0.05, back[2] - 0.05)]
+    ET.SubElement(
+        world,
+        "geom",
+        name=f"{name}_post",
+        type="capsule",
+        size=".004",
+        fromto=numbers([*back, *bottom]),
+        rgba=color,
+        group=str(CAMERA_POST_GROUP),
+        contype="0",
+        conaffinity="0",
+    )
 
 
 def wrist_camera(asset: ET.Element, hand: ET.Element, cam: Camera) -> None:
@@ -210,7 +207,7 @@ def build(cfg: Config, board_png: bytes | None = None, *, simulate_depth: bool =
             wrist_camera(root.find("asset"), hand, cam)
             continue
         axes = cam.optical_axes()
-        tripod(world, name, cam)
+        fixed_camera_mount(world, name, cam)
         ET.SubElement(
             world,
             "camera",

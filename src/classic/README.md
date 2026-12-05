@@ -55,7 +55,7 @@ Copy `src/classic/station.toml` to `src/classic/local-station.toml`. Pass `--con
 | `[mock]` | Sets the inspection result for each brick. Two bricks can use one plate if it has enough space. |
 | `[[items]]` | Sets the name, type, color, full side lengths, and initial pose of a brick or plate. Use a different saturated color for each object. |
 | `robot_xyz`, `robot_rpy` | Set the pose of the robot base in the world frame. |
-| `[cameras.NAME]` | Sets the optical center, a point on the center ray, the up direction, and the vertical field of view. For a tripod, `stand_xy` sets the mast position on the table. The wrist mount uses the gripper body frame. |
+| `[cameras.NAME]` | Sets the optical center, a point on the center ray, the up direction, and the vertical field of view. For a fixed camera, including `stand_xy` adds a vertical post from the camera housing down through the table in the MuJoCo viewer. The wrist mount uses the gripper body frame. |
 | `views`, `inspection_camera` | Select the depth views for pose estimation and the camera for inspection. |
 | `order`, `sequence` | Set the brick order and the list of actions for each brick. |
 | `inspection_xyz`, `hover_m`, `speed_rad_s` | Set the inspection position, pick lift height, and maximum commanded joint speed. |

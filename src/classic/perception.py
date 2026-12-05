@@ -50,7 +50,8 @@ def top_face(item: Item, pts: np.ndarray) -> Pose:
     """Fit the upper plane and its rectangular boundary. Allow a tilted plate."""
     rng = np.random.default_rng(42)
     sample = pts[rng.choice(len(pts), min(1800, len(pts)), replace=False)]
-    triangles = sample[rng.integers(len(sample), size=(160, 3))]
+    # Sample enough triangles to find the deck even when a side view dominates the cloud.
+    triangles = sample[rng.integers(len(sample), size=(256, 3))]
     normals = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
     normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-14)
     normals *= np.sign(normals[:, 2:3])

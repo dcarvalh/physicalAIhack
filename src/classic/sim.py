@@ -12,7 +12,7 @@ import numpy as np
 from .calibration import body_pose
 from .config import Config
 from .perception import Frame
-from .scene import HOME, JAW_BODIES, build, depth_camera_name
+from .scene import CAMERA_POST_GROUP, HOME, JAW_BODIES, build, depth_camera_name
 
 RENDER_SIZE = (640, 480)
 
@@ -69,9 +69,11 @@ class Sim:
             from mujoco import viewer
 
             self.viewer = viewer.launch_passive(self.model, self.data)
-            self.viewer.cam.lookat[:] = (0.19, 0, 0.08)
-            self.viewer.cam.distance = 0.85
-            self.viewer.cam.elevation = -35
+            with self.viewer.lock():
+                self.viewer.opt.geomgroup[CAMERA_POST_GROUP] = 1
+                self.viewer.cam.lookat[:] = (0.19, 0, 0.08)
+                self.viewer.cam.distance = 0.85
+                self.viewer.cam.elevation = -35
         self.command(HOME, 0.18)
 
     def __enter__(self) -> Self:
