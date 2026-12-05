@@ -1,0 +1,32 @@
+# Settings for src/vision. Copy to vision.local.toml (gitignored) for station-specific values,
+# or point VISION_CONFIG at another file. Paths are relative to the repo root.
+
+[crop]
+# World point where the arm holds the brick. Keep in sync with inspection_xyz in classic/station.toml.
+inspection_xyz = [0.25, -0.015, 0.084]
+# Half width of the square crop around that point, in metres (brick is 32 mm; leave margin for grasp jitter).
+half_size_m = 0.030
+# Fixed pixel box [x, y, w, h] instead of projecting inspection_xyz. Empty = project.
+box = []
+# Network input size (square). PatchCore and the classifier both use it.
+size = 256
+
+[models]
+patchcore = "models/patchcore"      # folder with model.xml (+ metadata.json written by train_patchcore)
+classifier = "models/yolo_cls"      # folder with model.xml + classifier.json; "" = PatchCore only
+device = "NPU"                      # NPU | GPU | CPU; falls back to CPU if missing or the compile fails
+
+[decision]
+# Read from models/patchcore/metadata.json when present; these are fallbacks.
+threshold = 0.5
+uncertain_band = 0.05               # |score - threshold| < band -> uncertain
+min_confidence = 0.8                # classifier top probability needed
+min_margin = 0.2                    # ... and lead over the runner-up
+defect_classes = ["defect"]         # classifier labels that mean defective (e.g. ["circle", "cross"])
+good_class = "good"
+uncertain_route = "bad"             # the classic sorter has no re-inspect loop yet: unsure -> bad (safe default)
+frames = 1                          # inspection frames averaged (the hook gets one; set >1 when a loop passes more)
+
+[log]
+dir = "runs/inspect"                # JSONL per decision + heatmap JPEGs; "" = off
+save_heatmaps = true
