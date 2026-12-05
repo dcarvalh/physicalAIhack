@@ -11,7 +11,7 @@ Each cycle (default; --pick-only gives the old pick + put-back loop):
      down); the leader stays locked there (it would sag if limp).
   2. WAIT (bell): put a brick on the table by hand, hold the leader, space = GO (releases the leader). GO first re-checks the current frames
      (exposure, sharpness, moved, frozen, crop): on a FAIL it says why and waits; g = go anyway.
-  3. GO, recorded: teleoperate. Pick the brick, lift it ~5 cm, hold still. Ends by itself (PickJudge) with a bell, kept after 3 s unless d = discard / r = restart;
+  3. GO, recorded: teleoperate. Pick the brick, lift it ~5 cm, hold still. Ends by itself (PickJudge) with a bell, kept at once (KEEP_DELAY_S);
      or k = keep, d/Backspace = discard, r = restart (pick: arms back to start, WAIT again; place: follower
      glides back with the brick, hand-over again), q = quit (discards the open episode).
      After --max-seconds the episode stops and waits for keep/discard.
@@ -20,7 +20,7 @@ Each cycle (default; --pick-only gives the old pick + put-back loop):
   5. The leader glides onto the follower. Hold it, press space (its torque goes off). Recorded into the second
      dataset <place-name>: put the brick on the plate shown on screen (green and blue alternate, so both tasks
      "place the brick on the green plate" / "... blue plate" get the same number of demos), open the gripper,
-     hold still: ends by itself (PlaceJudge), bell, kept after 3 s unless d / r. The window has a green / blue border during the hand-over and the
+     hold still: ends by itself (PlaceJudge), bell, kept at once. The window has a green / blue border during the hand-over and the
      place. Then back to 1.
   Discarded -> teleop on, fix the scene, space = reset.
 Poses (poses.json): "start" = episode start (--start); "home" = the leader's folded rest pose (--home), where a
@@ -78,7 +78,7 @@ MAX_SPEED = 60.0      # normalized units per second for scripted glides
 SAG_MAX = 8.0       # max per-joint over-command to cancel gravity sag at the inspect pose
 KEY_GRACE_S = 1.0     # space/Enter ignored this long after an episode starts (a held or repeated GO key kept
                       # the first real place episode after 6 frames, 5 Dec 14:12)
-KEEP_DELAY_S = 3.0    # after a judge GOOD: d / r within this time = bad, else kept
+KEEP_DELAY_S = 0.0    # after a judge GOOD: d / r within this time = bad, else kept (Peter: 0 = keep at once)
 
 
 def features(size):
