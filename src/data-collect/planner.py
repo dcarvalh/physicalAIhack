@@ -1,0 +1,165 @@
+"""Plan upright brick transfers for the workshop SO-101 USD on a level table.
+
+Positions are bounding-box centers in metres, relative to the environment.
+The base link has the authored +90 degree Z rotation and zero translation.
+Joint targets and yaw are in radians. A positive jaw angle opens the jaw.
+"""
+
+from math import acos, asin, atan2, cos, hypot, pi, sin
+
+import numpy as np
+from scipy.spatial.transform import Rotation
+
+JOINT_NAMES = ("Rotation", "Pitch", "Elbow", "Wrist_Pitch", "Wrist_Roll", "Jaw")
+OPEN = 0.50
+HOME = np.array([0.0, -0.15, 0.15, 0.50, 0.0, OPEN])
+LIMITS = np.deg2rad(
+    [[-110, 110], [-100, 100], [-100, 90], [-95, 95], [-160, 160], [-10, 100]]
+)
+
+# Joint offsets in the world axes at the authored zero pose, in metres.
+BASE = np.array([0.0230745, 0.0207909, 0.0948817])
+SHOULDER = np.array([0.0303992, -0.0182778, 0.0542000])
+UPPER_ARM = np.array([0.0280000, 0.0, 0.1125700])
+FOREARM = np.array([0.1349000, 0.0, 0.0052000])
+WRIST = np.array([0.0611000, 0.0181000, 0.0])
+GRIPPER_AXES = np.array([[0, 0, -1], [0, 1, 0], [1, 0, 0]])
+
+
+def gripper_pose(q):
+    """Return the gripper link origin and its local axes in the environment."""
+    pan, pitch, elbow, wrist, roll = q[:5]
+    rz = Rotation.from_euler("z", -pan)
+    ry = Rotation.from_euler("y", [[pitch], [pitch + elbow], [pitch + elbow + wrist]])
+    offsets = ry.apply([UPPER_ARM, FOREARM, WRIST])
+    origin = BASE + rz.apply(SHOULDER + offsets.sum(axis=0))
+    axes = (
+        (rz * ry[2]).as_matrix()
+        @ GRIPPER_AXES
+        @ Rotation.from_euler("z", roll).as_matrix()
+    )
+    return origin, axes
+
+
+def _vertical_target(center, yaw, width, jaw):
+    """Solve the two-link arm in its pitch plane with the fingers pointing down."""
+    # The inner face of the fixed finger is 7.9 mm from the gripper axis.
+    # Place the box center 7.4 mm above the finger tip at Z = -104.4 mm.
+    finger_offset = width / 2 - 0.0079
+    x = center[0] - finger_offset * cos(yaw) - BASE[0]
+    y = center[1] - finger_offset * sin(yaw) - BASE[1]
+    lateral = SHOULDER[1] + WRIST[1]
+    radius = hypot(x, y)
+    if radius <= abs(lateral):
+        raise ValueError("Point is too close to the base axis.")
+    pan = asin(lateral / radius) - atan2(y, x)
+    reach = (radius**2 - lateral**2) ** 0.5 - SHOULDER[0]
+    height = center[2] + 0.097 + WRIST[0] - BASE[2] - SHOULDER[2]
+    first = hypot(UPPER_ARM[0], UPPER_ARM[2])
+    second = hypot(FOREARM[0], FOREARM[2])
+    cosine = (reach**2 + height**2 - first**2 - second**2) / (2 * first * second)
+    if abs(cosine) > 1:
+        raise ValueError("Point exceeds the reach of the arm.")
+    bend = -acos(cosine)
+    upper_angle = atan2(UPPER_ARM[2], UPPER_ARM[0])
+    pitch = (
+        upper_angle
+        + atan2(second * sin(bend), first + second * cos(bend))
+        - atan2(height, reach)
+    )
+    elbow = atan2(FOREARM[2], FOREARM[0]) - upper_angle - bend
+    roll = (yaw + pan + pi) % (2 * pi) - pi
+    q = np.array([pan, pitch, elbow, pi / 2 - pitch - elbow, roll, jaw])
+    if np.any(q < LIMITS[:, 0]) or np.any(q > LIMITS[:, 1]):
+        raise ValueError("A joint target exceeds the USD limits.")
+    return q
+
+
+def plan(
+    brick_center, brick_yaw, brick_size, inspection_xyz, drop_xyz, start_q, *, fps=15
+):
+    """Return (stage, q) frames at a fixed rate for one complete transfer.
+
+    End the pick stage at the inspection pose with the jaw closed. End the
+    place stage above the drop point with the jaw open. Use the same fps in
+    all environments to synchronize the stages. Set the arm to start_q first.
+    """
+    pick, inspect, drop, size, start = [
+        np.asarray(v, dtype=float)
+        for v in (brick_center, inspection_xyz, drop_xyz, brick_size, start_q)
+    ]
+    if any(v.shape != (3,) for v in (pick, inspect, drop, size)) or start.shape != (6,):
+        raise ValueError(
+            "Use three coordinates for each point and size, and six joint angles."
+        )
+    if not np.all(np.isfinite(np.r_[pick, inspect, drop, size, start, brick_yaw, fps])):
+        raise ValueError("Coordinates, angles, and frame rate must be finite.")
+    if (
+        fps <= 0
+        or np.any(size <= 0)
+        or np.any(start < LIMITS[:, 0])
+        or np.any(start > LIMITS[:, 1])
+    ):
+        raise ValueError("Check the frame rate, brick size, and starting joint limits.")
+    width = min(size[:2])
+    if not 0.015 <= width <= 0.032:
+        raise ValueError("The gripper supports brick widths from 15 to 32 mm.")
+    # The moving finger travels about 75 mm per radian near contact.
+    close = (width - 0.0158) / 0.075 - 0.065
+    # Use about 22 mm of clearance across the open fingers at pickup.
+    approach_jaw = min(OPEN, (width - 0.0158 + 0.022) / 0.075)
+    lift = np.array([0.0, 0.0, 0.055])
+    # At the outer plate, move toward the base to gain height. Use a short
+    # vertical section next to the brick for the last approach and release.
+    outer_hover = drop + lift
+    outer_hover[:2] += 0.15 * (BASE[:2] - drop[:2])
+    near_drop = drop + [0.0, 0.0, 0.015]
+    waypoints = [
+        ("pick", pick + lift, approach_jaw, 1.10),
+        ("pick", pick, approach_jaw, 0.65),
+        ("pick", pick, close, 0.45),
+        ("pick", pick, close, 0.30),
+        ("pick", pick + lift, close, 0.65),
+        ("pick", inspect, close, 0.80),
+        ("pick", inspect, close, 0.45),
+        ("place", outer_hover, close, 1.10),
+        ("place", near_drop, close, 0.55),
+        ("place", drop, close, 0.40),
+        ("place", drop, close, 0.25),
+        ("place", drop, OPEN, 0.45),
+        ("place", near_drop, OPEN, 0.40),
+        ("place", outer_hover, OPEN, 0.55),
+        ("place", outer_hover, OPEN, 0.40),
+    ]
+    # A rectangle permits two equivalent grips. A square permits four.
+    yaw = brick_yaw + (pi / 2 if size[1] < size[0] else 0)
+    angles = [yaw, yaw + pi]
+    if abs(size[0] - size[1]) < 0.0001:
+        angles.extend([yaw + pi / 2, yaw - pi / 2])
+    options = []
+    for angle in angles:
+        try:
+            targets = [
+                _vertical_target(point, angle, width, jaw)
+                for _, point, jaw, _ in waypoints
+            ]
+        except ValueError:
+            continue
+        travel = np.diff(np.vstack([start, *targets]), axis=0)
+        # Avoid wrist wraps in flight and favor a short approach from home.
+        cost = np.sum(np.linalg.norm(travel, axis=1))
+        if np.max(np.abs(travel[:, 4])) < pi:
+            options.append((cost, targets))
+    if not options:
+        raise ValueError(
+            f"No upright grasp can reach pick {pick}, inspection {inspect}, and drop {drop}."
+        )
+    _, targets = min(options, key=lambda pair: pair[0])
+    frames = []
+    for (stage, _, _, duration), target in zip(waypoints, targets):
+        count = max(1, round(duration * fps))
+        for fraction in np.arange(1, count + 1) / count:
+            alpha = fraction**2 * (3 - 2 * fraction)
+            frames.append((stage, start + alpha * (target - start)))
+        start = target
+    return frames

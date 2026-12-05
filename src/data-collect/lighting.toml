@@ -1,0 +1,39 @@
+# Use a number for a fixed value or [minimum, maximum] for a uniform sample.
+[dome]
+files = [
+    "university_workshop_1k.exr",
+    "brown_photostudio_01_1k.exr",
+    "blue_photo_studio_1k.exr",
+    "poly_haven_studio_1k.exr",
+    "studio_small_03_1k.exr",
+    "studio_small_09_1k.exr",
+]
+intensity = [180, 400]
+yaw_deg = [0, 360]
+
+[sun]
+intensity = [2300, 4000]
+elevation_deg = [33, 47]
+# Zero points from +Y toward the station. A positive angle sends light toward +X.
+azimuth_deg = [-14, 14]
+diameter_deg = [0.35, 0.65]
+temperature_k = [4600, 5900]
+
+[lamps]
+# Lamp centers relative to the station. Each lamp faces down.
+positions_m = [[0.08, -0.22, 0.78], [0.38, 0.20, 0.80]]
+jitter_m = 0.045
+width_m = [0.25, 0.38]
+height_m = [0.13, 0.20]
+intensity = [450, 1100]
+temperature_k = [3600, 5600]
+yaw_deg = [-25, 25]
+
+[window]
+wall_y_m = 0.57
+# Center of the projected light patch on the table.
+patch_x_m = [0.16, 0.27]
+patch_y_m = [-0.08, 0.08]
+width_m = [0.28, 0.43]
+height_m = [0.17, 0.25]
+bar_m = [0.009, 0.017]
