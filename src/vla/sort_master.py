@@ -171,6 +171,7 @@ def main() -> None:
     ap.add_argument("--views", type=int, default=4, help="wrist angles to inspect (sort_cycle default 4)")
     ap.add_argument("--device", default="GPU", help="OpenVINO device for both policies (GPU = iGPU)")
     ap.add_argument("--no-dashboard", action="store_true", help="don't start the live dashboard server")
+    ap.add_argument("--voice", action="store_true", help="spoken feedback (src/voice/narrator.py, own process)")
     argv = sys.argv[1:]
     extra = argv[argv.index("--") + 1:] if "--" in argv else []
     a = ap.parse_args(argv[:argv.index("--")] if "--" in argv else argv)
@@ -204,7 +205,17 @@ def main() -> None:
           "SmolVLA place (green = good, blue = defect).\nStop: Ctrl+C or `touch src/vla/STOP`.", flush=True)
     if input('Type "go" to start: ').strip().lower() != "go":
         sys.exit("Not started.")
-    sys.exit(subprocess.call(cmd, cwd=ROOT, env=env))
+    voice = None
+    if a.voice:   # reads runs/dashboard/events.jsonl only; it can't slow or stop the arm
+        voice = subprocess.Popen([sys.executable, str(ROOT / "src/voice/narrator.py")]
+                                 + (["--hand-pick"] if a.hand_pick else []), cwd=ROOT)
+    try:
+        rc = subprocess.call(cmd, cwd=ROOT, env=env)
+    finally:
+        if voice:
+            time.sleep(4)   # let it say "Stopping" / "Batch complete"
+            voice.terminate()
+    sys.exit(rc)
 
 
 if __name__ == "__main__":

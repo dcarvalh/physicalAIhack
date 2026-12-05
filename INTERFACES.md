@@ -20,3 +20,8 @@ Files under `runs/dashboard/` (gitignored), written with `src/dashboard/emit.py`
 - `sim.jpg`: latest Isaac Sim render ← `emit.sim_frame(jpeg_bytes)`; without it the dashboard plays the newest `docs/videos/isaac*.mp4` (make one with `src/dashboard/sim_video.py EPISODE.h5`).
 The dashboard also reads `runs/inspect/decisions.jsonl` (vision.inspector), `runs/telemetry-*.csv` and `runs/bench/bench-*.json` as they are.
 Server: `python src/dashboard/server.py`, http://localhost:8765. Owner: Peter.
+
+## sort loop → voice
+`src/voice/narrator.py` (own process) reads the same `runs/dashboard/events.jsonl` plus `runs/inspect/decisions.jsonl`.
+It relies on: state names above, `brick` as an int, `log` text containing "pick failed", and sort_cycle naming
+inspection views `b{n:03d}v{k:02d}` in decisions.jsonl. Mute: `runs/voice/MUTE` exists. Owner: Peter.

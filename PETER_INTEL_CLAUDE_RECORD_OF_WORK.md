@@ -294,3 +294,9 @@
 - Live joints: new `emit.joints()` → runs/dashboard/joints.json; added one call in `src/vla/sort_cycle.py` Arm.state() (Mike's file, told him). Without a feed it animates poses.json by state. Mapping normalized → model joint range is approximate.
 - Static GitHub copy (docs/dashboard) includes it. Checked headless (SwiftShader WebGL): no errors, renders in mock, Pages-style static and live-joint modes.
 - Review notes: sort_cycle's emit.brick has no truth → accuracy tile stays empty unless truth is passed; Isaac view still the old reference render; energy per brick needs telemetry.py running.
+
+## 2026-12-05 ~20:05 CET: Voice feedback for the sort loop (creativity points)
+- New src/voice/: `narrator.py` (own process, only reads runs/dashboard/events.jsonl + runs/inspect/decisions.jsonl, so it can't stall the arm), `phrases.py` (calm "factory supervisor" lines + witty ones: "Nice try. Defect detected.", "Hey, I was holding that. Retrying."), `ov_tts.py` (Kokoro-82M int8 ONNX run on OpenVINO), `render_clips.py` (57 pre-rendered WAVs in src/voice/clips/bm_george, 4.4 MB, + chime/buzz/tick/boot earcons).
+- `sort_master.py --voice` starts it (small edit in David's file). Demo without robot: `python3 src/voice/narrator.py --demo`. Mute: `--mute` or `touch runs/voice/MUTE`. No spam: 1 playing + 2 waiting, verdicts win, stale dropped, 4 s repeat cooldown; retry inferred from a repeated PRESENT for the same brick.
+- OpenVINO vs onnxruntime (cloud 4-core CPU): 0.68 s vs 3.25 s per 3 s sentence; 57 clips in 28 s (RTF 0.31). Must compile with INFERENCE_PRECISION_HINT=f32: bf16/f16 loses the pitch harmonics (hoarse voice, seen on spectrograms).
+- Open: not yet heard on the laptop speakers; iGPU/NPU TTS timings not measured; Whisper push-to-talk not built.
