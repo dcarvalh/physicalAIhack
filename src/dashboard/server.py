@@ -416,6 +416,87 @@ class Mock:
 
 
 # ----------------------------------------------------------------------------------------- server
+def run_summary(path: Path) -> dict | None:
+    """One sort run (runs/sort/<time>/cycles.jsonl): cycle, phase times, inference share, arm wait per chunk."""
+    rows = [b for b in jsonl(path) if b.get("cycle_s")]
+    if not rows:
+        return None
+    def ph(b, k):
+        return b.get(k) or {}
+    comp = sum(ph(b, p).get("chunks", 0) * (ph(b, p).get("policy_ms") or 0) for b in rows for p in ("pick", "place"))
+    comp += sum(v.get("ms") or 0 for b in rows for v in ph(b, "inspect").get("views", []))
+    cyc = sum(b["cycle_s"] for b in rows)
+    stalls = [ph(b, p)["stall_ms"] for b in rows for p in ("pick", "place") if ph(b, p).get("stall_ms") is not None]
+    leads = {ph(b, p).get("async_lead", 0) or 0 for b in rows for p in ("pick", "place")}
+    mean = lambda xs: round(sum(xs) / len(xs), 1) if xs else None   # noqa: E731
+    return {"run": path.parent.name, "bricks": len(rows), "cycle_s": round(cyc / len(rows), 1),
+            "pick_s": mean([ph(b, "pick").get("s") for b in rows if ph(b, "pick").get("s")]),
+            "place_s": mean([ph(b, "place").get("s") for b in rows if ph(b, "place").get("s")]),
+            "policy_ms": mean([ph(b, p)["policy_ms"] for b in rows for p in ("pick", "place") if ph(b, p).get("policy_ms")]),
+            "inspect_ms": mean([v["ms"] for b in rows for v in ph(b, "inspect").get("views", []) if v.get("ms")]),
+            "compute_s": round(comp / 1e3 / len(rows), 2), "share": round(comp / 1e3 / cyc, 3),
+            "stall_ms": mean(stalls), "async": max(leads) > 0,
+            "late_ticks": sum(ph(b, p).get("late_ticks") or 0 for b in rows for p in ("pick", "place"))}
+
+
+def efficiency_page(live: "Live") -> dict:
+    """Everything the /efficiency page shows, from runs/bench/models-*.json, runs/sort/*/cycles.jsonl, telemetry."""
+    out = {"source": "live", "torch_chunk_ms": TORCH_CHUNK_MS}
+    p = newest("bench/models-*.json")
+    doc = read_json(p) if p else None
+    if isinstance(doc, dict):
+        rows = doc.get("rows", [])
+        out["meta"] = doc.get("meta", {})
+        out["policy"] = [r for r in rows if r.get("part") == "policy"]
+        out["patchcore"] = [r for r in rows if r.get("part") == "patchcore"]
+        out["concurrent"] = next((r for r in rows if r.get("part") == "concurrent" and "error" not in r), None)
+    soaks = sorted(glob.glob(str(RUNS / "bench/models-*.json")), key=lambda f: Path(f).stat().st_mtime)
+    for f in reversed(soaks):   # the soak is usually its own run: newest file that has one
+        d = read_json(Path(f))
+        r = next((r for r in (d or {}).get("rows", []) if r.get("part") == "soak" and "error" not in r), None)
+        if r:
+            out["soak"] = r
+            break
+    runs = [run_summary(Path(f)) for f in sorted(glob.glob(str(RUNS / "sort/*/cycles.jsonl")))]
+    out["runs"] = [r for r in runs if r][-8:]
+    snap = live.snapshot() if live.has_data() else {}
+    ej = [b["energy_j"] for b in snap.get("bricks", []) if b.get("energy_j")]
+    tel = snap.get("telemetry") or {}
+    last = out["runs"][-1] if out["runs"] else None
+    out["product"] = {
+        "j_per_brick": round(sum(ej) / len(ej), 1) if ej else None,
+        "bricks_per_hour": round(3600 / last["cycle_s"]) if last else None,
+        "wh_per_1000": round(sum(ej) / len(ej) * 1000 / 3600, 1) if ej else None,
+        "watts_now": tel.get("watts"), "temp_now": tel.get("temp_c"),
+    }
+    if not (doc or out["runs"] or "soak" in out):
+        return {**MOCK_EFFICIENCY, "source": "mock"}
+    return out
+
+
+MOCK_EFFICIENCY = {   # rehearsal numbers, shown with a MOCK badge until real files exist
+    "torch_chunk_ms": TORCH_CHUNK_MS,
+    "meta": {"cpu": "Intel Core Ultra (Series 3)", "openvino": "mock", "idle_w": 3.3},
+    "policy": [{"model": m, "variant": v, "device": d, "p50_ms": a, "p99_ms": b, "net_mj_per_inf": e, "size_mb": z}
+               for m in ("smolvla_pick", "smolvla_place")
+               for v, d, a, b, e, z in (("fp16", "CPU", 690.0, 742.0, 9800.0, 900.0), ("fp16", "GPU", 64.0, 81.0, 880.0, 900.0),
+                                        ("int8", "CPU", 520.0, 560.0, 7600.0, 460.0), ("int8", "GPU", 49.0, 63.0, 640.0, 460.0))],
+    "patchcore": [{"device": d, "p50_ms": a, "p99_ms": b, "net_mj_per_inf": e, "compile_s": c}
+                  for d, a, b, e, c in (("CPU", 41.8, 58.3, 1460.0, 1.2), ("GPU", 6.4, 8.9, 182.0, 3.1), ("NPU", 9.7, 11.2, 74.0, 2.4))],
+    "concurrent": {"device": "GPU+NPU", "policy_p50_ms": 66.0, "policy_p99_ms": 84.0, "patchcore_p50_ms": 10.4,
+                   "patchcore_p99_ms": 12.9, "watts": 21.4, "net_watts": 18.1},
+    "soak": {"seconds": 600, "avg_watts": 19.8, "idle_watts": 3.3, "max_temp_c": 71.0, "crit_c": 100.0, "headroom_c": 29.0,
+             "throttles": 0, "minutes": [{"minute": i + 1, "policy_p50_ms": 64 + i * 0.3, "policy_p99_ms": 80 + i * 0.4,
+                                          "patchcore_p50_ms": 9.7, "patchcore_p99_ms": 11.3, "temp_c": 58 + i * 1.3,
+                                          "throttles": 0} for i in range(10)]},
+    "runs": [{"run": "sync", "bricks": 3, "cycle_s": 62.0, "pick_s": 14.2, "place_s": 11.6, "policy_ms": 106.0,
+              "inspect_ms": 62.0, "compute_s": 3.9, "share": 0.063, "stall_ms": 105.0, "async": False, "late_ticks": 0},
+             {"run": "async", "bricks": 3, "cycle_s": 60.8, "pick_s": 13.6, "place_s": 11.1, "policy_ms": 108.0,
+              "inspect_ms": 31.0, "compute_s": 3.8, "share": 0.062, "stall_ms": 0.4, "async": True, "late_ticks": 1}],
+    "product": {"j_per_brick": 1180.0, "bricks_per_hour": 58, "wh_per_1000": 327.8, "watts_now": 18.9, "temp_now": 63.0},
+}
+
+
 class App:
     def __init__(self, mode: str):
         self.mode, self.live, self._mock = mode, Live(), None
@@ -425,6 +506,11 @@ class App:
         if self._mock is None:
             self._mock = Mock()
         return self._mock
+
+    def efficiency(self) -> dict:
+        if self.mode == "mock":
+            return {**MOCK_EFFICIENCY, "source": "mock"}
+        return efficiency_page(self.live)
 
     def snapshot(self) -> dict:
         use_mock = self.mode == "mock" or (self.mode == "auto" and not self.live.has_data())
@@ -464,6 +550,10 @@ def make_handler(app: App):
             u = urlparse(self.path)
             if u.path in ("/", "/index.html"):
                 return self._file(HERE / "index.html")
+            if u.path in ("/efficiency", "/efficiency.html"):
+                return self._file(HERE / "efficiency.html")
+            if u.path == "/api/efficiency":
+                return self._send(200, json.dumps(app.efficiency()).encode(), "application/json")
             if u.path == "/api/state":
                 return self._send(200, json.dumps(app.snapshot()).encode(), "application/json")
             if u.path == "/events":

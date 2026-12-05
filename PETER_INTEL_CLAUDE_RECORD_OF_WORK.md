@@ -357,3 +357,7 @@
 - bench_models soak now reports critical temperature (coretemp temp1_crit / x86_pkg_temp critical trip) and thermal headroom; dashboard soak line shows it.
 - TODO_LAPTOP_EFFICIENCY.md: rubric → step → number table, step 0 smoke test (1 min), step 8 optional robustness run (6 bricks, 2 with clutter).
 - RUBRIC_AUDIT re-review: after the laptop run efficiency ~17–19, integration ~20; task success (12) becomes the weakest: SORT_PLAN 3 + robustness run next.
+
+## 2026-12-05 ~23:05 CET: Efficiency page on the dashboard
+- New http://localhost:8765/efficiency (src/dashboard/efficiency.html + /api/efficiency in server.py; header link "Efficiency →"): 6 KPIs (policy ms iGPU, PatchCore ms+mJ NPU, J/brick + Wh per 1,000, bricks/h, thermal headroom, inference share), engine-per-workload table with reasons + concurrent line, SmolVLA FP16/INT8 per device, PatchCore ms/mJ bars, time budget per brick, sync vs async runs, 10-min soak chart, product cost table.
+- Data: runs/bench/models-*.json, runs/sort/*/cycles.jsonl, telemetry CSV; MOCK badge until they exist. Checked with Playwright in mock and live (partial data), no JS errors. Screenshot: /mnt/project-files/dashboard/efficiency_page_mock_2026-12-05.png.

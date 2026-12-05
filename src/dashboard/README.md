@@ -14,6 +14,15 @@ With no files under `runs/` it shows mock data with an orange **MOCK DATA** badg
 In mock mode, keys `1` `2` `3` (or the "use" buttons) move PatchCore to CPU / iGPU / NPU to rehearse the
 device-switch moment.
 
+## Efficiency page (for the System efficiency score)
+
+http://localhost:8765/efficiency (link "Efficiency →" in the header): KPIs (policy ms on iGPU, PatchCore ms and mJ on
+NPU, J per brick, bricks per hour, thermal headroom, inference share of the cycle), which engine runs what and why,
+SmolVLA FP16 vs INT8 per device, PatchCore per device, time budget per brick, sync vs `--async-chunks` arm wait,
+10-minute soak chart, cost per 1,000 bricks. Reads `runs/bench/models-*.json` (`src/metrics/bench_models.py`),
+`runs/sort/*/cycles.jsonl` and the telemetry CSV; mock numbers (MOCK DATA badge) until those exist. To fill it, run
+`docs/TODO_LAPTOP_EFFICIENCY.md`.
+
 ## On GitHub (no laptop needed)
 
 `docs/dashboard/` is a copy that runs the mock session in the browser, with no server. Rebuild it after
