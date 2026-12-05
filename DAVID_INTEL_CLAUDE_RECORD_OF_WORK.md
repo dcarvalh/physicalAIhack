@@ -15,3 +15,7 @@ Dated log of Claude's work on this laptop (agent name Peter, git user dcarvalh),
 - Pick 1 was kept by space with an EMPTY gripper; the "brick seen" check was fooled by a brick on the blue plate → the warning now uses "brick in the inspection crop".
 - With a brick in hand the follower sags ~5 at elbow_flex at the inspect pose, so the brick hung half out of the crop → after the glide the follower now over-commands by the measured error once (≤ 8 per joint, not wrist roll). Fake-tested only; check the "pose error" line on the next real cycle.
 - Many "Relative goal position ... clamped" warnings while teleoperating fast or pressing into the table (max_rel 25): demos get jerky, move smoother.
+
+## 2026-12-05 ~14:35: Test cycle 3: sag fix works on the arms
+- Startup camera check PASS. Pick 3 (auto GOOD, 301 frames) → inspect with the sag correction: pose error 0.7 (was 5.4), brick in the crop → place GREEN (243 frames). One pick before it hit the 45 s limit without the judge firing (no still lift) and was discarded.
+- Recorder ready for the real `pick` / `place` datasets.
