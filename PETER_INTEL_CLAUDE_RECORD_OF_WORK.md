@@ -232,3 +232,6 @@
 ## 2026-12-05 ~13:45: place is learned too (Peter), one task per plate
 - Peter: the place needs a policy (VLA) with each plate as its own task. `record_pick.py` cycle is now: reset → WAIT (brick by hand) → pick (recorded, `~/vla-recordings/pick`) → scripted raise + inspect sweep (12 views → `pick_inspect/`) → back to `inspect` → leader glides onto the follower, Peter holds it + space → place (recorded, `~/vla-recordings/place`, task "place the brick on the green plate" / "... blue plate", alternating so both get the same count; `b` during the sweep = defect → blue) → auto keep (PlaceJudge: moved, gripper opened ≥27, still 1 s) → reset. Fake-robot tested; not yet on the arms.
 - Note for training: ACT ignores the task text, so for ACT train one model per plate (split by task); SmolVLA/Pi0.5 can take both tasks in one model.
+
+## 2026-12-05 ~13:50: handoff saved, starting the first real cycle
+- Rewrote `docs/PICK_RECORDING_HANDOFF.md` (copy `~/RESUME_PICK_RECORDING.md`) for the full cycle: decisions, tools, poses, data, Studio import API, state, next actions. Starting `record_pick.py` on the arms.
