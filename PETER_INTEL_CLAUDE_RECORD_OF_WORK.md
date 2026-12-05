@@ -61,3 +61,11 @@
 
 - Takeaway: GPU is fastest (11.7x CPU); NPU is ~9x faster than CPU and uses the least energy per inference (25x less than CPU, 1.7x less than GPU) at half the GPU's power. Raw JSON in ~/openvino-tools/runs/bench/.
 - Next: export PatchCore (export_patchcore.py) and an ACT policy, and benchmark them on each device.
+
+## 2026-12-05 01:30 — Vision model choice (research)
+- Recommendation: Anomalib PatchCore on NPU (FP16, static 1x3x256x256, coreset ~0.01), trained on ~200 REAL good inspection crops, not on Isaac Sim renders (sim-to-real gap inflates anomaly scores; anomaly models don't use labelled defects anyway).
+- Use Isaac Sim data for a YOLO11n brick locator (top camera) + 50-100 real labelled frames; optional sim-marked bricks for a YOLO11n-cls second opinion (reject only if both agree, as Brick-sorter did).
+- Evidence: Ricotta Pi PatchCore on 181 good imgs AUROC 1.00; NightShift AUROC 0.95, NPU 181 ms (big bank) vs Pix 29 ms (small bank); PaDiM failed for Brick Inspection Cell (AUROC 0.21-0.68).
+- Fallbacks: YOLO11n-cls on real crops (inspection); colour + RealSense depth (localisation). Decision point: if PatchCore NPU p50 > 50 ms, shrink coreset, else move to GPU.
+- Doc: https://claude.ai/artifact/V9V6CvwJG1RCAAdZ3qB8Mx
+- Open: what Isaac Sim renders now (views, defects, labels?); what counts as a defect in Zurich.
