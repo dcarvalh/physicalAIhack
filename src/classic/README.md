@@ -4,43 +4,35 @@ The example picks a blue brick and a purple brick. The arm holds each brick in f
 
 ## Run the simulation
 
-Run these commands from the workspace root. The first command runs a complete sort. The second opens the viewer on a desktop.
+Set up the repository's [shared virtual environment](../../README.md), then run these commands from the repository root. The first command runs a complete sort. The second opens the viewer on a desktop. On Linux, headless rendering requires an OpenGL driver with EGL support.
 
 ```bash
-preparation/.venv/bin/python -m classic
-preparation/.venv/bin/python -m classic --view
-```
-
-To use a clean environment, use Python 3.11 or later and an OpenGL driver with EGL support on Linux. Keep `classic/`, `assets/`, and `preparation/assets/robot/` in their current relative locations. Set up the environment with the commands below.
-
-```bash
-python3 -m venv classic/.venv
-classic/.venv/bin/python -m pip install -r classic/requirements.txt
-classic/.venv/bin/python -m classic
+.venv/bin/python -m classic
+.venv/bin/python -m classic --view
 ```
 
 To see what the cameras see at startup, save a capture. Each tripod camera supplies a color PNG, a depth array in metres, and a calibration file. The wrist camera supplies a color PNG and a calibration file. File names include the camera name. Use a new directory to keep an earlier capture.
 
 ```bash
-preparation/.venv/bin/python -m classic --capture /tmp/classic-frames
-preparation/.venv/bin/python -m classic --estimator box
+.venv/bin/python -m classic --capture /tmp/classic-frames
+.venv/bin/python -m classic --estimator box
 ```
 
 ## Calibrate the cameras
 
 Use one flat ChArUco board with 10 × 7 **squares**, 25 mm square sides, 18 mm marker sides, and dictionary `DICT_6X6_250`. The printed grid measures 250 × 175 mm. Put it on the table where both tripods and the wrist can see it. Keep the board and tripods fixed until calibration ends. The script finds the board pose.
 
-Install the current `classic/requirements.txt` in your environment first. If you use the practice environment, run `uv pip install --python preparation/.venv/bin/python -r classic/requirements.txt`. Run these commands to calibrate the simulated station, then sort with the saved file. The repository also includes [a calibration from the default simulation](sim-calibration.json).
+Run these commands to calibrate the simulated station, then sort with the saved file. The repository also includes [a calibration from the default simulation](sim-calibration.json).
 
 ```bash
-preparation/.venv/bin/python -m classic.calibrate --backend sim --output /tmp/sim-cameras.json
-preparation/.venv/bin/python -m classic --calibration /tmp/sim-cameras.json
+.venv/bin/python -m classic.calibrate --backend sim --output /tmp/sim-cameras.json
+.venv/bin/python -m classic --calibration /tmp/sim-cameras.json
 ```
 
 To inspect the calibration poses on a desktop, run:
 
 ```bash
-preparation/.venv/bin/python -m classic.calibrate --backend sim --view --output /tmp/sim-cameras.json
+.venv/bin/python -m classic.calibrate --backend sim --view --output /tmp/sim-cameras.json
 ```
 
 The viewer pauses at the tripod capture and at each of the 18 accepted wrist poses. Press Enter in the terminal to advance. Press Ctrl+C there to stop. The simulator sets each joint pose directly and skips the path between poses. This view shows the arm and board at each exposure. It cannot verify clearance during a move. Physical calibration uses hand positioning with motor torque disabled.
@@ -49,7 +41,7 @@ The simulation uses a 640 × 480 aligned D415 color and depth view. Its default 
 
 ## Change the station
 
-Copy `classic/station.toml` to `classic/local-station.toml`. Pass `--config classic/local-station.toml` to use your copy.
+Copy `src/classic/station.toml` to `src/classic/local-station.toml`. Pass `--config src/classic/local-station.toml` to use your copy.
 
 | Setting | Effect |
 | --- | --- |
@@ -62,7 +54,7 @@ Copy `classic/station.toml` to `classic/local-station.toml`. Pass `--config clas
 | `order`, `sequence` | Set the brick order and the list of actions for each brick. |
 | `inspection_xyz`, `hover_m`, `speed_rad_s` | Set the inspection position, pick lift height, and maximum commanded joint speed. |
 
-Use metres for positions and lengths. The table surface is at world Z = 0. An item pose gives the center of its bounding box. `rpy` uses rotations about fixed X, Y, and Z axes, in degrees. RGB values range from 0 to 1. Both default bricks use `shape = "duplo_2x2x2"`. The mesh measures 31.8 × 31.8 × 23.75 mm, including the four studs. Set the center height to 11.875 mm to put an upright brick on the table. The RGB and depth cameras render the supplied mesh. MuJoCo uses its convex hull for contact, so this model supports side grasps and placement on a flat plate. It does not simulate stud connections. The mass remains an assumed 18 g. [2×2×2 source mesh](../assets/duplo-brick-2-2-2.stl)
+Use metres for positions and lengths. The table surface is at world Z = 0. An item pose gives the center of its bounding box. `rpy` uses rotations about fixed X, Y, and Z axes, in degrees. RGB values range from 0 to 1. Both default bricks use `shape = "duplo_2x2x2"`. The mesh measures 31.8 × 31.8 × 23.75 mm, including the four studs. Set the center height to 11.875 mm to put an upright brick on the table. The RGB and depth cameras render the supplied mesh. MuJoCo uses its convex hull for contact, so this model supports side grasps and placement on a flat plate. It does not simulate stud connections. The mass remains an assumed 18 g. [2×2×2 source mesh](assets/duplo-brick-2-2-2.stl)
 
 To add a transfer point, replace the top-level `sequence` value and add a waypoint table to the file. The example moves the held brick through `checkpoint` before inspection.
 
@@ -83,12 +75,11 @@ To use a real inspector, set `inspector = "my_module:inspect"`. Its signature is
 
 ## Connect the physical station
 
-Use a separate Python environment for the hardware libraries. The adapter uses the LeRobot SO-101 follower, the RealSense Python SDK, and OpenCV. The commands below assume a calibrated follower and USB access.
+Use Python 3.12 for the repository's virtual environment and install the optional hardware dependencies. The adapter uses the LeRobot SO-101 follower, the RealSense Python SDK, and OpenCV. The commands below assume a calibrated follower and USB access.
 
 ```bash
-python3.12 -m venv /tmp/classic-hardware
-/tmp/classic-hardware/bin/python -m pip install -r classic/requirements.txt 'lerobot[feetech]==0.7.0' pyrealsense2
-cat classic/station.toml classic/hardware.example.toml > classic/local-station.toml
+uv pip install --python .venv/bin/python -e '.[hardware]'
+cat src/classic/station.toml src/classic/hardware.example.toml > src/classic/local-station.toml
 ```
 
 The last command creates or replaces the local station file. If you already have one, copy the hardware tables into it. Set the port, robot ID, camera serials, and wrist device. Check the five motor signs and offsets, the gripper endpoints, and the robot base pose. The hand-eye fit uses these values. A selected calibration file supplies the camera poses and intrinsics. You can omit the manual camera measurements in the hardware example when you use the file.
@@ -100,9 +91,9 @@ The last command creates or replaces the local station file. If you already have
 5. Use the same station and calibration files for capture and sort. Check a known table point before the first physical sort. Have the station operator check the paths and stop control. The planner checks joint limits at waypoints. It has no obstacle avoidance. The sort starts by moving to its home pose.
 
 ```bash
-/tmp/classic-hardware/bin/python -m classic.calibrate --config classic/local-station.toml --backend real --output classic/local-cameras.json
-/tmp/classic-hardware/bin/python -m classic --config classic/local-station.toml --backend real --calibration classic/local-cameras.json --capture /tmp/station-frames
-/tmp/classic-hardware/bin/python -m classic --config classic/local-station.toml --backend real --calibration classic/local-cameras.json
+.venv/bin/python -m classic.calibrate --config src/classic/local-station.toml --backend real --output src/classic/local-cameras.json
+.venv/bin/python -m classic --config src/classic/local-station.toml --backend real --calibration src/classic/local-cameras.json --capture /tmp/station-frames
+.venv/bin/python -m classic --config src/classic/local-station.toml --backend real --calibration src/classic/local-cameras.json
 ```
 
 The JSON file stores each image size, the four pinhole parameters (`fx, fy, cx, cy`), distortion coefficients, and a 4 × 4 pose. The wrist pose uses the gripper frame. Each tripod pose uses the robot base frame. A tripod entry describes the rectified color stream with aligned depth. The wrist entry describes the USB camera lens. The pipeline corrects wrist lens distortion before inspection. Repeat calibration if you change a camera mount, lens setting, or capture resolution.
@@ -110,9 +101,9 @@ The JSON file stores each image size, the four pinhole parameters (`fx, fy, cx, 
 ## Test and limits
 
 ```bash
-MUJOCO_GL=egl OPENBLAS_NUM_THREADS=1 preparation/.venv/bin/python -m unittest -v classic.test_calibration classic.test_sort classic.test_options
+MUJOCO_GL=egl OPENBLAS_NUM_THREADS=1 .venv/bin/python -m unittest -v classic.test_calibration classic.test_sort classic.test_options
 ```
 
 The tests cover camera poses, a tilted plate, assignments in both directions, two bricks on one plate, a missing color, and a custom inspector. The simulation also checks that the two jaws hold the brick after lift and at inspection. After release it checks jaw clearance, contact with the selected plate, the complete brick footprint, and residual speed.
 
-The prototype assumes a clear table, separate bricks with a visible upper face, and known dimensions. The top-down grasp accepts a nearly level brick with a short side of 32 mm or less. Each tripod supplies ideal aligned RGB and metric depth in simulation. Stereo matching errors, missing depth on reflective surfaces, and physical motor behavior need tests at the station. [Architecture diagrams](ARCHITECTURE.md) · [Robot model and license](../preparation/assets/robot/README.md)
+The prototype assumes a clear table, separate bricks with a visible upper face, and known dimensions. The top-down grasp accepts a nearly level brick with a short side of 32 mm or less. Each tripod supplies ideal aligned RGB and metric depth in simulation. Stereo matching errors, missing depth on reflective surfaces, and physical motor behavior need tests at the station. [Architecture diagrams](ARCHITECTURE.md) · [Robot model and license](assets/so101/README.md)

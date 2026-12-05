@@ -11,8 +11,8 @@ from scipy.spatial.transform import Rotation
 
 from .config import Camera, Config
 
-WORKSPACE = Path(__file__).resolve().parents[1]
-ROBOT = WORKSPACE / "preparation/assets/robot"
+ASSETS = Path(__file__).resolve().parent / "assets"
+ROBOT = ASSETS / "so101"
 HOME = np.array([0.0, -0.15, 0.15, 0.50, 0.0, 0.50])
 JOINTS = (
     "shoulder_pan",
@@ -37,7 +37,7 @@ def quat(rpy: list[float]) -> str:
 @cache
 def duplo_stl() -> bytes:
     """Convert the supplied ASCII STL to the binary STL format that MuJoCo reads."""
-    path = WORKSPACE / "assets/duplo-brick-2-2-2.stl"
+    path = ASSETS / "duplo-brick-2-2-2.stl"
     lines = path.read_text().splitlines()
     vertices = np.array(
         [line.split()[1:] for line in lines if line.lstrip().startswith("vertex ")],
