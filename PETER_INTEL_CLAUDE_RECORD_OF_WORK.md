@@ -154,3 +154,8 @@
 ## 2026-12-05 08:40 — ACT training started on Modal (parallel to SmolVLA)
 - Run `act_present_v1_1205-0838` (L40S): ACT from scratch on present_v1, 3 cameras at 640x360, 20k steps, batch 32, checkpoints every 5,000. ~2.6 step/s → ~2 h; step 100 loss 9.08 (l1 0.70, kld 0.84), 15.8 GB GPU memory.
 - Fetch when done: `uvx --from 'modal>=1.6.3,<2' modal run src/vla/modal_train.py::fetch --run-name act_present_v1_1205-0838`.
+
+## 2026-12-05 09:00 — Pi0.5 started; all runs capped (Peter: "nothing better needed for now")
+- Pi0.5 run `pi05_present_v1_1205-0853` (H100, bf16 + gradient checkpointing, batch 32, **1,500 steps**, single checkpoint at the end): 2.46 s/step, 45 GB GPU memory, step 100 loss 0.072 → done ~09:57 CET. HF token is in Modal secret `huggingface` (PaliGemma tokenizer is gated). An earlier 3,000-step Pi0.5 run (`pi05_present_v1_1205-0845`) was stopped at ~step 150.
+- SmolVLA and ACT are stopped at step 5,000 by a watcher once checkpoint 005000 is on the vla-runs volume (`modal app stop -y`; without -y it aborts when non-interactive). ETAs: ACT ~09:10, SmolVLA ~10:05 CET. LR schedule was set for 10k/20k, so those are not fully decayed — fine for a first test.
+- `fetch` now works for runs stopped early (vla_meta.json falls back to the launch-time copy at the volume root).
