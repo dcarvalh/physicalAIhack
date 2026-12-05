@@ -6,7 +6,12 @@ Requested by Peter, 5 Dec 2026 ~21:45. For the agent and human at the robot lapt
 trained on ~300 photos from 12-angle sweeps (`collect_sweep` default), and only 2 of the 12 angles match the
 run angles exactly. We want lots of photos at exactly the 4 angles, then check their quality before training.
 Same collector as before, so the data stays consistent (same pose, sag fix, camera lock, crop). Only the
-number of views changes. Don't use the recorded pick/place demos: they are all at one other angle (-52.6).
+number of views changes. The recorded pick/place demos are all at one other angle (-52.6): optional extra only, see below.
+
+**Old + new data are combined:** collect_sweep adds the new photos to `data/raw/` next to the ~300 old ones, and
+`vision.prepare` trains on all of them. Do not delete or move `data/raw/`. Optional extra: the recorded
+pick_inspect views (`vision.from_recordings`, then `cp data/raw_rec/good/* data/raw/good/`) are one more angle
+(-52.6) for the shared model.
 
 Run every command from the repo root. Close any Studio session first (it holds the arm and the cameras).
 
