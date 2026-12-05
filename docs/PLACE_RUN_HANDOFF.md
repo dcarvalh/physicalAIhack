@@ -61,7 +61,11 @@ home ─▶ PICK (model, "pick up a brick") ─▶ glide to INSPECT + 12-view ro
      ─▶ PLACE (SmolVLA, task = green if good else blue) ─▶ glide home ─▶ repeat
 ```
 
-**Main decision: who owns the arm.** Recommended: **one process of our own** (option B), not Studio sessions.
+**Decided (Peter, 5 Dec ~18:25): one program controls the arm, the cameras and everything else.** Explainer page: https://claude.ai/artifact/EwiEoJZmpY2aDD7ZwajE3E (source `docs/control-loop-plan.html`).
+
+**Refined plan:** don't write our own loop. Use the loop Studio itself runs, `physicalai.runtime.RobotRuntime` (Studio venv, physicalai 0.4.1). It reads the arm and cameras each tick, asks an *action source* (`update(robot_state, camera_frames, step) -> action`, plus `connect`/`disconnect`) for the action, and sends it. It has `run(duration_s, stop_event)`, `stop()`, interpolation, and callbacks (rerun, jsonl). Give it **one action source of our own, `SortCycle`**: a state machine whose phases are pick (`PolicySource` + `InferenceModel`), glide, inspect sweep + PatchCore, settle, place (`PolicySource`, `set_task` from the verdict), home. Both models stay loaded. Gotcha: `PolicySource._to_model_input` passes **every** camera frame to the model, so `SortCycle` must give each policy only its own cameras (place: overhead + wrist). Why not the Studio app: one model per session (a swap reloads, ~9 s), control types are only teleop/model/autopilot (no move-to-pose), no inspection support, a model run never ends by itself, and the port cache bug.
+
+Earlier comparison, kept for reference:
 - A) Orchestrate Studio sessions for the model phases and LeRobot for the scripted phases: every handover closes/opens the port, re-loads the model (8-9 s compile each time), and re-runs the wrong-arm check. Slow and fragile.
 - B) Our loop opens the follower once (LeRobot `SOFollower`, `use_degrees=False`, `disable_torque_on_disconnect=False`, port by serial), opens the cameras once (by USB serial + format, V4L2 backend; see `src/vla/run_policy.py`), keeps **both** models loaded via `InferenceModel` (pick + place; ~62 ms/chunk place on the iGPU), and runs the scripted inspect from `record_pick.py` (`Script.glide`, `inspect()`) in the same process. No Studio at run time, so no stale-port bug. Must copy Studio's execution: 30 Hz, chunk of 50, request a new chunk when the queue runs low (Studio `ExecutionConfig` sync / request_threshold).
 - The side D415 belongs to PatchCore (`src/vision/inspector.py` `Inspector`); the models only use overhead + wrist.
