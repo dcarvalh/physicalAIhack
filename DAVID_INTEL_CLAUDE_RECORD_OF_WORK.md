@@ -81,3 +81,11 @@ Dated log of Claude's work on this laptop (agent name Peter, git user dcarvalh),
 
 The judges no longer keep episodes silently. When a pick or place ends by itself, recording stops, the bell rings, and the recorder waits: k or Enter = keep, d = discard, r = restart, q = quit.
 - Changed (Peter): episodes are auto-kept again, but only after a 3 s window. d or r in that window = bad.
+
+## 2026-12-05 — live "next best spot" hint in record_pick
+
+- At each WAIT, the overhead view shows the 4×4 grid with a count per cell.
+- A GREEN box marks the least-covered cell (random among ties, never the same cell twice in a row) and gives a rotation to use (0/30/60/90).
+- The live brick has a ring: green when it is in the box, red when not.
+- Start positions are stored in `~/vla-recordings/pick_positions.json`. It is rebuilt from the dataset when its count does not match, for example after deleting episodes.
+- Logic is in `brick_heatmap.py` (`next_target`, `draw_target`, `cell_of`).

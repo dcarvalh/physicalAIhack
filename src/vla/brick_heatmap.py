@@ -137,3 +137,63 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+# ---------------------------------------------------------------- live use by record_pick.py
+ROTATIONS = (0, 30, 60, 90)
+
+
+def cell_of(p):
+    """Grid cell (row, col) of a brick position (overhead 1280x720 px), or None outside the grid."""
+    if p is None:
+        return None
+    x0, x1, y0, y1 = GRID_XY
+    if not (x0 <= p[0] < x1 and y0 <= p[1] < y1):
+        return None
+    return int((p[1] - y0) / (y1 - y0) * GRID_N), int((p[0] - x0) / (x1 - x0) * GRID_N)
+
+
+def dataset_positions(root: Path) -> list:
+    """Brick start position of every episode of a finished dataset (first overhead frame)."""
+    from lerobot.datasets.lerobot_dataset import LeRobotDataset
+
+    ds = LeRobotDataset(f"local/{root.name}", root=root)
+    key = next(k for k in ds.meta.features if "overhead" in k)
+    out = []
+    for i in (int(x) for x in ds.meta.episodes["dataset_from_index"]):
+        rgb = (ds[i][key].permute(1, 2, 0).numpy() * 255).astype(np.uint8)
+        out.append(find_brick(cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)))
+    return out
+
+
+def next_target(positions: list, last_cell=None, rng=np.random):
+    """Least-covered cell (random among ties, not the same as last time) and a rotation to use."""
+    cnt = np.zeros((GRID_N, GRID_N), int)
+    for p in positions:
+        c = cell_of(p)
+        if c:
+            cnt[c] += 1
+    cells = [(r, c) for r in range(GRID_N) for c in range(GRID_N) if (r, c) != last_cell]
+    low = min(cnt[rc] for rc in cells)
+    pick = [rc for rc in cells if cnt[rc] == low]
+    rc = pick[rng.randint(len(pick))]
+    return rc, ROTATIONS[len(positions) % len(ROTATIONS)], cnt
+
+
+def draw_target(tile: np.ndarray, scale: float, target, cnt, brick=None):
+    """Draw the grid, the next target cell (green) and the live brick on an overhead tile (BGR)."""
+    x0, x1, y0, y1 = (v * scale for v in GRID_XY)
+    cw, ch = (x1 - x0) / GRID_N, (y1 - y0) / GRID_N
+    for r in range(GRID_N):
+        for c in range(GRID_N):
+            a, b = (int(x0 + c * cw), int(y0 + r * ch)), (int(x0 + (c + 1) * cw), int(y0 + (r + 1) * ch))
+            cv2.rectangle(tile, a, b, (200, 200, 200), 1)
+            cv2.putText(tile, str(cnt[r, c]), (a[0] + 3, b[1] - 4), cv2.FONT_HERSHEY_SIMPLEX, 0.35,
+                        (200, 200, 200), 1, cv2.LINE_AA)
+    (r, c), rot = target
+    a, b = (int(x0 + c * cw), int(y0 + r * ch)), (int(x0 + (c + 1) * cw), int(y0 + (r + 1) * ch))
+    cv2.rectangle(tile, a, b, (0, 230, 0), 3)
+    cv2.putText(tile, f"NEXT {rot}deg", (a[0], a[1] - 5), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 230, 0), 2, cv2.LINE_AA)
+    if brick is not None:
+        cv2.circle(tile, (int(brick[0] * scale), int(brick[1] * scale)), 6,
+                   (0, 230, 0) if cell_of(brick) == (r, c) else (0, 0, 255), 2, cv2.LINE_AA)

@@ -47,6 +47,7 @@ from common import (DEFAULT_SIZE, STUDIO_CAMERA_MAP, TASK_PLACE_BLUE, TASK_PLACE
                     resize_frame)
 from move_to_start import JOINTS, read_state  # noqa: E402
 from run_policy import find_one, make_robot  # noqa: E402
+import brick_heatmap  # noqa: E402
 import camera_check  # noqa: E402
 
 SOUNDS = Path("/usr/share/sounds/freedesktop/stereo")
@@ -437,6 +438,17 @@ def main():
     start = np.array([float(v) for v in args.start.split(",")])
     assert start.shape == (6,), "--start needs 6 values"
     root = Path(args.root).expanduser()
+    # brick start positions of the kept picks: drive the "next best spot" hint on the overhead view
+    pos_file = root / f"{args.name}_positions.json"
+    positions = json.loads(pos_file.read_text()) if pos_file.exists() else None
+    info = root / args.name / "meta" / "info.json"
+    n_eps = json.loads(info.read_text()).get("total_episodes", 0) if info.exists() else 0
+    if positions is None or len(positions) != n_eps:
+        print(f"finding the brick start position of {n_eps} pick episodes (coverage hint)...", flush=True)
+        positions = brick_heatmap.dataset_positions(root / args.name) if n_eps else []
+        pos_file.parent.mkdir(parents=True, exist_ok=True)
+        pos_file.write_text(json.dumps(positions))
+    last_cell = None
     ds = open_dataset(root / args.name, STORE_SIZE)
     ds_place = None if args.pick_only else open_dataset(root / args.place_name, STORE_SIZE)
     insp_out = root / f"{args.name}_inspect"
@@ -450,11 +462,14 @@ def main():
     cv2.namedWindow("record", cv2.WINDOW_NORMAL)
     cv2.resizeWindow("record", 560, 1010)   # cameras stacked vertically: overhead, wrist, side
 
-    ui = {"plate": None}   # "green"/"blue" while a place is handed over / recorded: coloured border
+    ui = {"plate": None, "target": None, "cnt": None, "brick": None}   # "green"/"blue" while a place is handed over / recorded: coloured border
 
     def show(status, obs):
         if obs is not None:
             tiles = [cv2.cvtColor(resize_frame(obs[c]), cv2.COLOR_RGB2BGR) for c in ("overhead", "wrist", "side")]
+            if ui["target"] is not None:
+                brick_heatmap.draw_target(tiles[0], DEFAULT_SIZE[0] / STORE_SIZE[0], ui["target"], ui["cnt"],
+                                          ui["brick"])
             img = np.vstack(tiles)
         else:
             img = np.zeros((DEFAULT_SIZE[1] * 3, DEFAULT_SIZE[0], 3), np.uint8)
@@ -492,10 +507,18 @@ def main():
             if not args.pick_only:
                 print("put a brick on the table, then HOLD THE LEADER and space = GO (releases it)", flush=True)
                 beep()
-                k, status, prev, frozen = None, "WAIT: brick on table, hold the leader, space=GO", {}, {}
+                (tr, tc), rot, cnt = brick_heatmap.next_target(positions, last_cell)
+                ui["target"], ui["cnt"], ui["brick"] = ((tr, tc), rot), cnt, None
+                print(f"next best spot: row {tr + 1} (1 = far), column {tc + 1} (1 = plate side), "
+                      f"rotate {rot} deg", flush=True)
+                k, status, prev, frozen = None, f"WAIT: brick in GREEN box, {rot} deg, hold leader, space=GO", {}, {}
+                n_wait = 0
                 while True:
                     tick = time.perf_counter()
                     obs = robot.get_observation()
+                    if n_wait % 5 == 0:   # live brick position on the overhead view
+                        ui["brick"] = brick_heatmap.find_brick(cv2.cvtColor(obs["overhead"], cv2.COLOR_RGB2BGR))
+                    n_wait += 1
                     for c in camera_check.CAMS:   # same frame over and over = stalled camera
                         small = obs[c][::16, ::16]
                         frozen[c] = frozen.get(c, 0) + 1 if c in prev and np.array_equal(small, prev[c]) else 0
@@ -522,6 +545,8 @@ def main():
                     break
                 leader.bus.disable_torque()   # Peter holds it: free for teleop
                 leader_locked = False
+                go_brick = brick_heatmap.find_brick(cv2.cvtColor(obs["overhead"], cv2.COLOR_RGB2BGR))
+                ui["target"] = None
 
             # 1) pick (recorded)
             decision, act, n, rate = record_episode(robot, leader, ds, TASK_PICK, PickJudge(), show,
@@ -532,6 +557,10 @@ def main():
                     leader_locked = True
                 ds.save_episode()
                 print(f"kept pick episode {ds.num_episodes - 1}: {n} frames, {rate:.1f} Hz", flush=True)
+                if not args.pick_only:
+                    positions.append(go_brick)
+                    pos_file.write_text(json.dumps(positions))
+                    last_cell = brick_heatmap.cell_of(go_brick)
             else:
                 ds.clear_episode_buffer()
                 print(f"discarded pick ({n} frames, {rate:.1f} Hz)", flush=True)
