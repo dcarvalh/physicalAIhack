@@ -38,6 +38,8 @@ Known Studio bugs and workarounds live in `docs/STUDIO_BUGS.md`. Read it before 
 
 Use `src/data-collect/sage_record.py --stable-station` to select the team's two arms by USB serial and load the checked-in motor calibrations. Follow the [SAGE station guide](src/data-collect/SAGE-GAPONET.md#record-on-the-robot-station).
 
+In Isaac Sim 6.2, keep the articulation root on the robot prim so PhysX includes the joint that fixes the base to the world.
+
 The simulated station uses `src/data-collect/assets/so101/station-arm.usda` for the white arm body and black camera mount.
 
 For cloud collection, `src/data-collect/modal_collect.py` installs Isaac Sim 6.2 with pip and loads the station camera calibration.

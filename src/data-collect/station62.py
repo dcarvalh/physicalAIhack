@@ -117,7 +117,11 @@ class Station(StationGeometry):
             anchor = UsdPhysics.FixedJoint.Get(stage, path + "/Robot/root_joint")
             anchor.CreateLocalPos0Attr().Set(Gf.Vec3f(*origin))
             base = stage.GetPrimAtPath(path + "/Robot/base")
-            articulation = PhysxSchema.PhysxArticulationAPI.Apply(base)
+            # The articulation root must contain both the base link and the world joint.
+            base.RemoveAPI(UsdPhysics.ArticulationRootAPI)
+            base.RemoveAPI(PhysxSchema.PhysxArticulationAPI)
+            UsdPhysics.ArticulationRootAPI.Apply(robot.GetPrim())
+            articulation = PhysxSchema.PhysxArticulationAPI.Apply(robot.GetPrim())
             articulation.CreateEnabledSelfCollisionsAttr(False)
             articulation.CreateSolverPositionIterationCountAttr(32)
             articulation.CreateSolverVelocityIterationCountAttr(1)
@@ -168,7 +172,7 @@ class Station(StationGeometry):
             "torch", stage_id=omni.usd.get_context().get_stage_id()
         )
         self.sim_view.set_subspace_roots("/")
-        self.arm = self.sim_view.create_articulation_view("/World/env_*/Robot/base")
+        self.arm = self.sim_view.create_articulation_view("/World/env_*/Robot")
         self.target_bricks = self.sim_view.create_rigid_body_view(
             "/World/env_*/bricks0"
         )
@@ -187,6 +191,8 @@ class Station(StationGeometry):
             raise RuntimeError("PhysX did not load each arm and brick.")
         self.rows = torch.arange(self.n, device=self.device, dtype=torch.int32)
         meta = self.arm.shared_metatype
+        if not meta.fixed_base:
+            raise RuntimeError("PhysX must load the station arm with a fixed base.")
         self.ids = [meta.dof_names.index(name) for name in JOINT_NAMES]
         self.hand = meta.link_names.index("gripper")
         np.testing.assert_allclose(
