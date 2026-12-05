@@ -1,5 +1,7 @@
 # physicalAIhack
 
+> **5 Dec 2026, 19:30: the SO-101 sorts bricks on its own.** Learned pick → PatchCore inspection → learned place, end to end on the real arm, in one program. The loop works; the inspection still calls good bricks defective (it reacts to the gripper). Results, how to run it and what to fix next: **[docs/MILESTONE_20261205_SORT_LOOP.md](docs/MILESTONE_20261205_SORT_LOOP.md)**. Run it: `python3 src/vla/sort_master.py` (see `CLAUDE.md`, "Sort cycle").
+
 For the classic station, use `uv` to create a virtual environment and install the project from the repository root. Use Python 3.12 if you plan to connect the physical station.
 
 ```bash

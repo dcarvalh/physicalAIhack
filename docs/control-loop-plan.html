@@ -65,8 +65,9 @@ pre{background:var(--panel);padding:12px 14px;border-radius:6px;font-size:13.5px
 <span class="ok">Place model runs on the arm (green and blue)</span>
 <span class="ok">Pick model grasped and lifted a brick on the arm</span>
 <span class="ok">Crop box fixed to match PatchCore</span>
-<span class="ok">Master script dry run: 13 of 13 checks pass</span>
-<span class="todo">Full loop not yet run on the arm</span>
+<span class="ok">Full loop ran on the arm: 3 of 4 bricks picked, inspected and placed</span>
+<span class="todo">Inspection calls good bricks defective (reacts to the gripper)</span>
+<span class="todo">Pick: 3 of 6 tries; no brick-presence check yet</span>
 </div>
 </div>
 </header>
@@ -196,7 +197,7 @@ python3 src/vla/sort_master.py --real --bricks 3   # full cycle</pre></li>
 </ol>
 </div>
 </div>
-<p class="wrap note">Updated 5 Dec 2026, 19:20, from <code>src/vla/sort_cycle.py</code> and <code>src/vla/sort_master.py</code> on main and that day's arm runs. The master script runs itself with Studio's venv Python. Procedure and context: <code>docs/PLACE_RUN_HANDOFF.md</code>; team summary in <code>CLAUDE.md</code>.</p>
+<p class="wrap note">Results of the first arm runs and the next fixes: <code>docs/MILESTONE_20261205_SORT_LOOP.md</code>. Updated 5 Dec 2026, 19:30, from <code>src/vla/sort_cycle.py</code> and <code>src/vla/sort_master.py</code> on main and that day's arm runs. The master script runs itself with Studio's venv Python. Procedure and context: <code>docs/PLACE_RUN_HANDOFF.md</code>; team summary in <code>CLAUDE.md</code>.</p>
 </section>
 </body>
 </html>

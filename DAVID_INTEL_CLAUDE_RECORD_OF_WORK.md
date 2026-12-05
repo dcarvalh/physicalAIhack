@@ -137,3 +137,8 @@ The judges no longer keep episodes silently. When a pick or place ends by itself
 - INSPECT (4 views, crop [470,75,440,440], PatchCore NPU, per-view threshold 0.96): roll -98 good 0.000, -33 good 0.000, **+33 bad 1.000**, +98 good 0.185; brick in the crop in all 4. Worst view decides → BAD → blue plate.
 - PLACE (SmolVLA cee317ce, "place the brick on the blue plate"): released in 5.07 s, 6 chunks, 102.5 ms. Whole cycle 41.0 s. Arm back at start, torque on.
 - **The BAD verdict was a false defect**: the view-3 heatmap's hot spot is on the gripper finger / background at the top right, not on the brick (runs/sort/1205-1921/b001_v02_bad_1.000.jpg). Scores are clipped to 0/1, so one off view flips the verdict. Next: check training views near roll +33, mask the gripper out of the crop or tighten the crop, or need 2 bad views.
+
+## 2026-12-05 ~19:25-19:30: 3-brick run + MILESTONE commit
+- `sort_master.py --real --bricks 3`: brick 1 on the table but 3 pick tries timed out (closed past a brick / lifted, waiting for still / closing), skipped; brick 2 picked 27.4 s, views good/good/BAD(+33, brick outside crop)/good → blue, released then "hold still" timeout, 73.7 s; brick 3 picked 16.6 s, BAD/good/BAD/good → blue, released then timeout, 62.9 s. 86-96 ms per chunk.
+- All 3 inspected bricks were good bricks called defect; heatmaps hot on the gripper fingers. Roll +33 bad every time.
+- Peter's next steps: OpenCV brick-presence check on the overhead camera before the pick; improve the inspection model. Summary for the team: docs/MILESTONE_20261205_SORT_LOOP.md (README banner).
