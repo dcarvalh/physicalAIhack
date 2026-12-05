@@ -13,8 +13,10 @@ One cycle (dashboard states in capitals, see INTERFACES.md):
            says the brick is held, lifted and still. Timeout -> back to `start`, try again.
   FREEZE   raise, glide to `inspect`, cancel the gravity sag (as record_pick.inspect).
   INSPECT  turn wrist_roll through --views angles over inspect_roll_sweep. At each: crop the side D415 frame with the
-           poses.json box and score it with PatchCore (vision.inspector.Inspector, device from vision.toml).
-           Verdict = the WORST view: any view defective -> defect, any uncertain -> [decision] uncertain_route.
+           poses.json box and score it with PatchCore (vision.inspector.Inspector, device from vision.toml; the score
+           is the anomaly map's max ON THE BRICK, [decision] score = "brick", so the gripper doesn't count).
+           Verdict: --min-bad-views (default 1) defective views -> defect, else any uncertain ->
+           [decision] uncertain_route, else good. The full side frame of every view is saved for retraining.
            No brick in the crop in any view = dropped -> back to PRESENT.
   UNROTATE wrist back, settle onto the place demos' start pose from below (as settle_place_start.py).
   PLACE    place model with "place the brick on the green plate" (good) or "... blue plate" (defect),
@@ -24,7 +26,8 @@ Stop: Ctrl+C or `touch src/vla/STOP`. The arm holds where it is (torque stays on
 Before: close Studio (it holds the arm and the cameras) and run src/vla/lock_cameras.sh (overhead + wrist).
 The side D415 gets the same lock as the PatchCore photos: data/camera_lock.json if it exists, else
 vision.collect_sweep.PICK_LOCK (the same rule collect_sweep.py uses).
-Logs: runs/sort/<time>/cycles.jsonl, crop + heatmap per view; dashboard events (src/dashboard/emit.py);
+Logs: runs/sort/<time>/cycles.jsonl, heatmap per view (green = brick mask), full side frames in frames/
+(the same 1280x720 format as data/raw/good, so they can go into a PatchCore retrain); dashboard events (src/dashboard/emit.py);
 inspector decisions in runs/inspect/decisions.jsonl.
 """
 
@@ -220,7 +223,8 @@ class SideCamera:
         self.pipe.stop()
 
 
-def inspect(arm: Arm, side: SideCamera, inspector, views: int, out: Path, n: int, check_drop: bool) -> dict:
+def inspect(arm: Arm, side: SideCamera, inspector, views: int, out: Path, n: int, check_drop: bool,
+            min_bad: int = 1) -> dict:
     """FREEZE + INSPECT. Returns verdict info; 'dropped' if no view shows a brick in the crop."""
     import cv2
     from inspect_pose import find_brick
@@ -242,30 +246,45 @@ def inspect(arm: Arm, side: SideCamera, inspector, views: int, out: Path, n: int
     rolls = [insp[ROLL]] if views <= 1 else list(np.linspace(ROLL_LO, ROLL_HI, views))
     rank = {"good": 0, "uncertain": 1, "bad": 2}
     per_view, worst, in_crop = [], None, 0
+    frames = out / "frames"
+    frames.mkdir(parents=True, exist_ok=True)
     for k, roll in enumerate(rolls):
         tgt = insp.copy()
         tgt[ROLL] = roll
         arm.glide(tgt)
         arm.hold(0.35)
         rgb = side.frame()
+        bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+        cv2.imwrite(str(frames / f"{out.name}_b{n:03d}_v{k:02d}_roll{roll:+05.0f}.png"), bgr)   # as data/raw/good
         crop = cut(rgb, CROP_BOX, inspector.size)
         ins, amap = inspector.run([crop])
-        _log(ins, crop, amap, f"b{n:03d}v{k:02d}", inspector.cfg)          # runs/inspect/decisions.jsonl
-        b = find_brick(cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR), side.fx, crop=tuple(CROP_BOX[:3]))
+        mask = getattr(inspector, "last_mask", None)
+        _log(ins, crop, amap, f"b{n:03d}v{k:02d}", inspector.cfg, mask)    # runs/inspect/decisions.jsonl
+        b = find_brick(bgr, side.fx, crop=tuple(CROP_BOX[:3]))
         in_crop += bool(b and b["in_crop"])
-        vis = overlay(crop, amap)
+        vis = overlay(crop, amap, mask)
         cv2.imwrite(str(out / f"b{n:03d}_v{k:02d}_{ins.outcome}_{ins.score:.3f}.jpg"), vis)
         emit("frame", cv2.imencode(".jpg", vis)[1].tobytes())
         per_view.append({"roll": round(float(roll), 1), "outcome": ins.outcome, "score": round(ins.score, 4),
+                         "kind": getattr(ins, "kind", "image"), "image_score": getattr(ins, "image_score", None),
                          "brick_in_crop": bool(b and b["in_crop"]), "ms": round(ins.latency_ms["patchcore"], 1)})
         if worst is None or (rank[ins.outcome], ins.score) > (rank[worst.outcome], worst.score):
             worst = ins
-        print(f"  view {k + 1}/{len(rolls)} roll {roll:+.0f}: {ins.outcome} {ins.score:.3f} "
-              f"(threshold {ins.threshold:.3f}), brick in crop: {bool(b and b['in_crop'])}", flush=True)
-    route = inspector.cfg["decision"]["uncertain_route"] if worst.outcome == "uncertain" else worst.outcome
+        print(f"  view {k + 1}/{len(rolls)} roll {roll:+.0f}: {ins.outcome} {getattr(ins, 'kind', 'image')} score "
+              f"{ins.score:.3f} (threshold {ins.threshold:.3f}), brick in crop: {bool(b and b['in_crop'])}", flush=True)
+    n_bad = sum(v["outcome"] == "bad" for v in per_view)
+    if n_bad >= min_bad:
+        route = "bad"
+    elif any(v["outcome"] == "uncertain" for v in per_view):
+        route = inspector.cfg["decision"]["uncertain_route"]
+    else:
+        route = "good"
+        if n_bad:
+            print(f"  {n_bad} defective view(s), fewer than --min-bad-views {min_bad}: good", flush=True)
     dropped = check_drop and in_crop == 0
     return {"verdict": route, "worst": worst.outcome, "max_score": round(worst.score, 4),
-            "threshold": round(worst.threshold, 4), "views": per_view, "dropped": dropped, "hold_cmd": insp}
+            "threshold": round(worst.threshold, 4), "bad_views": n_bad, "views": per_view, "dropped": dropped,
+            "hold_cmd": insp}
 
 
 def pick_or_hand(arm: Arm, pick: Policy | None, args, n: int) -> tuple[bool, dict]:
@@ -297,7 +316,8 @@ def cycle(arm, side, inspector, pick, place, args, n: int, out: Path, log) -> No
         if not ok:
             rec["retries"] += 1
             continue
-        rec["inspect"] = inspect(arm, side, inspector, args.views, out, n, not args.no_drop_check)
+        rec["inspect"] = inspect(arm, side, inspector, args.views, out, n, not args.no_drop_check,
+                                 args.min_bad_views)
         if rec["inspect"]["dropped"]:
             print("  no brick in the inspection crop: dropped? back to the pick", flush=True)
             rec["retries"] += 1
@@ -356,6 +376,8 @@ def main() -> None:
     ap.add_argument("--place-cams", default="overhead,wrist", help="cameras the place model was trained on")
     ap.add_argument("--policy-device", default="GPU", help="OpenVINO device for both policies (GPU = iGPU)")
     ap.add_argument("--views", type=int, default=4, help="wrist angles to inspect (1 = no rotation)")
+    ap.add_argument("--min-bad-views", type=int, default=1,
+                    help="defective views needed for a defect verdict (a mark is usually seen in 1-2 of 4 views)")
     ap.add_argument("--bricks", type=int, default=0, help="bricks to sort (0 = until Ctrl+C / STOP)")
     ap.add_argument("--retries", type=int, default=2, help="extra pick tries per brick")
     ap.add_argument("--exec-steps", type=int, default=25, help="actions run from each 50-action chunk")

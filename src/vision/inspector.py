@@ -32,17 +32,21 @@ log = logging.getLogger(__name__)
 class Inspection:
     outcome: str  # good | bad | uncertain
     route: str  # what inspect() returns to the sorter
-    score: float  # mean PatchCore score
+    score: float  # mean of the score the decision used ([decision] score: "brick" or "image")
     threshold: float
     probabilities: dict[str, float] = field(default_factory=dict)
     reason: str = ""
     latency_ms: dict[str, float] = field(default_factory=dict)
     device: dict[str, str] = field(default_factory=dict)
     box: tuple[int, int, int, int] | None = None
+    kind: str = "image"  # which score decided: "brick" (map max on the brick) or "image" (whole-crop score)
+    image_score: float | None = None  # whole-crop PatchCore score, NOT clipped to 0..1 (mean over crops)
 
     def record(self) -> dict:
         d = asdict(self)
         d["score"] = round(d["score"], 6)
+        if d["image_score"] is not None:
+            d["image_score"] = round(d["image_score"], 4)
         d["probabilities"] = {k: round(v, 3) for k, v in d["probabilities"].items()}
         d["latency_ms"] = {k: round(v, 2) for k, v in d["latency_ms"].items()}
         return d
@@ -68,9 +72,26 @@ def decide(score: float, threshold: float, band: float, probs: dict[str, float] 
     return "uncertain", f"PatchCore {'anomalous' if anomalous else 'normal'} but classifier says {label} ({conf:.2f})"
 
 
-def compile_static(core, xml: Path, device: str, size: int):
+def add_unclamped_outputs(model) -> None:
+    """Anomalib's export ends pred_score and anomaly_map in Clamp(0, 1) after a min-max normalisation, so every
+    clear case reads 0 or 1. Expose the value before the clamp as '<name>_raw' (same scale, just not clipped)."""
+    for out in list(model.outputs):
+        names = out.get_names()
+        node = out.get_node()
+        if node.get_type_name() == "Result":
+            node = node.input_value(0).get_node()
+        for name in ("pred_score", "anomaly_map"):
+            if name in names and node.get_type_name() == "Clamp":
+                pre = node.input_value(0)
+                pre.get_tensor().add_names({f"{name}_raw"})
+                model.add_outputs([pre])
+
+
+def compile_static(core, xml: Path, device: str, size: int, unclamped: bool = False):
     """Compile with a fixed 1x3xSxS input (the NPU needs static shapes). Falls back to CPU."""
     model = core.read_model(str(xml))
+    if unclamped:
+        add_unclamped_outputs(model)
     model.reshape({model.inputs[0]: [1, 3, size, size]})
     if not any(d.startswith(device) for d in core.available_devices):
         log.warning("OpenVINO device %s not available (%s); using CPU", device, core.available_devices)
@@ -91,15 +112,54 @@ def to_tensor(rgb: np.ndarray, size: int) -> np.ndarray:
     return np.ascontiguousarray(rgb.transpose(2, 0, 1)[None], dtype=np.float32) / 255.0
 
 
-def overlay(rgb: np.ndarray, amap: np.ndarray | None) -> np.ndarray:
-    """BGR image of the crop with the anomaly map on top (for logs and the demo)."""
+def brick_mask(rgb: np.ndarray, grow_px: int = 4) -> np.ndarray | None:
+    """Where the brick is in a crop: convex hull of the largest saturated blob, grown by grow_px.
+
+    The bricks are saturated (red, orange, yellow, pink, light yellow); the wall, the white gripper and the black
+    camera board are not. The hull keeps a dark mark on the brick and the fingertip in front of it, and leaves out
+    the rest of the gripper, where the anomaly map lit up at run time (5 Dec: all good bricks called defect).
+    None if no blob of a brick's size is found."""
+    hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
+    m = ((hsv[..., 1] > 70) & (hsv[..., 2] > 40)).astype(np.uint8)
+    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+    n, lab, st, _ = cv2.connectedComponentsWithStats(m)
+    if n <= 1:
+        return None
+    k = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA]))
+    if st[k, cv2.CC_STAT_AREA] < 0.02 * m.size:   # a brick fills 9-23% of the crop
+        return None
+    cnts, _ = cv2.findContours((lab == k).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    hull = np.zeros_like(m)
+    cv2.drawContours(hull, [cv2.convexHull(max(cnts, key=cv2.contourArea))], -1, 1, -1)
+    if grow_px:
+        hull = cv2.dilate(hull, np.ones((2 * grow_px + 1, 2 * grow_px + 1), np.uint8))
+    return hull.astype(bool)
+
+
+def brick_score(amap: np.ndarray | None, mask: np.ndarray | None) -> float | None:
+    """Highest anomaly-map value on the brick (map resized to the mask). None without a map or a mask."""
+    if amap is None or mask is None:
+        return None
+    a = np.asarray(amap, np.float32).squeeze()
+    if a.shape != mask.shape:
+        a = cv2.resize(a, mask.shape[::-1], interpolation=cv2.INTER_LINEAR)
+    return float(a[mask].max())
+
+
+def overlay(rgb: np.ndarray, amap: np.ndarray | None, mask: np.ndarray | None = None) -> np.ndarray:
+    """BGR image of the crop with the anomaly map on top (for logs and the demo); green outline = brick mask."""
     bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
     if amap is None:
         return bgr
     a = np.asarray(amap, np.float32).squeeze()
     a = (a - a.min()) / max(float(a.max() - a.min()), 1e-6)
     heat = cv2.applyColorMap((cv2.resize(a, bgr.shape[1::-1]) * 255).astype(np.uint8), cv2.COLORMAP_JET)
-    return cv2.addWeighted(bgr, 0.55, heat, 0.45, 0)
+    out = cv2.addWeighted(bgr, 0.55, heat, 0.45, 0)
+    if mask is not None:
+        m = cv2.resize(mask.astype(np.uint8), bgr.shape[1::-1], interpolation=cv2.INTER_NEAREST)
+        cnts, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        cv2.drawContours(out, cnts, -1, (0, 255, 0), 2)
+    return out
 
 
 class Inspector:
@@ -108,16 +168,21 @@ class Inspector:
         m, d = self.cfg["models"], self.cfg["decision"]
         self.size = int(self.cfg["crop"]["size"])
         self.threshold, self.band = float(d["threshold"]), float(d["uncertain_band"])
+        self.kind = d.get("score", "image")
+        self.brick_threshold = float(d.get("brick_threshold", 0.65))
+        self.brick_band = float(d.get("brick_uncertain_band", 0.0))
         pc_dir = vconfig.path(m["patchcore"])
         meta = pc_dir / "metadata.json"
         if meta.exists():  # threshold calibrated by train_patchcore / calibrate
             md = json.loads(meta.read_text())
             self.threshold = float(md.get("threshold", self.threshold))
             self.band = float(md.get("uncertain_band", self.band))
+            self.brick_threshold = float(md.get("brick_threshold", self.brick_threshold))
+            self.brick_band = float(md.get("brick_uncertain_band", self.brick_band))
         if core is None:
             import openvino as ov
             core = ov.Core()
-        self.patchcore, pc_dev = compile_static(core, pc_dir / "model.xml", m["device"], self.size)
+        self.patchcore, pc_dev = compile_static(core, pc_dir / "model.xml", m["device"], self.size, unclamped=True)
         self.devices = {"patchcore": pc_dev}
         self.classifier, self.classes = None, []
         if m.get("classifier"):
@@ -130,16 +195,17 @@ class Inspector:
                     core, cdir / cm.get("model", "model.xml"), m["device"], self.cls_size)
             else:
                 log.warning("no classifier at %s; PatchCore only", cdir)
-        log.info("inspector ready: %s, threshold %.4f, classes %s", self.devices, self.threshold, self.classes)
+        log.info("inspector ready: %s, %s score, threshold %.4f (brick %.4f), classes %s", self.devices, self.kind,
+                 self.threshold, self.brick_threshold, self.classes)
 
     def _patchcore(self, rgb: np.ndarray) -> tuple[float, np.ndarray | None]:
+        """(whole-crop score, anomaly map), both before the 0..1 clamp when the model has one."""
         out = self.patchcore([to_tensor(rgb, self.size)])
         vals = {n: v for port, v in out.items() for n in port.get_names()}
-        if "pred_score" in vals:
-            score = float(np.asarray(vals["pred_score"]).reshape(-1)[0])
-        else:  # unnamed outputs: first is the score
-            score = float(np.asarray(next(iter(out.values()))).reshape(-1)[0])
-        return score, vals.get("anomaly_map")
+        key = next((k for k in ("pred_score_raw", "pred_score") if k in vals), None)
+        v = vals[key] if key else next(iter(out.values()))  # unnamed outputs: first is the score
+        amap = vals.get("anomaly_map_raw", vals.get("anomaly_map"))
+        return float(np.asarray(v).reshape(-1)[0]), amap
 
     def _classify(self, rgb: np.ndarray) -> np.ndarray:
         p = np.asarray(self.classifier([to_tensor(rgb, self.cls_size)])[0], np.float64).reshape(-1)
@@ -149,6 +215,7 @@ class Inspector:
         return p
 
     def run(self, crops: list[np.ndarray]) -> tuple[Inspection, np.ndarray | None]:
+        """Score the crops; returns the inspection and the last crop's anomaly map. self.last_mask = its brick mask."""
         t0 = time.perf_counter()
         scores, maps = zip(*(self._patchcore(c) for c in crops))
         t1 = time.perf_counter()
@@ -156,18 +223,28 @@ class Inspector:
         if self.classifier is not None:
             probs = dict(zip(self.classes, map(float, np.mean([self._classify(c) for c in crops], axis=0))))
         t2 = time.perf_counter()
-        score = float(np.mean(scores))
-        outcome, reason = decide(score, self.threshold, self.band, probs, self.cfg["decision"])
+        image = float(np.mean(scores))
+        masks = [brick_mask(cv2.resize(c, (self.size, self.size), interpolation=cv2.INTER_AREA)) for c in crops]
+        self.last_mask = masks[-1]
+        kind, score, thr, band, note = "image", image, self.threshold, self.band, ""
+        if self.kind == "brick":
+            bs = [brick_score(a, mk) for a, mk in zip(maps, masks)]
+            if all(b is not None for b in bs):
+                kind, score, thr, band = "brick", float(np.mean(bs)), self.brick_threshold, self.brick_band
+            else:
+                note = " (no brick found in the crop: whole-crop score)"
+        outcome, reason = decide(score, thr, band, probs, self.cfg["decision"])
         route = self.cfg["decision"]["uncertain_route"] if outcome == "uncertain" else outcome
         n = len(crops)
         lat = {"patchcore": (t1 - t0) * 1e3 / n, "classifier": (t2 - t1) * 1e3 / n}
-        return Inspection(outcome, route, score, self.threshold, probs or {}, reason, lat, self.devices), maps[-1]
+        return Inspection(outcome, route, score, thr, probs or {}, reason + note, lat, self.devices,
+                          kind=kind, image_score=image), maps[-1]
 
 
 _INSPECTOR: Inspector | None = None
 
 
-def _log(ins: Inspection, crop_rgb: np.ndarray, amap, name: str, cfg: dict) -> None:
+def _log(ins: Inspection, crop_rgb: np.ndarray, amap, name: str, cfg: dict, mask=None) -> None:
     lc = cfg.get("log", {})
     if not lc.get("dir"):
         return
@@ -177,7 +254,7 @@ def _log(ins: Inspection, crop_rgb: np.ndarray, amap, name: str, cfg: dict) -> N
     rec = {"time": stamp, "brick": name, **ins.record()}
     if lc.get("save_heatmaps", True):
         img = out / f"{stamp}-{name}-{ins.outcome}.jpg"
-        cv2.imwrite(str(img), overlay(crop_rgb, amap))
+        cv2.imwrite(str(img), overlay(crop_rgb, amap, mask))
         rec["image"] = img.name
     with open(out / "decisions.jsonl", "a") as f:
         f.write(json.dumps(rec) + "\n")
@@ -196,5 +273,5 @@ def inspect(brick, inspection_frame, wrist_frame=None) -> str:
     log.info("%s: %s (%s) score %.4f, %s", name, ins.route, ins.reason, ins.score, ins.latency_ms)
     print(f"inspect {name}: {ins.outcome} -> {ins.route} | {ins.reason} | "
           f"patchcore {ins.latency_ms['patchcore']:.1f} ms, classifier {ins.latency_ms['classifier']:.1f} ms")
-    _log(ins, crop, amap, name, cfg)
+    _log(ins, crop, amap, name, cfg, getattr(_INSPECTOR, "last_mask", None))
     return ins.route

@@ -17,7 +17,16 @@ classifier = "models/yolo_cls"      # folder with model.xml + classifier.json; "
 device = "NPU"                      # NPU | GPU | CPU; falls back to CPU if missing or the compile fails
 
 [decision]
-# Read from models/patchcore/metadata.json when present; these are fallbacks.
+# Which PatchCore score decides:
+#   "brick": highest anomaly-map value inside the brick (saturated-colour hull, vision.inspector.brick_mask).
+#            Ignores the gripper and the wall, where the map lit up on every good brick in the 5 Dec loop runs.
+#   "image": Anomalib's whole-crop score (also the fallback when no brick is found in the crop).
+score = "brick"
+# Brick-score threshold. 5 Dec (models/patchcore, crop [470,75,440,440]): held-out good max 0.556,
+# marked brick with the mark in view 0.714..1.22 (5 of 12 views) -> midpoint 0.635. calibrate writes it to metadata.
+brick_threshold = 0.635
+brick_uncertain_band = 0.0
+# Whole-crop ("image") threshold. Read from models/patchcore/metadata.json when present; these are fallbacks.
 threshold = 0.5
 uncertain_band = 0.05               # |score - threshold| < band -> uncertain
 min_confidence = 0.8                # classifier top probability needed

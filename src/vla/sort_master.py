@@ -80,7 +80,10 @@ def run_checks(a) -> None:
     pc = vconfig.path(vcfg["models"]["patchcore"])
     if (pc / "model.xml").exists():
         md = json.loads((pc / "metadata.json").read_text()) if (pc / "metadata.json").exists() else {}
-        check("OK", "PatchCore", f"{pc} on {vcfg['models']['device']}, per-view threshold {md.get('threshold', '?')}")
+        kind = vcfg["decision"].get("score", "image")
+        thr = (md.get("brick_threshold", vcfg["decision"].get("brick_threshold", "?")) if kind == "brick"
+               else md.get("threshold", "?"))
+        check("OK", "PatchCore", f"{pc} on {vcfg['models']['device']}, {kind} score, per-view threshold {thr}")
     else:
         check("FAIL", "PatchCore", f"no {pc}/model.xml (run from the main checkout, or train it)")
     cls = vcfg["models"].get("classifier") or ""

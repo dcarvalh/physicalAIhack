@@ -132,5 +132,72 @@ class TestInspectHook(unittest.TestCase):
             vinsp._INSPECTOR = None
 
 
+def scene(dot: bool) -> np.ndarray:
+    """64x64 RGB crop: grey wall, white gripper on the right, orange brick in the middle, optional blue mark on it."""
+    img = np.full((64, 64, 3), 128, np.uint8)
+    img[:, 52:] = 255                       # gripper: white, not saturated
+    img[16:48, 16:44] = (255, 128, 0)       # brick: orange
+    if dot:
+        img[28:34, 26:32] = (0, 0, 255)     # mark on the brick
+    return img
+
+
+def stand_in_clamped(d: Path, size: int) -> None:
+    """PatchCore stand-in ending in Clamp(0, 1) like Anomalib's export: score = clamp(4 * mean(blue)),
+    anomaly_map = blue channel (white gripper and the blue mark light up, the orange brick doesn't)."""
+    import openvino as ov
+    from openvino import opset13 as ops
+
+    x = ops.parameter([1, 3, size, size], np.float32, name="images")
+    blue = ops.gather(x, ops.constant(np.array([2], np.int64)), ops.constant(np.array(1, np.int64)))
+    mean = ops.reduce_mean(blue, ops.constant(np.array([1, 2, 3], np.int64)), keep_dims=False)
+    score = ops.clamp(ops.multiply(mean, ops.constant(np.float32(4))), 0.0, 1.0)
+    score.output(0).get_tensor().set_names({"pred_score"})
+    amap = ops.clamp(blue, 0.0, 1.0)
+    amap.output(0).get_tensor().set_names({"anomaly_map"})
+    (d / "patchcore").mkdir(parents=True)
+    ov.save_model(ov.Model([score, amap], [x], "pc"), d / "patchcore/model.xml")
+    (d / "patchcore/metadata.json").write_text(json.dumps({"threshold": 0.96, "brick_threshold": 0.75}))
+
+
+class TestBrickScore(unittest.TestCase):
+    def test_mask_covers_brick_and_mark_not_gripper(self):
+        m = vinsp.brick_mask(scene(dot=True))
+        self.assertIsNotNone(m)
+        self.assertTrue(m[30, 30])        # the mark is inside the hull
+        self.assertTrue(m[20, 20])
+        self.assertFalse(m[:, 54:].any())  # gripper
+        self.assertFalse(m[2, 2])          # wall
+
+    def test_no_brick(self):
+        self.assertIsNone(vinsp.brick_mask(np.full((64, 64, 3), 128, np.uint8)))
+
+    def test_score_ignores_hot_gripper(self):
+        img = scene(dot=False)
+        amap = img[..., 2].astype(np.float32) / 255   # hot on the gripper only
+        self.assertLess(vinsp.brick_score(amap, vinsp.brick_mask(img)), 0.6)
+        img = scene(dot=True)
+        amap = img[..., 2].astype(np.float32) / 255
+        self.assertGreater(vinsp.brick_score(amap, vinsp.brick_mask(img)), 0.9)
+
+    def test_brick_mode_end_to_end(self):
+        size = 64
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            stand_in_clamped(tmp, size)
+            cfg = {"crop": {"size": size},
+                   "models": {"patchcore": str(tmp / "patchcore"), "classifier": "", "device": "CPU"},
+                   "decision": {"score": "brick", "threshold": 0.5, "uncertain_band": 0.0, **DC}}
+            ins = vinsp.Inspector(cfg)
+            self.assertEqual(ins.brick_threshold, 0.75)   # metadata.json wins
+            clean, _ = ins.run([scene(dot=False)])
+            self.assertEqual((clean.kind, clean.outcome), ("brick", "good"))
+            self.assertGreater(clean.image_score, 1.0)    # unclamped: the whole-crop score would have said bad
+            marked, _ = ins.run([scene(dot=True)])
+            self.assertEqual((marked.kind, marked.outcome), ("brick", "bad"))
+            empty, _ = ins.run([np.full((size, size, 3), 128, np.uint8)])
+            self.assertEqual(empty.kind, "image")         # no brick: falls back to the whole-crop score
+
+
 if __name__ == "__main__":
     unittest.main()
