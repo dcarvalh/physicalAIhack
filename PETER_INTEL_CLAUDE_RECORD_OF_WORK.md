@@ -73,3 +73,9 @@
 ## 2026-12-05 01:25 — Session context saved
 - Added docs/SESSION_CONTEXT.md: laptop setup (Claude Code, LeRobot, Studio, driver and port scripts), OpenVINO on CPU/GPU/NPU with the benchmark table, arm serials and power, wrist_flex calibration lessons, cameras, plan and gates, next steps.
 - Checked live: leader 5C93149332 on /dev/ttyACM0, follower 5B8E115559 on /dev/ttyACM1; 2x D415 (one still on a USB 2 port) + USB2.0_CAM1 wrist cam visible.
+
+## 2026-12-05 01:40 — Vision plan updated after reading Michal's add-classic branch
+- add-classic = classic sorter in MuJoCo (not Isaac Sim): colour mask + D415 depth top-face fit for brick pose, IK grasp, inspection at fixed inspection_xyz in front of calibrated `inspection` D415.
+- Defect model plugs in via station.toml `inspector = "module:inspect"`, signature `inspect(brick, inspection_frame, wrist_frame) -> str` (routes key good/bad). Mock decides by colour today.
+- Plan change: YOLO locator demoted to backup (colour+depth already works). PatchCore crops = project inspection_xyz through calibration -> fixed 256x256; capture ~200 real good crops with the arm holding bricks (jaws + 4 grasp directions in-distribution). MuJoCo renders not useful for vision training.
+- Doc updated: https://claude.ai/artifact/V9V6CvwJG1RCAAdZ3qB8Mx
