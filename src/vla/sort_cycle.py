@@ -40,6 +40,7 @@ import argparse
 import json
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
@@ -180,25 +181,52 @@ class Policy:
         return a, (time.perf_counter() - t) * 1e3
 
 
-def run_model(arm: Arm, pol: Policy, task: str, judge, timeout_s: float, exec_steps: int) -> tuple[bool, dict]:
-    """Predict a chunk, run its first exec_steps actions at 30 Hz, repeat until the judge says done or timeout."""
+def run_model(arm: Arm, pol: Policy, task: str, judge, timeout_s: float, exec_steps: int,
+              async_lead: int = 0) -> tuple[bool, dict]:
+    """Predict a chunk, run its first exec_steps actions at 30 Hz, repeat until the judge says done or timeout.
+
+    async_lead > 0 (--async-chunks): async_lead ticks before the current chunk runs out, start the next prediction on a
+    worker thread from the observation of that tick, keep moving, then skip the first async_lead actions of the new
+    chunk (the arm already covered that time). The arm no longer stands still while the iGPU predicts.
+    stall_ms = how long the arm waited for each new chunk after the first (sync: the whole prediction)."""
     pol.model.reset()
-    t0, lat = time.perf_counter(), []
+    t0, lat, stalls, late = time.perf_counter(), [], [], 0
     status, _ = judge.update(arm.state())   # the judge's start = the pose before the first action
-    while True:
-        acts, ms = pol.chunk(arm.obs, task)
-        lat.append(ms)
-        for a in acts[:exec_steps]:
-            t = time.perf_counter()
-            arm.send(a)
-            status, done = judge.update(arm.state())
-            if done or t - t0 > timeout_s:
-                info = {"task": task, "s": round(t - t0, 2), "chunks": len(lat), "status": status,
-                        "policy_ms": round(float(np.mean(lat)), 1)}
-                print(f"  {task!r}: {'done' if done else 'TIMEOUT'} after {info['s']} s ({status}); "
-                      f"{len(lat)} chunks, {info['policy_ms']} ms each", flush=True)
-                return done, info
-            time.sleep(max(0.0, 1 / FPS - (time.perf_counter() - t)))
+    acts, ms = pol.chunk(arm.obs, task)
+    lat.append(ms)
+    pool = ThreadPoolExecutor(1, thread_name_prefix="policy") if async_lead > 0 else None
+    try:
+        while True:
+            steps, nxt = acts[:exec_steps], None
+            for i, a in enumerate(steps):
+                t = time.perf_counter()
+                arm.send(a)
+                status, done = judge.update(arm.state())
+                if done or t - t0 > timeout_s:
+                    info = {"task": task, "s": round(t - t0, 2), "chunks": len(lat), "status": status,
+                            "policy_ms": round(float(np.mean(lat)), 1),
+                            "stall_ms": round(float(np.mean(stalls)), 1) if stalls else None,
+                            "late_ticks": late, "async_lead": async_lead}
+                    print(f"  {task!r}: {'done' if done else 'TIMEOUT'} after {info['s']} s ({status}); "
+                          f"{len(lat)} chunks, {info['policy_ms']} ms each, arm waited {info['stall_ms']} ms per chunk"
+                          f"{' (async)' if pool else ''}, {late} late ticks", flush=True)
+                    return done, info
+                if pool and nxt is None and i >= len(steps) - 1 - async_lead:
+                    nxt = pool.submit(pol.chunk, arm.obs, task)   # obs of this tick; the main thread owns the bus
+                dt = time.perf_counter() - t
+                late += dt > 1.5 / FPS
+                time.sleep(max(0.0, 1 / FPS - dt))
+            tw = time.perf_counter()
+            if nxt is None:
+                acts, ms = pol.chunk(arm.obs, task)
+            else:
+                acts, ms = nxt.result()
+                acts = acts[min(async_lead, len(acts) - 1):]
+            stalls.append((time.perf_counter() - tw) * 1e3)
+            lat.append(ms)
+    finally:
+        if pool:
+            pool.shutdown(wait=True)   # at most one prediction in flight
 
 
 class SideCamera:
@@ -316,7 +344,8 @@ def pick_or_hand(arm: Arm, pick: Policy | None, args, n: int) -> tuple[bool, dic
         return True, {"task": "hand", "s": 0.0}
     arm.glide(START, min_s=3.0)
     arm.hold(0.5)
-    return run_model(arm, pick, args.pick_task, PickJudge(), args.pick_timeout, args.exec_steps)
+    return run_model(arm, pick, args.pick_task, PickJudge(), args.pick_timeout, args.exec_steps,
+                     args.async_lead if args.async_chunks else 0)
 
 
 def cycle(arm, side, inspector, pick, place, args, n: int, out: Path, log) -> None:
@@ -360,7 +389,8 @@ def cycle(arm, side, inspector, pick, place, args, n: int, out: Path, log) -> No
     rec["place_start_error"] = round(arm.settle(target), 2)
 
     emit("state", "PLACE", brick=n)
-    ok, rec["place"] = run_model(arm, place, task, PlaceJudge(), args.place_timeout, args.exec_steps)
+    ok, rec["place"] = run_model(arm, place, task, PlaceJudge(), args.place_timeout, args.exec_steps,
+                                 args.async_lead if args.async_chunks else 0)
 
     emit("state", "RETURN", brick=n)
     arm.cmd = arm.state()   # start the scripted moves from where the model left the arm
@@ -394,6 +424,10 @@ def main() -> None:
                     help="defective views needed for a defect verdict (a mark is usually seen in 1-2 of 4 views)")
     ap.add_argument("--bricks", type=int, default=0, help="bricks to sort (0 = until Ctrl+C / STOP)")
     ap.add_argument("--retries", type=int, default=2, help="extra pick tries per brick")
+    ap.add_argument("--async-chunks", action="store_true",
+                    help="predict the next chunk while the arm moves (no pause per chunk); default off")
+    ap.add_argument("--async-lead", type=int, default=5,
+                    help="with --async-chunks: start the next prediction this many 30 Hz ticks early (5 = 167 ms)")
     ap.add_argument("--exec-steps", type=int, default=25, help="actions run from each 50-action chunk")
     ap.add_argument("--pick-timeout", type=float, default=40.0)
     ap.add_argument("--place-timeout", type=float, default=20.0)

@@ -82,4 +82,17 @@ bash AGENTS/send.sh Peter "done: docs/efficiency_20261205 (RESULTS.md, SOAK.md, 
 Next real sort run (`sort_master --real`) logs `runs/telemetry-*.csv` on its own: copy that CSV and the run's
 `cycles.jsonl` into `docs/efficiency_20261205/` too (J per brick for the slide).
 
+## 7. Optional, during the next real sort runs (arm moves; only with Mike's OK)
+
+`sort_cycle.py --async-chunks` (off by default) predicts the next chunk while the arm moves. A/B on 3 bricks each:
+
+```bash
+python3 src/vla/sort_master.py --real --bricks 3                       # A: as today
+python3 src/vla/sort_master.py --real --bricks 3 -- --async-chunks     # B: no pause per chunk
+```
+
+Compare `stall_ms` (arm waiting for the iGPU, per chunk), `late_ticks`, pick/place `s` and `cycle_s` in each run's
+`runs/sort/<time>/cycles.jsonl`, and watch whether the motion looks smoother or worse. Copy both cycles.jsonl into
+`docs/efficiency_20261205/`. Keep A if B misbehaves.
+
 If anything errors, paste the error into NOTES.md, push, and tell Peter; don't debug for more than 10 minutes.

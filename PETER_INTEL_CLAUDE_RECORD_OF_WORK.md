@@ -340,3 +340,9 @@
 - sort_master.py: --real starts telemetry (nice 10, stopped at end; --no-telemetry), new "power counters" check (RAPL readable).
 - Tested in the cloud on CPU with a stand-in PatchCore IR and a fake InferenceModel (no GPU/NPU/RAPL there): all 4 parts run, JSON/CSV/markdown written. Not yet run on the laptop.
 - New docs/TODO_LAPTOP_EFFICIENCY.md for the robot laptop (~45 min, arm idle, after the PatchCore retrain): RAPL chmod, Studio INT8 optimize, INT8 vs FP16 accuracy, bench, soak, commit to docs/efficiency_20261205/.
+
+## 2026-12-05 ~22:45 CET: Efficiency code round 2 (thread "Find rubric gaps, focus on efficiency")
+- vision/inspector.py: 2 warm-up PatchCore inferences at load (first loop view was 138–149 ms vs ~62 ms). 12/12 vision tests pass.
+- Dashboard: "Inference by device" panel now also shows SmolVLA pick per device (FP16/INT8, × faster than PyTorch ~1500 ms), compute share of the cycle (from runs/sort/*/cycles.jsonl: MVP run = 5%, 3.9 s of 71 s per brick), concurrent iGPU+NPU and soak lines (from runs/bench/models-*.json). Checked in mock and live with Playwright, no JS errors.
+- sort_cycle.py (Mike's, announced): opt-in `--async-chunks` (`--async-lead 5`): next chunk predicted on a worker thread from the obs 5 ticks before the chunk ends, first 5 actions of the new chunk skipped. Logs stall_ms + late_ticks per phase in cycles.jsonl. Fake test: stall 105 → 0 ms, 120 steps 4.52 → 4.10 s, actions stay continuous. Sync path unchanged. Not run on the arm.
+- TODO_LAPTOP_EFFICIENCY.md step 7: A/B real runs with and without --async-chunks.
