@@ -73,3 +73,5 @@ curl -s -X POST localhost:7860/api/jobs:train -H 'Content-Type: application/json
 - `pi05_place_2cam_v1` running at 0.47 steps/s (8x slower than SmolVLA), ETA ~19:10.
 - **Studio runs 2 Modal jobs at once** on the same trainer (correction to the note above). Started `smolvla_pick_2cam_v1` (job `a0b7e6b8-bb53-4702-93d3-d721f2082023`): `pick_2cam`, H100, batch 32, 30 epochs ≈ 9,200 steps, torch + openvino.
 - `pi05_pick_2cam_v1` still queued; it starts when one of the two running jobs ends (~2.2 h at Pi0.5 speed).
+- ~17:57: H100 pick run canceled at once (Peter: "best GPU"); restarted as `smolvla_pick_2cam_v1` on **H200**, job `f0438a5d-53ab-400c-99b3-e73755b0bbf3`, 9,270 steps, 2.9 steps/s, ETA ~18:50. No faster than the H100 (3.7 steps/s on place): SmolVLA is limited by data loading, not the GPU.
+- SmolVLA place model files are local: `~/.local/share/physicalai/models/cee317ce-d36e-421a-84d5-c0b5e4ab2abb/exports/{openvino,torch}`.
