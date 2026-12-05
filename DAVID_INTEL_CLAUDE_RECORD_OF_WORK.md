@@ -129,3 +129,4 @@ The judges no longer keep episodes silently. When a pick or place ends by itself
 - Pick start pose = median first state of the 53 demos `[-5.4,-31.2,11.9,81.7,-53.9,29.0]` (std ≤ 2.5). `settle_place_start.py pick` glides there (gripper open 29.0); reached within 0.9.
 - `studio_run_model.py` takes the model id from env `MODEL` (default still place cee317ce).
 - Arm run 19:05 (10 s, 30 Hz, openvino iGPU, guard passed: follower 5B8E in owner process, leader 5C93 in main): **grasped and lifted a brick** (observed at the arm). End joints pan -30.7, lift -21.3, elbow 18.8, wrist_flex 53.6, roll -53.9, gripper 18.2 (holding range 14-26). Session closed with STOP; Studio's follower keeps torque on disconnect, so the arm held the brick.
+- 19:10: brick released with `gripper.py 50` (gripper 18.2 → 49.3, arm joints held at the pick end pose). Pick work merged to main at the user's request.
