@@ -156,3 +156,10 @@ The judges no longer keep episodes silently. When a pick or place ends by itself
 - Offline, real model on the NPU (30 ms per view): held-out good 60/60 good, train sample 60/60 good, marked brick 5/5 visible-mark views bad and 7/7 hidden-mark views good.
 - sort_cycle.py: saves the full side frame of every view in runs/sort/<t>/frames/ (data/raw/good format, for re-scoring and a retrain), green brick outline on the heatmaps, logs brick + whole-crop score, `--min-bad-views N` (default 1). New `python -m vision.rescore <frames> --sheet s.jpg` re-scores saved frames without the arm. calibrate.py also sets brick_threshold. 12/12 vision tests, sort_master dry run 13/13.
 - Not yet run on the arm. Next: merge to main, `sort_master.py --real --bricks 3` with the dashboard, re-score the frames, then retrain PatchCore with the loop's own frames (the brick in the model's grasp is still a new view).
+
+## 2026-12-05 ~20:01-20:20: MVP run (inspection fix on the arm, dashboard on), tag mvp-v1
+- Asked: "rerun the whole pipeline... check if the inspect is solved. Run it also with the dashboard", then "freeze this as the MVP" as a GitHub release.
+- Pulled main to 2f5ec7e, dry run 12/12, follower 5B8E = ttyACM1, Peter typed go: `sort_master.py --real --bricks 3`, logs runs/sort/1205-2001.
+- 3/3 correct: bricks 1-2 good (brick score max 0.33 / 0.42 vs 0.635) -> green; brick 3 marked (Peter confirmed), roll +33 scored 1.31 -> blue. Old whole-image score would have sent both good bricks to blue. Gripper no longer hot. Cycles 71/50/93 s; brick 3 pick retried once (40 s timeout while closing). Dashboard: server up, all states + 3 brick events, live feed updated.
+- Froze it: docs/MVP_20261205.md + docs/mvp_20261205/ (heatmaps, cycles.jsonl, run.log), model folder hashes, git tag mvp-v1, GitHub release mvp-v1. Models stay off GitHub (repo is public).
+- Open: brick leaves the crop at roll +33; SORT_PLAN priorities 2-4.

@@ -1,0 +1,81 @@
+sort master: REAL RUN from /home/intel/physicalAIhack
+
+== software
+  [OK  ] Python: /home/intel/physical-ai-studio/application/backend/.venv/bin/python
+  [OK  ] place model: /home/intel/.local/share/physicalai/models/cee317ce-d36e-421a-84d5-c0b5e4ab2abb/exports/openvino
+  [OK  ] pick model: /home/intel/.local/share/physicalai/models/8a4d0568-99a6-4d08-97e7-2f7dbe269040/exports/openvino
+  [OK  ] PatchCore: /home/intel/physicalAIhack/models/patchcore on NPU, brick score, per-view threshold 0.635
+  [OK  ] classifier: off: PatchCore only
+  [OK  ] inspection crop: poses.json [470, 75, 440, 440]
+
+== hardware (read only: nothing is opened for streaming or moved)
+  [OK  ] follower arm: /dev/ttyACM1 free
+  [OK  ] overhead camera: /dev/video8 free
+  [OK  ] wrist camera: /dev/video16 free
+  [OK  ] side D415 (inspection): connected
+
+== run
+  [OK  ] STOP file: none
+  [OK  ] dashboard: not running yet; --real starts it at http://localhost:8765
+
+== sort_cycle settings (its own dry run)
+poses: start [-6.0, -34.8, 10.2, 82.3, -54.4, 28.3]
+       inspect [-23.7, -8.7, -3.8, 66.0, -52.6, 17.2]
+       place start [-23.6, -8.3, -3.7, 66.1, -53.0, 17.2]
+inspect: 4 view(s) at wrist_roll [-98.0, -32.7, 32.7, 98.0], crop [470, 75, 440, 440], PatchCore /home/intel/physicalAIhack/models/patchcore on NPU, classifier models/yolo_cls
+dashboard live camera: overhead (+ inset), 4 fps
+tasks: pick 'pick up a brick'; place 'place the brick on the green plate' / 'place the brick on the blue plate'; policies on GPU; logs -> /home/intel/physicalAIhack/runs/sort/1205-2001
+dry run: nothing opened or moved
+
+12 of 12 checks OK or WARN, 0 FAILED.
+
+== locking cameras (src/vla/lock_cameras.sh)
+OVERHEAD /dev/video8: gain: 8 white_balance_automatic: 0 white_balance_temperature: 3800 auto_exposure: 1 (Manual Mode) exposure_time_absolute: 200 
+INSPECT /dev/video14: gain: 16 white_balance_automatic: 0 white_balance_temperature: 4000 auto_exposure: 1 (Manual Mode) exposure_time_absolute: 200 
+WRIST /dev/video16: gain: 0 white_balance_automatic: 1 white_balance_temperature: 4600 auto_exposure: 1 (Manual Mode) exposure_time_absolute: 100 
+dashboard: started at http://localhost:8765 (pid 1965450, log /home/intel/physicalAIhack/runs/dashboard/server.log; stop it with `kill 1965450`)
+
+THE ARM WILL MOVE: 3 brick(s), SmolVLA pick -> 4-view PatchCore -> SmolVLA place (green = good, blue = defect).
+Stop: Ctrl+C or `touch src/vla/STOP`.
+Type "go" to start: poses: start [-6.0, -34.8, 10.2, 82.3, -54.4, 28.3]
+       inspect [-23.7, -8.7, -3.8, 66.0, -52.6, 17.2]
+       place start [-23.6, -8.3, -3.7, 66.1, -53.0, 17.2]
+inspect: 4 view(s) at wrist_roll [-98.0, -32.7, 32.7, 98.0], crop [470, 75, 440, 440], PatchCore /home/intel/physicalAIhack/models/patchcore on NPU, classifier models/yolo_cls
+dashboard live camera: overhead (+ inset), 4 fps
+tasks: pick 'pick up a brick'; place 'place the brick on the green plate' / 'place the brick on the blue plate'; policies on GPU; logs -> /home/intel/physicalAIhack/runs/sort/1205-2001
+no classifier at /home/intel/physicalAIhack/models/yolo_cls; PatchCore only
+loaded /home/intel/.local/share/physicalai/models/cee317ce-d36e-421a-84d5-c0b5e4ab2abb/exports/openvino on GPU in 7.3 s; cameras ['overhead', 'wrist']
+loaded /home/intel/.local/share/physicalai/models/8a4d0568-99a6-4d08-97e7-2f7dbe269040/exports/openvino on GPU in 7.4 s; cameras ['overhead', 'wrist']
+side camera locked (PICK_LOCK): {'exposure': 200.0, 'gain': 48.0, 'white_balance': 3800.0}
+
+=== brick 1 ===
+  'pick up a brick': done after 30.64 s (GOOD: lifted and still); 33 chunks, 109.3 ms each
+  view 1/4 roll -98: good brick score 0.222 (threshold 0.635), brick in crop: True
+  view 2/4 roll -33: good brick score 0.268 (threshold 0.635), brick in crop: True
+  view 3/4 roll +33: good brick score 0.330 (threshold 0.635), brick in crop: True
+  view 4/4 roll +98: good brick score 0.306 (threshold 0.635), brick in crop: True
+brick 1: verdict GOOD (worst view good, max score 0.3298) -> green plate
+  'place the brick on the green plate': done after 13.56 s (GOOD: released); 15 chunks, 110.5 ms each
+brick 1: green plate, placed, cycle 70.7 s
+
+=== brick 2 ===
+  'pick up a brick': done after 9.01 s (GOOD: lifted and still); 10 chunks, 105.1 ms each
+  view 1/4 roll -98: good brick score 0.242 (threshold 0.635), brick in crop: True
+  view 2/4 roll -33: good brick score 0.327 (threshold 0.635), brick in crop: True
+  view 3/4 roll +33: good brick score 0.422 (threshold 0.635), brick in crop: False
+  view 4/4 roll +98: good brick score 0.290 (threshold 0.635), brick in crop: True
+brick 2: verdict GOOD (worst view good, max score 0.4216) -> green plate
+  'place the brick on the green plate': done after 14.47 s (GOOD: released); 16 chunks, 103.5 ms each
+brick 2: green plate, placed, cycle 50.1 s
+
+=== brick 3 ===
+  'pick up a brick': TIMEOUT after 40.0 s (closing); 43 chunks, 104.1 ms each
+  'pick up a brick': done after 15.5 s (GOOD: lifted and still); 17 chunks, 105.3 ms each
+  view 1/4 roll -98: good brick score 0.242 (threshold 0.635), brick in crop: True
+  view 2/4 roll -33: good brick score 0.268 (threshold 0.635), brick in crop: True
+  view 3/4 roll +33: bad brick score 1.311 (threshold 0.635), brick in crop: False
+  view 4/4 roll +98: good brick score 0.233 (threshold 0.635), brick in crop: True
+brick 3: verdict BAD (worst view bad, max score 1.3105) -> blue plate
+  'place the brick on the blue plate': done after 7.48 s (GOOD: released); 8 chunks, 106.9 ms each
+brick 3: blue plate, placed, cycle 93.1 s
+logs: /home/intel/physicalAIhack/runs/sort/1205-2001
