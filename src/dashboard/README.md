@@ -64,6 +64,14 @@ emit.frame(cv2.imencode(".jpg", bgr)[1].tobytes())             # a few times a s
 emit.brick(n, verdict, plate="green", truth="good", cycle_s=21.4, retries=0, reinspections=1)
 ```
 
+### Frame rate and defect snapshots
+
+`CameraFeed` writes `live.jpg` 15 times a second (was 4) and the server pushes every new file to the browser as an
+MJPEG stream (`/stream/live.mjpg`), so the panel follows the camera instead of polling twice a second.
+Every PatchCore "bad" decision lands in **Defects caught** (control-loop panel, newest 3, total count). A new defect
+stays on the Inspection panel for 12 s ("Defect held") even while later views come in; click a thumbnail to pin it.
+The images are the inspector's own heatmaps in `runs/inspect/` (kept on disk).
+
 ### Live camera without lag
 
 `sort_cycle.py` starts `emit.CameraFeed(robot.cameras, main="overhead", inset="wrist")` after `robot.connect()` and

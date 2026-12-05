@@ -91,13 +91,13 @@ class CameraFeed:
     A daemon thread peeks the newest frame of each LeRobot camera with read_latest() (the camera's own read
     thread keeps it; this neither waits for a frame nor takes one away from the policy, and never touches the
     arm's serial bus), shrinks it to `width` px, puts `inset` in the bottom-right corner and writes live.jpg
-    every `every_s` seconds. The dashboard shows it at most 5 times a second, so 4 Hz is plenty. JPEG encoding
+    every `every_s` seconds (15 fps; the server streams each new file as MJPEG, so the panel follows it). JPEG encoding
     runs in OpenCV with the GIL released, at lowered thread priority: ~2 ms of one core per frame.
     Needs numpy + cv2 (imported here, so the server stays standard library only).
     """
 
     def __init__(self, cameras: dict, main: str = "overhead", inset: str | None = "wrist",
-                 every_s: float = 0.25, width: int = 640, quality: int = 70):
+                 every_s: float = 1 / 15, width: int = 640, quality: int = 70):
         self.cams, self.main, self.inset = cameras, main, inset if inset in cameras else None
         self.every_s, self.width, self.quality = every_s, width, quality
         self.frames = 0

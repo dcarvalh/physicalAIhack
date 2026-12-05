@@ -300,3 +300,7 @@
 - `sort_master.py --voice` starts it (small edit in David's file). Demo without robot: `python3 src/voice/narrator.py --demo`. Mute: `--mute` or `touch runs/voice/MUTE`. No spam: 1 playing + 2 waiting, verdicts win, stale dropped, 4 s repeat cooldown; retry inferred from a repeated PRESENT for the same brick.
 - OpenVINO vs onnxruntime (cloud 4-core CPU): 0.68 s vs 3.25 s per 3 s sentence; 57 clips in 28 s (RTF 0.31). Must compile with INFERENCE_PRECISION_HINT=f32: bf16/f16 loses the pitch harmonics (hoarse voice, seen on spectrograms).
 - Open: not yet heard on the laptop speakers; iGPU/NPU TTS timings not measured; Whisper push-to-talk not built.
+
+## 2026-12-05 ~20:15 CET: Dashboard frame rate + defect snapshots
+- Low FPS cause: David's CameraFeed wrote live.jpg at 4 Hz and the page re-fetched it only on each 2 Hz state update. Now CameraFeed 15 fps (emit.py every_s=1/15; ~2 ms/frame off-loop per David's measurement) and server.py streams new frames as MJPEG (/stream/live.mjpg; tested 45 frames in 3 s).
+- Defects: "Defects caught" filmstrip (last 3 PatchCore bad decisions + count, click to pin); a new defect is held on the Inspection panel for 12 s with a red flash. Images = runs/inspect heatmaps (saved on disk). Tested live with fake decisions: defect stays after a later good view.

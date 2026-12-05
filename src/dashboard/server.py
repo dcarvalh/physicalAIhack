@@ -185,11 +185,16 @@ class Live:
                       "recent": [(s["state"], s["t"]) for s in states[-40:]]},
             "inspection": ins,
             "scores": [{"s": d.get("score"), "o": d.get("outcome"), "th": d.get("threshold")} for d in decisions[-40:]],
+            "defects": [{"brick": d.get("brick"), "score": d.get("score"), "time": d.get("time"),
+                         "ms": (d.get("latency_ms") or {}).get("patchcore"), "device": (d.get("device") or {}).get("patchcore"),
+                         "image_url": f"/runs/inspect/{d['image']}" if d.get("image") else None}
+                        for d in decisions if d.get("outcome") == "bad"][-12:],
             "devices": self.devices(decisions),
             "telemetry": tel,
             "bricks": bricks[-200:],
             "log": [e.get("text") for e in events if e.get("type") == "log"][-8:],
             "camera_url": "/runs/dashboard/live.jpg" if live_jpg.exists() else None,
+            "camera_stream": "/stream/live.mjpg" if live_jpg.exists() else None,
             "joints": read_json(RUNS / "dashboard/joints.json"),
             **sim_source(),
         }
@@ -269,6 +274,10 @@ class Mock:
             "ms": round(ms + cls, 2), "heat": {**self.heat, "k": max(0.05, min(1.0, (s - 0.15) / 0.75))},
             "image_url": None, "time": time.strftime("%H:%M:%S"),
         }
+        if outcome == "bad":
+            self.defects = (getattr(self, "defects", []) + [{"brick": self.inspection["brick"], "score": round(s, 4),
+                            "time": self.inspection["time"], "ms": ms, "device": self.device,
+                            "heat": self.inspection["heat"], "image_url": None}])[-12:]
         self.scores.append({"s": round(s, 4), "o": outcome, "th": th})
         self.scores = self.scores[-40:]
         return outcome
@@ -355,6 +364,7 @@ class Mock:
                       "recent": self.states[-40:]},
             "inspection": self.inspection,
             "scores": self.scores,
+            "defects": getattr(self, "defects", []),
             "devices": {"table": table, "active": self.device, "switchable": True},
             "telemetry": {"watts": self.watts[-1], "temp_c": self.temps[-1], "npu_pct": round(npu, 1),
                           "gpu_pct": round(min(99, gpu + self.rng.uniform(-3, 3)), 1), "gpu_mhz": 2050.0,
@@ -427,6 +437,33 @@ def make_handler(app: App):
                         self.wfile.write(f"data: {json.dumps(app.snapshot())}\n\n".encode())
                         self.wfile.flush()
                         time.sleep(0.5)
+                except (BrokenPipeError, ConnectionResetError):
+                    return
+            if u.path == "/stream/live.mjpg":  # push each new live.jpg as soon as it lands (no polling lag)
+                src = RUNS / "dashboard/live.jpg"
+                self.send_response(200)
+                self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                last, sent = None, 0.0
+                try:
+                    while True:
+                        try:
+                            m = src.stat().st_mtime_ns
+                        except OSError:
+                            m = None
+                        if m and (m != last or time.time() - sent > 2):   # resend every 2 s: notices closed tabs
+                            sent = time.time()
+                            try:
+                                jpg = src.read_bytes()
+                            except OSError:
+                                jpg = b""
+                            if jpg[:2] == b"\xff\xd8" and jpg[-2:] == b"\xff\xd9":  # skip half-written files
+                                last = m
+                                self.wfile.write(b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: "
+                                                 + str(len(jpg)).encode() + b"\r\n\r\n" + jpg + b"\r\n")
+                                self.wfile.flush()
+                        time.sleep(0.02)
                 except (BrokenPipeError, ConnectionResetError):
                     return
             if u.path.startswith("/assets/"):

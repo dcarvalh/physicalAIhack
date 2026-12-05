@@ -122,6 +122,20 @@ footer .chip{color:var(--ink3);font-size:12px}
 .fn.route.good{background:var(--good-bg)}.fn.route.bad,.fn.route.uncertain{background:var(--bad-bg)}
 .fn.route .v b{font-size:14px}
 
+.defects{margin-top:auto;padding-top:10px;border-top:1px solid var(--line)}
+.dh{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;font-weight:600;margin-bottom:8px}
+.dcnt{font-family:var(--mono);font-weight:500;color:var(--bad)}
+.strip{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.dthumb{position:relative;aspect-ratio:4/3;border-radius:3px;overflow:hidden;background:#111;cursor:pointer;border:2px solid transparent}
+.dthumb.pinned{border-color:var(--bad)}
+.dthumb img,.dthumb canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.dthumb .cap{position:absolute;left:0;right:0;bottom:0;background:rgba(255,255,255,.94);font-size:10.5px;padding:2px 5px;display:flex;justify-content:space-between;color:var(--ink)}
+.dthumb .cap b{font-family:var(--mono);color:var(--bad);font-weight:600}
+.dthumb.fresh{animation:pop .4s ease-out}
+.dempty{grid-column:1/-1;color:var(--ink3);font-size:12px;padding:6px 0}
+.held{position:absolute;left:8px;top:8px;z-index:3;background:var(--bad);color:#fff;font-size:11.5px;font-weight:600;padding:3px 8px;border-radius:3px}
+.heat.flash{animation:flash 1.2s ease-out}
+@keyframes flash{0%{box-shadow:0 0 0 4px var(--bad)}100%{box-shadow:0 0 0 0 transparent}}
 .sm{display:flex;flex-direction:column;flex:1}
 .st{position:relative;display:grid;grid-template-columns:24px 1fr auto;align-items:center;gap:10px;padding:10px 10px;border-bottom:1px solid var(--line);transition:background .25s}
 .st:last-child{border-bottom:0}
@@ -221,7 +235,7 @@ footer .stackline{display:flex;gap:14px}
       <div class="ph"><h2>Inspection</h2><span class="tag" id="inspTag">Anomalib PatchCore + classifier</span></div>
       <div class="insp">
         <div>
-          <div class="heat"><canvas id="heatCv"></canvas><img id="heatImg" alt="" style="display:none"><div class="scale"></div><span class="lbl" id="heatLbl" style="z-index:2">Anomaly map</span></div>
+          <div class="heat" id="heatBox"><span class="held" id="heldTag" style="display:none"></span><canvas id="heatCv"></canvas><img id="heatImg" alt="" style="display:none"><div class="scale"></div><span class="lbl" id="heatLbl" style="z-index:2">Anomaly map</span></div>
         </div>
         <div style="display:flex;flex-direction:column;min-width:0">
           <div class="verdict none" id="verdict"><div class="big" id="vBig">Waiting</div><div class="why" id="vWhy">No inspection yet</div></div>
@@ -244,6 +258,7 @@ footer .stackline{display:flex;gap:14px}
       <div class="ph"><h2>Control loop</h2><span class="tag" id="smTimer">–</span></div>
       <div class="sm" id="sm"></div>
       <div class="smnote" id="smNote"></div>
+      <div class="defects"><div class="dh"><span>Defects caught</span><span id="defCount" class="dcnt"></span></div><div class="strip" id="strip"><div class="dempty">None yet</div></div></div>
     </div>
 
     <div class="bottomrow">
@@ -337,13 +352,18 @@ function renderSM(s){
 
 /* ---------- camera ---------- */
 let camTimer = 0;
+let streamOn = '', streamFailed = false;
 function renderCam(s){
   const url = s.camera_url;
   $('camEmpty').style.display = url ? 'none' : 'grid';
-  if(!url){ $('camImg').removeAttribute('src'); return; }
+  if(!url){ $('camImg').removeAttribute('src'); streamOn=''; return; }
   $('cam').classList.toggle('mock', s.source==='mock');
   if(s.source === 'mock'){ if(!$('camImg').src.endsWith(url)) $('camImg').src = url; return; }
-  if(Date.now() - camTimer > 200){ camTimer = Date.now(); const im = new Image(); im.onload = ()=>{$('camImg').src = im.src}; im.src = url+'?t='+Date.now(); }
+  if(s.camera_stream && !streamFailed){   // MJPEG: every new frame as soon as the loop writes it
+    if(streamOn !== s.camera_stream){ streamOn = s.camera_stream; $('camImg').onerror = () => { streamFailed = true; streamOn = ''; }; $('camImg').src = s.camera_stream; }
+    return;
+  }
+  if(Date.now() - camTimer > 150){ camTimer = Date.now(); const im = new Image(); im.onload = ()=>{$('camImg').src = im.src}; im.src = url+'?t='+Date.now(); }
 }
 
 /* ---------- inspection ---------- */
@@ -353,9 +373,11 @@ function jet(v){ // v 0..1 -> rgba heat colour (blue → cyan → yellow → red
   const x=Math.max(0,Math.min(.999,v))*(stops.length-1), i=Math.floor(x), f=x-i;
   return stops[i].map((c,k)=>Math.round(c+(stops[i+1][k]-c)*f));
 }
-function drawMockHeat(h){
-  const cv=$('heatCv'), g=cv.getContext('2d');
-  const W = cv.width = Math.max(64, cv.clientWidth|0), H = cv.height = Math.max(64, cv.clientHeight|0);
+function drawMockHeat(h){ drawHeatInto($('heatCv'), h, true); }
+function drawHeatInto(cv, h, fit){
+  const g=cv.getContext('2d');
+  if(fit){ cv.width = Math.max(64, cv.clientWidth|0); cv.height = Math.max(64, cv.clientHeight|0); }
+  const W = cv.width, H = cv.height;
   g.fillStyle='#05080e'; g.fillRect(0,0,W,H);
   const sh = 300, sw = sh*W/H; // source window around the held brick in the mock frame
   if(mockCrop.complete && mockCrop.naturalWidth){ g.drawImage(mockCrop, 680-sw/2, 260-sh/2, sw, sh, 0, 0, W, H); }
@@ -369,8 +391,29 @@ function drawMockHeat(h){
   g.putImageData(img,0,0);
 }
 let lastHeatKey = '';
+const HOLD_S = 12;
+let held = null, heldUntil = 0, pinnedKey = '', lastDefectKey = '', defSeen = 0;
+const dkey = d => d ? `${d.brick}|${d.time}|${d.score}` : '';
 function renderInspection(s){
-  const ins = s.inspection;
+  let ins = s.inspection;
+  // a new defect: hold it on screen for HOLD_S seconds (or until a newer defect), even while later views come in
+  const D = s.defects || [], newest = D.at(-1);
+  if(newest && dkey(newest) !== lastDefectKey){
+    if(lastDefectKey){ $('heatBox').classList.remove('flash'); void $('heatBox').offsetWidth; $('heatBox').classList.add('flash'); }
+    lastDefectKey = dkey(newest);
+    if(ins && ins.outcome==='bad'){ held = ins; heldUntil = Date.now()/1000 + HOLD_S; }
+  }
+  const pinned = pinnedKey && D.find(d => dkey(d) === pinnedKey);
+  const now = Date.now()/1000;
+  let tag = '';
+  if(pinned){ ins = {outcome:'bad', route:'bad', brick:pinned.brick, score:pinned.score, threshold:(s.inspection||{}).threshold??0.5, uncertain_band:(s.inspection||{}).uncertain_band??0.05,
+      reason:`saved defect from ${pinned.time||''}`, latency_ms:{patchcore:pinned.ms}, device:{patchcore:pinned.device}, probabilities:{}, image_url:pinned.image_url, heat:pinned.heat, time:pinned.time};
+    tag = 'Pinned · click again to release'; }
+  else if(held && now < heldUntil && (!ins || ins.outcome !== 'bad' || dkey({brick:ins.brick,time:ins.time,score:ins.score}) !== dkey({brick:held.brick,time:held.time,score:held.score}))){
+    if(ins && ins.outcome === 'bad'){ held = ins; heldUntil = now + HOLD_S; }
+    else { ins = held; tag = `Defect held · ${Math.ceil(heldUntil - now)} s`; }
+  }
+  $('heldTag').style.display = tag ? '' : 'none'; $('heldTag').textContent = tag;
   const v = $('verdict');
   if(!ins){ v.className='verdict none'; $('vBig').textContent='Waiting'; $('vWhy').textContent='No inspection yet'; drawMockHeat(null); return; }
   v.className = 'verdict '+ins.outcome;
@@ -399,9 +442,32 @@ function renderInspection(s){
   const key = (ins.time||'')+ins.brick+ins.score;
   if(key !== lastHeatKey){
     lastHeatKey = key;
-    if(ins.image_url){ $('heatImg').style.display='block'; $('heatImg').src = ins.image_url; $('heatLbl').textContent='Anomaly map, '+(ins.brick||''); }
-    else { $('heatImg').style.display='none'; drawMockHeat(ins.heat); $('heatLbl').textContent = s.source==='mock' ? 'Anomaly map (simulated)' : 'Anomaly map'; }
+    if(ins.image_url){ $('heatCv').style.display='none'; $('heatImg').style.display='block'; $('heatImg').src = ins.image_url; $('heatLbl').textContent='Anomaly map, '+(ins.brick||''); }
+    else { $('heatImg').style.display='none'; $('heatCv').style.display=''; drawMockHeat(ins.heat); $('heatLbl').textContent = s.source==='mock' ? 'Anomaly map (simulated)' : 'Anomaly map'; }
   }
+}
+
+
+/* ---------- defects caught: filmstrip of saved defect snapshots ---------- */
+const thumbCache = {};
+function renderDefects(s){
+  const D = (s.defects||[]).slice(-3).reverse(), all = s.defects||[];
+  $('defCount').textContent = all.length ? all.length : '';
+  const keys = D.map(dkey).join(',') + '|' + pinnedKey;
+  if($('strip').dataset.k === keys) return;
+  const fresh = $('strip').dataset.k && D.length && !$('strip').dataset.k.startsWith(dkey(D[0]));
+  $('strip').dataset.k = keys;
+  if(!D.length){ $('strip').innerHTML = '<div class="dempty">None yet</div>'; return; }
+  $('strip').innerHTML = '';
+  D.forEach((d,i) => {
+    const el = document.createElement('div'); el.className = 'dthumb' + (dkey(d)===pinnedKey?' pinned':'') + (fresh && i===0 ? ' fresh':'');
+    el.title = `${d.brick} · score ${d.score} · ${d.time||''}${d.image_url?' · click to pin, saved on disk':' · click to pin'}`;
+    if(d.image_url){ const im = document.createElement('img'); im.src = d.image_url; el.appendChild(im); }
+    else { const cv = document.createElement('canvas'); cv.width = cv.height = 160; el.appendChild(cv); requestAnimationFrame(()=>drawHeatInto(cv, d.heat)); }
+    const cap = document.createElement('div'); cap.className='cap'; cap.innerHTML = `<span>${String(d.brick||'').replace(/</g,'')}</span><b>${fmt(d.score,2)}</b>`; el.appendChild(cap);
+    el.onclick = () => { pinnedKey = pinnedKey === dkey(d) ? '' : dkey(d); lastHeatKey=''; $('strip').dataset.k=''; last && render(last); };
+    $('strip').appendChild(el);
+  });
 }
 
 /* ---------- KPIs ---------- */
@@ -529,7 +595,7 @@ function render(s){
   $('srcTxt').textContent = s.source==='mock' ? 'Mock data' : 'Live from robot';
   const d = new Date(s.now*1000); $('clock').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
   renderSM(s); renderCam(s); renderSim(s); if(window.twin) window.twin.update(s); renderInspection(s); renderKPIs(s); renderDevices(s); renderTelemetry(s);
-  scoreChart($('scores'), s.scores||[]); renderPlates(s);
+  scoreChart($('scores'), s.scores||[]); renderPlates(s); renderDefects(s);
 }
 
 
@@ -598,6 +664,7 @@ function JSMock(){
       probabilities:{good:+(1-pd).toFixed(3), defect:+pd.toFixed(3)}, reason, latency_ms:{patchcore:ms, classifier:cls}, device:{patchcore:S.device, classifier:S.device},
       ms:+(ms+cls).toFixed(2), heat:{...S.heat, k:Math.max(.05, Math.min(1, (sc-.15)/.75))}, image_url:null, time:hhmmss()};
     S.scores = [...S.scores, {s:+sc.toFixed(4), o:out, th:.5}].slice(-40);
+    if(out==='bad') S.defects = [...(S.defects||[]), {brick:S.inspection.brick, score:+sc.toFixed(4), time:S.inspection.time, ms, device:S.device, heat:S.inspection.heat, image_url:null}].slice(-12);
   }
   function newBrick(t){
     S.truth = r()<.4?'bad':'good'; S.retry = r()<.15; S.unc = r()<.18; S.plan = [];
@@ -628,7 +695,7 @@ function JSMock(){
     const npu = st==='INSPECT' && S.device==='NPU' ? 88 : U(0,3), gpu = (DEV[st]==='GPU'?72:4) + (st==='INSPECT' && S.device==='GPU'?40:0);
     return {source:'mock', now:t, states:STATES, state_device:DEV, state_text:TXT,
       state:{current:st, since:S.start+acc, duration:d, brick:S.n, note, recent:S.states.slice(-40)},
-      inspection:S.inspection, scores:S.scores,
+      inspection:S.inspection, scores:S.scores, defects:S.defects||[],
       devices:{table:Object.fromEntries(Object.entries(BENCH).map(([k,v])=>[k,{p50_ms:v[0],p99_ms:v[1],mj:v[2],model:'patchcore'}])), active:S.device, switchable:true},
       telemetry:{watts:S.watts.at(-1), temp_c:S.temps.at(-1), npu_pct:+npu.toFixed(1), gpu_pct:+Math.min(99, gpu+U(-3,3)).toFixed(1), gpu_mhz:2050, throttles:0, history:S.watts, temp_history:S.temps},
       bricks:S.bricks.slice(-200), log:S.log.slice(-8), camera_url:'assets/camera_mock.jpg',
