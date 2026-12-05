@@ -75,6 +75,14 @@ The simulator's planner and teleoperation collector load `src/data-collect/actua
 
 The collector samples full 3D brick orientations and lets physics run for two simulated seconds before recording. It samples 1–6 arena bricks and 0–5 bricks on each plate. Use `--physics-hz 210 --fps 30` for local policy data. Between groups, the collector moves the existing bodies and keeps the cameras and render products. Set `--envs 3 --episodes N` to collect N successful episodes in one Isaac Sim process. See the [station settings](src/data-collect/README.md#station-settings).
 
+## SO-101 VLA training and replay
+
+Use `src/vla/modal_train.py::main` with `--policy g05` or `--policy nat_vla`. G0.5 uses LeRobot 0.7.0 with
+the overhead and wrist cameras. NAT VLA uses the LeRobot revision in `src/vla/common.py` and the cameras in
+the dataset. Install the matching runtime, fetch the fine-tuned checkpoint, and run offline replay with
+`src/vla/run_policy.py` before connecting the arm. See the [VLA pipeline guide](src/vla/README.md).
+Use `--cpu`, `--memory` (MiB), and `--num-workers` to set the training resources.
+
 ## Git
 
 - Everyone works on `main`. Pull with `git pull --rebase --autostash`. If it stops on a conflict, stop and ask your human.

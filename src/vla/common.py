@@ -33,15 +33,19 @@ IMAGE_PREFIX = "observation.images."
 # internally; ACT uses this size directly.
 DEFAULT_SIZE = (640, 360)
 
-# Dataset camera -> camera slot of the pretrained checkpoint. ACT is trained
-# from scratch and keeps our names.
+# Map dataset cameras to the slots of pretrained checkpoints.
+# ACT and NAT VLA use the dataset camera names.
 POLICY_CAMERA_SLOTS = {
     "smolvla": {"overhead": "camera1", "wrist": "camera2", "side": "camera3"},
     "pi05": {"overhead": "base_0_rgb", "wrist": "left_wrist_0_rgb", "side": "right_wrist_0_rgb"},
+    "g05": {"overhead": "exterior", "wrist": "wrist_right"},
+    "nat_vla": {},
     "act": {},
 }
 
 META_FILE = "vla_meta.json"
+LEROBOT_VERSION = "0.7.0"
+NAT_LEROBOT_REVISION = "e5be0c16be1df4ae004abb4167842a7456c4cd54"
 
 
 def resize_frame(img, size: tuple[int, int] = DEFAULT_SIZE):
@@ -57,10 +61,29 @@ def resize_frame(img, size: tuple[int, int] = DEFAULT_SIZE):
     return cv2.resize(img, (w, h), interpolation=cv2.INTER_AREA)
 
 
-def rename_map(policy: str, cameras=CAMERAS) -> dict[str, str]:
+def dataset_camera_keys(features: dict) -> dict[str, str]:
+    """Find the RGB camera keys in station and Studio datasets."""
+    keys = {}
+    for camera in CAMERAS:
+        canonical = IMAGE_PREFIX + camera
+        if canonical in features:
+            keys[camera] = canonical
+    for name, camera in STUDIO_CAMERA_MAP.items():
+        source = IMAGE_PREFIX + name
+        if source in features:
+            keys.setdefault(camera, source)
+    return keys
+
+
+def rename_map(policy: str, cameras=CAMERAS, source_keys: dict | None = None) -> dict[str, str]:
     """Full LeRobot feature-key rename map (dataset key -> policy key)."""
     slots = POLICY_CAMERA_SLOTS[policy]
-    return {IMAGE_PREFIX + c: IMAGE_PREFIX + slots[c] for c in cameras if c in slots}
+    if policy == "g05":
+        missing = slots.keys() - set(cameras)
+        if missing:
+            raise ValueError(f"G0.5 needs the overhead and wrist cameras. Missing: {', '.join(sorted(missing))}")
+    source_keys = source_keys or {}
+    return {source_keys.get(c, IMAGE_PREFIX + c): IMAGE_PREFIX + slots[c] for c in cameras if c in slots}
 
 
 def read_meta(model_dir: str | Path) -> dict:
@@ -73,27 +96,53 @@ def read_meta(model_dir: str | Path) -> dict:
     raise FileNotFoundError(f"{META_FILE} not found in {p} or its parents")
 
 
-# ---------------------------------------------------------------- training
-# Per-policy defaults. Small/noisy dataset: modest step counts, enough to check the pipeline.
+# Use short training schedules for the first runs on the station dataset.
 POLICY_DEFAULTS = {
-    "act": dict(gpu="L40S", steps=20_000, batch_size=32, save_every=5_000,
-                args=["--policy.type=act"]),
-    "smolvla": dict(gpu="L40S", steps=10_000, batch_size=64, save_every=2_500,
-                    args=["--policy.path=lerobot/smolvla_base"]),
-    "pi05": dict(gpu="H100", steps=3_000, batch_size=32, save_every=0,  # 0 = final only (~40 GB/ckpt)
-                 args=["--policy.path=lerobot/pi05_base", "--policy.dtype=bfloat16",
-                       "--policy.gradient_checkpointing=true", "--policy.compile_model=false"],
-                 hf_secret=True),
+    "act": {
+        "gpu": "L40S", "steps": 20_000, "batch_size": 32, "save_every": 5_000,
+        "args": ["--policy.type=act"],
+    },
+    "smolvla": {
+        "gpu": "L40S", "steps": 10_000, "batch_size": 64, "save_every": 2_500,
+        "args": ["--policy.path=lerobot/smolvla_base"],
+    },
+    "pi05": {
+        "gpu": "H100", "steps": 3_000, "batch_size": 32, "save_every": 0,
+        "args": ["--policy.path=lerobot/pi05_base", "--policy.dtype=bfloat16",
+                 "--policy.gradient_checkpointing=true", "--policy.compile_model=false"],
+        "hf_secret": True,
+    },
+    "g05": {
+        "gpu": "H100", "steps": 3_000, "batch_size": 4, "save_every": 0,
+        "args": [
+            "--policy.path=lerobot/g05_so101",
+            "--policy.runtime_system=system1",
+            "--policy.use_language_recipe=false",
+            "--policy.use_relative_actions=false",
+            "--policy.use_stepwise_action_norm=false",
+            "--policy.joint_signs=[]",
+            "--policy.joint_offsets=[]",
+        ],
+    },
+    "nat_vla": {
+        "gpu": "L40S", "steps": 10_000, "batch_size": 8, "save_every": 2_500,
+        "args": [
+            "--policy.type=nat_vla",
+            "--policy.vlm=ahad-j/nat-vla-450m",
+            "--policy.setup=single so100/so101 robotic arm in molmoact2",
+            "--policy.control_mode=absolute joint pose",
+        ],
+    },
 }
 
 
 def build_train_cmd(policy: str, dataset: str, data_dir: str, run_dir: str, steps: int, batch_size: int,
                     save_every: int, augment: bool = True, cameras=CAMERAS, device: str = "cuda",
-                    num_workers: int = 6) -> list[str]:
+                    num_workers: int = 6, source_keys: dict | None = None) -> list[str]:
     """The lerobot-train command line used on Modal (and for local smoke tests)."""
     cmd = [
         "lerobot-train",
-        f"--dataset.repo_id=local/{dataset}", f"--dataset.root={data_dir}",
+        f"--dataset.repo_id=local/{dataset.replace('/', '-')}", f"--dataset.root={data_dir}",
         f"--dataset.image_transforms.enable={'true' if augment else 'false'}",
         *POLICY_DEFAULTS[policy]["args"],
         f"--policy.device={device}", "--policy.push_to_hub=false",
@@ -101,10 +150,12 @@ def build_train_cmd(policy: str, dataset: str, data_dir: str, run_dir: str, step
         f"--steps={steps}", f"--batch_size={batch_size}", f"--save_freq={save_every or steps}",
         f"--num_workers={num_workers}", "--log_freq=100", "--trackio.enable=false",
     ]
-    if policy in ("smolvla", "pi05"):
-        cmd += [f"--policy.scheduler_decay_steps={steps}",
-                f"--policy.scheduler_warmup_steps={min(1000, max(1, steps // 10))}"]
-    rmap = rename_map(policy, cameras)
+    if policy in ("smolvla", "pi05", "nat_vla"):
+        cmd.append(f"--policy.scheduler_decay_steps={steps}")
+    if policy in ("smolvla", "pi05", "g05", "nat_vla"):
+        warmup_limit = 200 if policy == "nat_vla" else 1000
+        cmd.append(f"--policy.scheduler_warmup_steps={min(warmup_limit, max(1, steps // 10))}")
+    rmap = rename_map(policy, cameras, source_keys)
     if rmap:
         cmd.append(f"--rename_map={json.dumps(rmap)}")
     return cmd

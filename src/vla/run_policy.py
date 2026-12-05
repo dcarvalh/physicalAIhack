@@ -1,6 +1,6 @@
-"""Run a trained SmolVLA / Pi0.5 / ACT checkpoint on the real SO-101 (or replay a recorded episode).
+"""Run a trained SmolVLA, Pi0.5, ACT, G0.5, or NAT VLA checkpoint.
 
-Uses Studio's Python: LeRobot 0.7.0 (same as training) + torch XPU for the Intel iGPU.
+Use the LeRobot version from training. See README.md for runtime setup.
 Close any Studio runtime/teleop session first (it holds the arm port and the cameras).
 
   PY=~/physical-ai-studio/application/backend/.venv/bin/python
@@ -24,20 +24,29 @@ import glob
 import json
 import sys
 import time
+from collections.abc import Mapping
 from pathlib import Path
 
 import numpy as np
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import CAMERAS, DEFAULT_SIZE, IMAGE_PREFIX, TASK_PRESENT, read_meta, resize_frame  # noqa: E402
+from common import (
+    CAMERAS,
+    DEFAULT_SIZE,
+    IMAGE_PREFIX,
+    TASK_PRESENT,
+    dataset_camera_keys,
+    read_meta,
+    resize_frame,
+)
 
 FOLLOWER_SERIAL = "5B8E115559"
 SIDE_REALSENSE_SERIAL = "243722061698"           # "table side camera" (RealSense driver in Studio)
 OVERHEAD_USB_SERIAL = "344223022170"   # "overhead camera " (D415 opened as plain USB/V4L2 in Studio)
 WRIST_USB_SERIAL = "USB2.0_CAM1"        # "end effector cam"
 COLOR_FORMATS = {b"YUYV", b"MJPG"}      # D415 colour node offers YUYV; depth is Z16, IR is GREY/UYVY
-CAPTURE = dict(width=1280, height=720, fps=30)     # same as the Studio recordings
+CAPTURE = {"width": 1280, "height": 720, "fps": 30}  # Same as the Studio recordings.
 JOINTS = ["shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll", "gripper"]
 
 
@@ -49,18 +58,31 @@ def pick_device(name: str) -> str:
     return "cuda" if torch.cuda.is_available() else "cpu"
 
 
-def load_policy(model_dir: Path, device: str, rename_map: dict):
+def load_policy(model_dir: Path, device: str, rename_map: dict, n_action_steps: int = 0):
     from lerobot.configs.policies import PreTrainedConfig
     from lerobot.policies.factory import get_policy_class, make_pre_post_processors
 
     cfg = PreTrainedConfig.from_pretrained(model_dir)
     cfg.device = device
+    post_overrides = {}
+    if n_action_steps:
+        if not 1 <= n_action_steps <= cfg.chunk_size:
+            raise ValueError(f"--n-action-steps must be between 1 and {cfg.chunk_size}")
+        rtc_steps = getattr(cfg, "rtc_steps", 0)
+        if rtc_steps and not rtc_steps <= n_action_steps <= cfg.chunk_size - rtc_steps:
+            raise ValueError(f"--n-action-steps must be between {rtc_steps} and {cfg.chunk_size - rtc_steps} "
+                             "with this checkpoint's RTC settings")
+        cfg.n_action_steps = n_action_steps
+        if cfg.type == "g05" and cfg.use_stepwise_action_norm:
+            post_overrides["g05_stepwise_unnormalizer"] = {"n_action_steps": n_action_steps}
     policy = get_policy_class(cfg.type).from_pretrained(model_dir, config=cfg)
     policy.to(device).eval()
     overrides = {"device_processor": {"device": device}}
     if rename_map:
         overrides["rename_observations_processor"] = {"rename_map": rename_map}
-    pre, post = make_pre_post_processors(cfg, pretrained_path=str(model_dir), preprocessor_overrides=overrides)
+    pre, post = make_pre_post_processors(
+        cfg, pretrained_path=str(model_dir), preprocessor_overrides=overrides, postprocessor_overrides=post_overrides
+    )
     return policy, pre, post
 
 
@@ -167,7 +189,8 @@ def infer(policy, pre, post, obs: dict, feats: dict, device: str, task: str):
 
     frame = build_inference_frame(obs, torch.device(device), feats, task=task, robot_type="so101_follower")
     with torch.inference_mode():
-        action = post(policy.select_action(pre(frame)))
+        output = policy.select_action(pre(frame))
+        action = post(output["action"] if isinstance(output, Mapping) else output)
     return make_robot_action(action, feats)
 
 
@@ -175,13 +198,14 @@ def replay(args, policy, pre, post, meta, feats, device, task, size):
     from lerobot.datasets.lerobot_dataset import LeRobotDataset
 
     ds = LeRobotDataset("local/replay", root=Path(args.replay).expanduser(), episodes=[args.episode])
+    source_keys = dataset_camera_keys(ds.meta.features)
     n = len(ds) if not args.max_frames else min(len(ds), args.max_frames)
     pred, true, lat = [], [], []
     for i in range(n):
         it = ds[i]
         obs = {f"{j}.pos": float(v) for j, v in zip(JOINTS, it["observation.state"])}
         for c in meta["cameras"]:
-            img = (it[IMAGE_PREFIX + c].permute(1, 2, 0).numpy() * 255).round().astype(np.uint8)
+            img = (it[source_keys[c]].permute(1, 2, 0).numpy() * 255).round().astype(np.uint8)
             obs[c] = resize_frame(img, size)
         t = time.perf_counter()
         a = infer(policy, pre, post, obs, feats, device, task)
@@ -252,27 +276,28 @@ class VideoRecorder:
 def run_robot(args, policy, pre, post, meta, feats, device, task, size):
     robot = make_robot(meta["cameras"], args.port, args.max_relative_target, args.release_torque)
     robot.connect()
-    t = time.perf_counter()  # warm-up inference (first call compiles kernels; several seconds on XPU)
-    obs = robot.get_observation()
-    for c in meta["cameras"]:
-        obs[c] = resize_frame(obs[c], size)
-    infer(policy, pre, post, obs, feats, device, task)
-    policy.reset()
-    pre.reset()
-    post.reset()
-    print(f"Warm-up inference {time.perf_counter() - t:.1f}s")
-    print(f"Connected. {'DRY RUN (no actions sent)' if args.dry_run else 'RUNNING'} '{task}' "
-          f"for {args.duration}s at {args.fps} fps on {device}. Ctrl+C to stop.", flush=True)
     period = 1.0 / args.fps
     rec = None
-    if args.record:
-        path = Path(args.record).expanduser() if args.record != "auto" else (
-            Path.home() / "vla-rollouts" / f"{meta.get('run_name') or 'policy'}_{time.strftime('%m%d-%H%M%S')}.mp4")
-        rec = VideoRecorder(path, meta["cameras"], size, args.fps)
-        print(f"Recording cameras to {path}")
-    t_end = time.perf_counter() + args.duration
-    step, slow, interrupted = 0, 0, False
+    step, slow = 0, 0
+    completed = False
     try:
+        t = time.perf_counter()
+        obs = robot.get_observation()
+        for c in meta["cameras"]:
+            obs[c] = resize_frame(obs[c], size)
+        infer(policy, pre, post, obs, feats, device, task)
+        policy.reset()
+        pre.reset()
+        post.reset()
+        print(f"Warm-up inference {time.perf_counter() - t:.1f}s")
+        print(f"Connected. {'DRY RUN (no actions sent)' if args.dry_run else 'RUNNING'} '{task}' "
+              f"for {args.duration}s at {args.fps} fps on {device}. Ctrl+C to stop.", flush=True)
+        if args.record:
+            path = Path(args.record).expanduser() if args.record != "auto" else (
+                Path.home() / "vla-rollouts" / f"{meta.get('run_name') or 'policy'}_{time.strftime('%m%d-%H%M%S')}.mp4")
+            rec = VideoRecorder(path, meta["cameras"], size, args.fps)
+            print(f"Recording cameras to {path}")
+        t_end = time.perf_counter() + args.duration
         while time.perf_counter() < t_end:
             t0 = time.perf_counter()
             obs = robot.get_observation()
@@ -296,26 +321,22 @@ def run_robot(args, policy, pre, post, meta, feats, device, task, size):
                       f"({dt * 1000:.0f} ms)", flush=True)
             step += 1
             time.sleep(max(0.0, period - (time.perf_counter() - t0)))
+        completed = True
     except KeyboardInterrupt:
-        interrupted = True
         print("Stopped by user.")
     finally:
-        if rec:
-            rec.close()
-            rec = None
-        if args.return_to_start:
-            if interrupted or args.dry_run:
-                print("Not returning to the start pose (" + ("stopped by user" if interrupted else "dry run") + ").")
-            else:
+        try:
+            if rec:
+                rec.close()
+            if args.return_to_start and completed and not args.dry_run:
                 from move_to_start import move_to
                 print("Returning to the start pose (Ctrl+C aborts)...", flush=True)
                 try:
                     move_to(robot)
                 except KeyboardInterrupt:
                     print("Return to start aborted.")
-        robot.disconnect()
-        if rec:
-            rec.close()
+        finally:
+            robot.disconnect()
         print(f"{step} steps, {slow} over the {period * 1000:.0f} ms budget. "
               f"Torque {'released' if args.release_torque else 'kept on (arm holds pose)'}.")
 
@@ -324,7 +345,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--model", required=True, type=Path, help="…/checkpoints/<step>/pretrained_model")
     ap.add_argument("--task", help="language instruction (default: first task the model was trained on)")
-    ap.add_argument("--device", default="auto", help="auto (xpu > cuda > cpu), xpu, cpu")
+    ap.add_argument("--device", default="auto", help="auto (xpu > cuda > cpu), xpu, cuda, cpu")
     ap.add_argument("--duration", type=float, default=30.0)
     ap.add_argument("--fps", type=int, default=0, help="control rate (default: dataset fps)")
     ap.add_argument("--n-action-steps", type=int, default=0,
@@ -356,19 +377,23 @@ def main():
     device = pick_device(args.device)
 
     t = time.perf_counter()
-    policy, pre, post = load_policy(model, device, meta.get("rename_map") or {})
-    if args.n_action_steps:
-        policy.config.n_action_steps = args.n_action_steps
+    try:
+        policy, pre, post = load_policy(model, device, meta.get("rename_map") or {}, args.n_action_steps)
+    except ValueError as exc:
+        ap.error(str(exc))
     print(f"Loaded {policy.config.type} from {model} on {device} in {time.perf_counter() - t:.1f}s; "
           f"cameras {meta['cameras']} at {size[0]}x{size[1]}; chunk {getattr(policy.config, 'chunk_size', '?')}, "
           f"executing {policy.config.n_action_steps}; task '{task}'")
     print(json.dumps({k: meta.get(k) for k in ("policy", "dataset", "run_name", "steps", "rename_map")}))
     policy.reset()
     feats = ds_features(meta["cameras"], size)
-    if args.replay:
-        replay(args, policy, pre, post, meta, feats, device, task, size)
-    else:
-        run_robot(args, policy, pre, post, meta, feats, device, task, size)
+    try:
+        if args.replay:
+            replay(args, policy, pre, post, meta, feats, device, task, size)
+        else:
+            run_robot(args, policy, pre, post, meta, feats, device, task, size)
+    finally:
+        policy.reset()
 
 
 if __name__ == "__main__":
