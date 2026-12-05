@@ -1,0 +1,173 @@
+"""Train SmolVLA / Pi0.5 / ACT on Modal with LeRobot 0.7.0 (same version as Studio's runtime).
+
+One-time:
+  uvx --from 'modal>=1.6.3,<2' modal setup                  # Modal token (~/.modal.toml)
+  uvx --from 'modal>=1.6.3,<2' modal secret create huggingface HF_TOKEN=hf_...   # Pi0.5 only
+      (the HF account must have accepted google/paligemma-3b-pt-224's licence)
+
+Train (uploads ~/vla-data/<dataset> to the 'vla-data' volume on first use):
+  M="uvx --from modal>=1.6.3,<2 modal"
+  $M run --detach src/vla/modal_train.py --policy smolvla --dataset present_v1
+  $M run --detach src/vla/modal_train.py --policy pi05 --dataset present_v1 --steps 3000
+  $M run --detach src/vla/modal_train.py --policy act --dataset present_v1
+Options: --steps --batch-size --gpu --run-name --extra "--policy.x=y ..." --reupload --resume --no-augment
+
+Progress / results:
+  $M app logs physicalaihack-vla         # or the Modal web UI
+  $M run src/vla/modal_train.py::runs    # list runs + checkpoints
+  $M run src/vla/modal_train.py::fetch --run-name <run>   # -> ~/vla-runs/<run>/
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import modal
+
+APP_NAME = "physicalaihack-vla"
+LEROBOT_VERSION = "0.7.0"
+
+app = modal.App(APP_NAME)
+data_vol = modal.Volume.from_name("vla-data", create_if_missing=True)
+runs_vol = modal.Volume.from_name("vla-runs", create_if_missing=True)
+hf_vol = modal.Volume.from_name("vla-hf-cache", create_if_missing=True)
+
+image = (
+    modal.Image.debian_slim(python_version="3.12")
+    .apt_install("ffmpeg", "git", "libgl1", "libglib2.0-0")
+    .pip_install(f"lerobot[smolvla,pi]=={LEROBOT_VERSION}")
+    .env({"HF_HOME": "/hf", "TOKENIZERS_PARALLELISM": "false", "PYTHONUNBUFFERED": "1"})
+)
+
+@app.function(image=image, gpu="L40S", cpu=8, memory=65536, timeout=24 * 3600,
+              volumes={"/data": data_vol, "/runs": runs_vol, "/hf": hf_vol})
+def train(cmd: list[str], run_dir: str, meta: dict) -> int:
+    data_vol.reload()
+    run = Path(run_dir)
+    run.parent.mkdir(parents=True, exist_ok=True)
+    meta_path = run.parent / f"{run.name}.vla_meta.json"  # written next to the run dir; copied in below
+    meta_path.write_text(json.dumps(meta, indent=2))
+    runs_vol.commit()
+    print("$", " ".join(cmd), flush=True)
+    t0 = time.time()
+    rc = subprocess.call(cmd)
+    if run.exists():
+        (run / "vla_meta.json").write_text(json.dumps(meta | {"train_seconds": round(time.time() - t0)}, indent=2))
+    runs_vol.commit()
+    hf_vol.commit()
+    print(f"lerobot-train exit code {rc} after {(time.time() - t0) / 60:.1f} min", flush=True)
+    return rc
+
+
+def _checkpoints(run_name: str) -> list[str]:
+    """Numeric checkpoint dirs of a run, ascending (the 'last' symlink is not used)."""
+    try:
+        names = [x.path.rsplit("/", 1)[-1] for x in runs_vol.listdir(f"/{run_name}/checkpoints")]
+    except Exception:  # noqa: BLE001
+        return []
+    return sorted((n for n in names if n.isdigit()), key=int)
+
+
+def _exists(vol: modal.Volume, path: str) -> bool:
+    try:
+        return len(vol.listdir(path)) > 0
+    except Exception:  # noqa: BLE001 - NotFoundError / FileNotFoundError across modal versions
+        return False
+
+
+@app.local_entrypoint()
+def main(policy: str, dataset: str, steps: int = 0, batch_size: int = 0, gpu: str = "",
+         run_name: str = "", extra: str = "", data_root: str = "~/vla-data",
+         reupload: bool = False, resume: bool = False, no_augment: bool = False,
+         save_every: int = -1, hf_secret: bool = False):
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from common import CAMERAS, POLICY_DEFAULTS, build_train_cmd, rename_map
+
+    if policy not in POLICY_DEFAULTS:
+        sys.exit(f"--policy must be one of {list(POLICY_DEFAULTS)}")
+    d = POLICY_DEFAULTS[policy]
+    steps = steps or d["steps"]
+    batch_size = batch_size or d["batch_size"]
+    gpu = gpu or d["gpu"]
+    save_every = d["save_every"] if save_every < 0 else save_every
+    save_every = save_every or steps
+
+    local = Path(data_root).expanduser() / dataset
+    if not (local / "meta/info.json").exists() and not _exists(data_vol, f"/{dataset}"):
+        sys.exit(f"{local} not found; run prepare_dataset.py first")
+    if reupload or not _exists(data_vol, f"/{dataset}"):
+        print(f"Uploading {local} -> volume vla-data:/{dataset} ...")
+        with data_vol.batch_upload(force=True) as b:
+            b.put_directory(str(local), f"/{dataset}")
+
+    prep = {}
+    if (local / "prep_report.json").exists():
+        prep = json.loads((local / "prep_report.json").read_text())
+    cameras = prep.get("cameras", list(CAMERAS))
+    rmap = rename_map(policy, cameras)
+
+    if not run_name:
+        if resume:
+            sys.exit("--resume needs --run-name")
+        run_name = f"{policy}_{dataset}_{time.strftime('%m%d-%H%M')}"
+    run_dir = f"/runs/{run_name}"
+
+    if resume:
+        ckpts = _checkpoints(run_name)
+        if not ckpts:
+            sys.exit(f"no checkpoints to resume in {run_dir}")
+        cmd = ["lerobot-train", f"--config_path={run_dir}/checkpoints/{ckpts[-1]}/pretrained_model/train_config.json",
+               "--resume=true"]
+    else:
+        cmd = build_train_cmd(policy, dataset, f"/data/{dataset}", run_dir, steps, batch_size, save_every,
+                              augment=not no_augment, cameras=cameras)
+    if extra:
+        cmd += extra.split()
+
+    meta = {
+        "policy": policy, "dataset": dataset, "run_name": run_name, "rename_map": rmap,
+        "cameras": cameras, "size": prep.get("size"), "tasks": prep.get("tasks"), "fps": prep.get("fps"),
+        "steps": steps, "batch_size": batch_size, "gpu": gpu, "lerobot": LEROBOT_VERSION, "cmd": cmd,
+    }
+
+    secrets = [modal.Secret.from_name("huggingface")] if (d.get("hf_secret") or hf_secret) else []
+    print(f"Run {run_name}: {policy} on {gpu}, {steps} steps, batch {batch_size}, rename {rmap}")
+    rc = train.with_options(gpu=gpu, secrets=secrets).remote(cmd, run_dir, meta)
+    print(f"Done (exit {rc}). Fetch: modal run src/vla/modal_train.py::fetch --run-name {run_name}")
+
+
+@app.local_entrypoint()
+def runs():
+    for e in sorted(runs_vol.listdir("/"), key=lambda e: e.path):
+        if e.type != modal.volume.FileEntryType.DIRECTORY:
+            continue
+        ckpts = _checkpoints(e.path)
+        print(f"{e.path:50s} checkpoints: {', '.join(ckpts) or '-'}")
+
+
+@app.local_entrypoint()
+def fetch(run_name: str, step: str = "", out_root: str = "~/vla-runs"):
+    """Download vla_meta.json + one checkpoint's pretrained_model (default: highest step)."""
+    out = Path(out_root).expanduser() / run_name
+    base = f"/{run_name}"
+    ckpts = _checkpoints(run_name)
+    if not ckpts:
+        sys.exit(f"no checkpoints in {base}")
+    step = step or ckpts[-1]
+    src = f"{base}/checkpoints/{step}/pretrained_model"
+    files = [f"{base}/vla_meta.json"] + [x.path for x in runs_vol.listdir(src, recursive=True)
+                                         if x.type == modal.volume.FileEntryType.FILE]
+    for f in files:
+        rel = f.lstrip("/")[len(run_name) + 1:]
+        dst = out / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        with open(dst, "wb") as fh:
+            for chunk in runs_vol.read_file(f.lstrip("/")):
+                fh.write(chunk)
+        print(f"{dst} ({dst.stat().st_size / 1e6:.1f} MB)")
+    print(f"\nModel: {out}/checkpoints/{step}/pretrained_model")
