@@ -282,3 +282,9 @@
 ## 2026-12-05 ~19:05 CET: Dashboard on GitHub + Isaac Sim twin
 - Static copy in docs/dashboard/ (mock session runs in the browser, no server; `python src/dashboard/build_static.py` to rebuild). Needs GitHub Pages on (owner: Settings → Pages → main, /docs) → https://dcarvalh.github.io/physicalAIhack/dashboard/. Claude can't enable Pages (not admin, API blocked).
 - Isaac Sim picture-in-picture in the camera panel: live `emit.sim_frame()` → newest docs/videos/isaac*.mp4 (new `src/dashboard/sim_video.py EPISODE.h5`) → reference render (old sim look, from camera-views.jpg). Open: no current Isaac episode video in the repo yet (Michal's captures).
+
+## 2026-12-05 ~19:30 CET: OpenVINO export on Mac, run on the Intel laptop
+- Studio can import only its own policy packages (exports/<backend>/manifest.json, format policy_package, policy act/smolvla/pi05/...): `physicalai-studio models import-dir` / `hf model import` (Studio main of 4 Dec; check `models --help` on the laptop). PatchCore/YOLO can't go into Studio; they run via src/vision/inspector.py in sort_cycle.py.
+- Policies need no Mac work: Studio's Modal jobs export OpenVINO to the laptop; sort_cycle.py loads the export folder directly.
+- New docs/OPENVINO_MAC_TO_LAPTOP.md (Mac PatchCore/YOLO steps, version pinning, laptop NPU check + recalibrate + bench) and src/vision/check_ir.py (static 1x3x256x256, FP16, IR version vs laptop, one inference; tested on a stand-in IR with OpenVINO 2026.5 only).
+- Open: laptop OpenVINO/Anomalib versions not known yet; nothing run on a real PatchCore IR.
