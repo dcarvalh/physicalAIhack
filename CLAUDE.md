@@ -42,7 +42,7 @@ In Isaac Sim 6.2, keep the articulation root on the robot prim so PhysX includes
 
 The simulated station uses `src/data-collect/assets/so101/station-arm.usda` for the white arm body and black camera mount.
 
-For cloud collection, `src/data-collect/modal_collect.py` installs Isaac Sim 6.2 with pip and loads the station camera calibration.
+For cloud collection, `src/data-collect/modal_collect.py` installs Isaac Sim 6.2 with pip and loads the station camera calibration. Use `::collect --episodes 120 --envs 3` to collect 120 successful episodes on one worker with at most three parallel environments.
 
 The simulator's planner and teleoperation collector load `src/data-collect/actuators.toml` by default. To collect with the SAGE fit's timing, use `collect.py` with `--physics-hz 200 --fps 50`. See the [collector guide](src/data-collect/README.md#simulation-setup).
 

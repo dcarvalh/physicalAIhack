@@ -21,11 +21,13 @@ For paired real and simulated actuator measurements, use the camera-free recorde
 Install the Modal CLI and sign in. From the repository root, run the commands below. Modal installs Isaac Sim 6.2 with pip on an L40S worker. The worker reads the station camera calibration and the tuned actuator profile. It runs physics at 200 Hz and records at 50 frames per second.
 
 ```bash
-modal run src/data-collect/modal_collect.py::collect --count 1 --seed 2 --run station-test
-modal volume get so101-station-test station-test/seed-2-count-1 ./station-test
+modal run --detach src/data-collect/modal_collect.py::collect --episodes 120 --envs 3 --seed 0 --run station-120
+modal volume get so101-station-test station-120/seed-0-count-120 ./station-120
 ```
 
-For a batch, use `modal_collect.py::batch --seed 1 --count 10` to try ten consecutive seeds. Use `--seeds 2,19,36` to select individual seeds. Each worker writes one HDF5 file per accepted episode and a collector log. Use a new run name or seed for each new batch.
+One worker starts Isaac Sim once. It runs up to three environments together, replaces the scene after each group, and advances the seed until it saves 120 successful episodes. Rejected attempts do not count. The worker has a 24-hour time limit. Run the download command after collection finishes.
+
+The volume contains one HDF5 file per accepted episode and a collector log. Choose a new run name for a new collection. The `batch` entry point also supports continuous collection. Both entry points accept `--count` as an alias for `--episodes`. For individual seed replay, `batch --seeds 2,19,36` still starts a separate collector for each specified seed.
 
 #### Run Isaac Sim 5.1 locally
 

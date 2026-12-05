@@ -65,18 +65,35 @@ if modal.is_local():
 @app.function(
     image=image,
     gpu="L40S",
-    timeout=2400,
+    timeout=24 * 60 * 60,
     max_containers=3,
     cpu=8,
     memory=32768,
     volumes={"/captures": volume},
 )
-def collect(seed: int = 0, count: int = 1, run: str = "port62"):
-    if count < 1 or seed < 0:
-        raise ValueError("Use a positive count and a nonnegative seed.")
+def collect(
+    seed: int = 0,
+    count: int | None = None,
+    run: str = "port62",
+    envs: int = 3,
+    episodes: int | None = None,
+    exact_seed: bool = False,
+):
+    """Collect successful episodes in one simulator process on one worker."""
+    if episodes is not None and count is not None:
+        raise ValueError("Use either --episodes or its alias --count.")
+    target = episodes if episodes is not None else count
+    if target is None:
+        target = 1
+    if target < 1 or seed < 0 or envs < 1:
+        raise ValueError(
+            "Use positive episode and environment counts and a nonnegative seed."
+        )
+    if exact_seed and target != 1:
+        raise ValueError("An exact seed selects one attempt.")
     if not run or Path(run).name != run or run in {".", ".."}:
         raise ValueError("Use a single directory name.")
-    out = Path("/captures") / run / f"seed-{seed}-count-{count}"
+    out = Path("/captures") / run / f"seed-{seed}-count-{target}"
     out.mkdir(parents=True, exist_ok=True)
     before = set(out.glob("episode-*.h5"))
     if before:
@@ -89,7 +106,8 @@ def collect(seed: int = 0, count: int = 1, run: str = "port62"):
         "--profile",
         "cloud",
         "--envs",
-        str(count),
+        str(min(envs, target)),
+        *([] if exact_seed else ["--episodes", str(target)]),
         "--seed",
         str(seed),
         "--physics-hz",
@@ -118,6 +136,7 @@ def collect(seed: int = 0, count: int = 1, run: str = "port62"):
                     "Error",
                     "Traceback",
                     "Environment ",
+                    "Planner batch",
                     "Saved ",
                     "Rejected ",
                     "RuntimeWarning",
@@ -127,28 +146,40 @@ def collect(seed: int = 0, count: int = 1, run: str = "port62"):
                 print(line.rstrip(), flush=True)
         status = proc.wait()
     volume.commit()
-    print((out / "collector.log").read_text()[-4500:], flush=True)
     saved = len(list(out.glob("episode-*.h5")))
-    if status or saved != count:
+    if status or saved != target:
         raise RuntimeError(
-            f"Collector exit {status}. Saved {saved} of {count} in {out}."
+            f"Collector exit {status}. Saved {saved} of {target} in {out}."
         )
     return saved
 
 
 @app.local_entrypoint()
-def batch(seed: int = 0, count: int = 10, run: str = "port62", seeds: str = ""):
-    """Run each seed on one worker and retain each completed recording."""
-    if count < 1:
-        raise ValueError("Use a positive episode count.")
-    selected = (
-        [int(value) for value in seeds.split(",")]
-        if seeds
-        else list(range(seed, seed + count))
-    )
+def batch(
+    seed: int = 0,
+    count: int | None = None,
+    run: str = "port62",
+    seeds: str = "",
+    envs: int = 3,
+    episodes: int | None = None,
+):
+    """Collect in one worker, or replay an explicit list of individual seeds."""
+    if not seeds:
+        return collect.remote(
+            seed=seed,
+            count=count,
+            run=run,
+            envs=envs,
+            episodes=10 if episodes is None and count is None else episodes,
+        )
+    if episodes is not None:
+        raise ValueError(
+            "Use --seed for continuous collection or --seeds for individual attempts."
+        )
+    selected = [int(value) for value in seeds.split(",")]
     if min(selected) < 0 or len(set(selected)) != len(selected):
         raise ValueError("Use distinct nonnegative seeds.")
-    jobs = ((i, 1, run) for i in selected)
+    jobs = ((i, 1, run, 1, None, True) for i in selected)
     results = list(collect.starmap(jobs, return_exceptions=True))
     for i, result in zip(selected, results, strict=True):
         print(f"Seed {i}: {result}", flush=True)

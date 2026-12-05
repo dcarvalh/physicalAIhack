@@ -221,6 +221,8 @@ def collect_planner_episodes(args, station_type):
         batch = Namespace(**vars(args))
         batch.envs = min(args.envs, remaining)
         batch.seed = seed
+        print(f"Planner batch starts at seed {seed} with {batch.envs} environments. "
+              f"{remaining} successful episodes remaining.", flush=True)
         sim = station_type(batch)
         remaining -= run_planner(sim, batch)
         seed += batch.envs
