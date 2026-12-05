@@ -11,6 +11,22 @@ from camera_calibration import CLASSIC_NAMES, inspection_point, render_projectio
 from so101_joints import LOW, HIGH
 
 
+def tape_strips(bounds):
+    """Black tape around the arena with cross-strips near the plates and camera."""
+    (x0, y0), (x1, y1) = bounds
+    width = 0.018
+    middle = (x0 + x1) / 2
+    length = x1 - x0 + 2 * width
+    return [
+        (x0 - width / 2, (y0 + y1) / 2, width, y1 - y0 + 0.045),
+        (x1 + width / 2, (y0 + y1) / 2, width, y1 - y0 + 0.030),
+        (middle, y0 - width / 2, length + 0.018, width),
+        (middle, y1 + width / 2, length + 0.012, width),
+        (middle, y0 + 0.031, length, width * 0.75),
+        (middle, y1 - 0.041, length, width * 0.85),
+    ]
+
+
 def camera_rot(eye, target, up):
     back = np.subtract(eye, target, dtype=float)
     back /= np.linalg.norm(back)
@@ -71,7 +87,7 @@ class StationGeometry:
         self._spawn_cameras(args, info, path, origin, update)
         camera = info["cameras"][args.inspection_camera]
         info["inspection_xyz"] = args.inspection or inspection_point(
-            info["seed"], camera["pos"], camera["quat_wxyz"]
+            info["seed"], camera["pos"], camera["quat_wxyz"], camera
         ).tolist()
 
     def brick_speed(self, i):

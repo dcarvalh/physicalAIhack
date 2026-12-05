@@ -1,10 +1,10 @@
 # Set the station lighting
 
-The dome uses an indoor EXR panorama from the workshop assets. The batch shares one panorama and one sun direction. Each station has two ceiling lamps and a side window. The four openings in the window admit direct sunlight. The wall and the two bars cast shadows on the table. The lamps point down. Their size, position, intensity and color temperature vary by station.
+The default scene uses a plain white dome, two parallel ceiling strips and a distant window. The strips provide uniform light over the table. The window adds weak, diffuse daylight.
 
 ## Change a setting
 
-The default configuration lists six workshop and studio panoramas. Each run selects one file from the list. To use your own indoor office panorama, put the EXR file in `src/data-collect/assets/hdri/` and add its file name under `[dome]`. Keep the same EXR files when you replay an episode. [Default settings](lighting.toml) · [HDRI directory](assets/hdri/)
+An empty panorama list selects the white dome. To use your own indoor office panorama, put the EXR file in `src/data-collect/assets/hdri/` and add its file name under `[dome]`. Keep the same EXR files when you replay an episode. [Default settings](lighting.toml) · [HDRI directory](assets/hdri/)
 
 Pass a TOML file with `--lighting PATH`. Include only the settings you want to change. For each numeric setting that has a range in the default file, use a single number to fix the value or a pair to set the uniform sampling range. For example, save this file as `workshop.toml` in the collector directory.
 

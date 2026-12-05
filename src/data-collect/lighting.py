@@ -46,7 +46,7 @@ class Lighting:
         dome = self.config["dome"]
         sun = self.config["sun"]
         self.dome = {
-            "file": str(rng.choice(dome["files"])),
+            "file": str(rng.choice(dome["files"])) if dome["files"] else None,
             "intensity": _sample(rng, dome, "intensity"),
             "yaw_deg": _sample(rng, dome, "yaw_deg"),
         }
@@ -63,14 +63,18 @@ class Lighting:
         self.sun["ray_direction"] = self.ray.tolist()
 
     def spawn_global(self, stage):
-        texture = (self.hdri_dir / self.dome["file"]).resolve()
-        if not texture.is_relative_to(self.hdri_dir):
-            raise ValueError(f"Select a panorama in {self.hdri_dir}: {self.dome['file']}")
-        if not texture.is_file():
-            raise FileNotFoundError(texture)
         dome = UsdLux.DomeLight.Define(stage, "/World/Lighting/Indoor")
-        dome.CreateTextureFormatAttr("latlong")
-        dome.CreateTextureFileAttr(Sdf.AssetPath(str(texture)))
+        dome.CreateColorAttr(Gf.Vec3f(1.0))
+        if self.dome["file"]:
+            texture = (self.hdri_dir / self.dome["file"]).resolve()
+            if not texture.is_relative_to(self.hdri_dir):
+                raise ValueError(f"Select a panorama in {self.hdri_dir}: {self.dome['file']}")
+            if not texture.is_file():
+                raise FileNotFoundError(texture)
+            dome.CreateTextureFormatAttr("latlong")
+            dome.CreateTextureFileAttr(Sdf.AssetPath(str(texture)))
+        else:
+            dome.GetTextureFileAttr().Clear()
         dome.CreateIntensityAttr(self.dome["intensity"])
         transform(dome, "rotateZ").Set(self.dome["yaw_deg"])
         if not dome.GetPrim().HasAttribute("xformOp:rotateX:orientToStageUpAxis"):

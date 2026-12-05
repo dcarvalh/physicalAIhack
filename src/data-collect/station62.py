@@ -18,7 +18,7 @@ from lighting import Lighting
 from planner import HOME
 from record import MASK_IDS
 from so101_joints import JOINT_NAMES, normalized
-from station_geometry import StationGeometry
+from station_geometry import StationGeometry, tape_strips
 from station_pool import ObjectPool, spawn_pool
 
 
@@ -43,22 +43,13 @@ def table(stage, path, origin, bounds):
     contact = PhysxSchema.PhysxCollisionAPI.Apply(surface)
     contact.CreateContactOffsetAttr(0.001)
     contact.CreateRestOffsetAttr(0)
-    (x0, y0), (x1, y1) = bounds
-    width = 0.016
     tape = UsdGeom.Xform.Define(stage, path + "/Tape")
     add_labels(tape.GetPrim(), labels=["table"])
-    for i, (x, y, w, h) in enumerate(
-        (
-            ((x0 + x1) / 2, y0 - width / 2, x1 - x0 + 2 * width, width),
-            ((x0 + x1) / 2, y1 + width / 2, x1 - x0 + 2 * width, width),
-            (x0 - width / 2, (y0 + y1) / 2, width, y1 - y0),
-            (x1 + width / 2, (y0 + y1) / 2, width, y1 - y0),
-        )
-    ):
+    for i, (x, y, w, h) in enumerate(tape_strips(bounds)):
         box(
             stage,
             path + f"/Tape/edge{i}",
-            origin + [x, y, 0.0002],
+            origin + [x, y, 0.0002 + i * 0.00002],
             (w, h, 0.0004),
             (0.018,) * 3,
         )

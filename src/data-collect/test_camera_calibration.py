@@ -21,8 +21,8 @@ def test_inspection_point_stays_close_to_the_calibrated_axis():
         points.append(point)
         rotation = Rotation.from_quat(np.roll(camera["quat_wxyz"], -1))
         right, up, back = rotation.inv().apply(point - camera["pos"])
-        assert 0.075 <= -back <= 0.095
-        assert abs(right) <= 0.004 and abs(up) <= 0.004
+        assert 0.115 <= -back <= 0.135
+        assert abs(right) <= 0.001 and abs(up) <= 0.001
     assert np.ptp(points, axis=0).max() > 0.010
 
 

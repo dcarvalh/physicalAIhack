@@ -17,29 +17,20 @@ from pxr import UsdGeom, UsdShade
 from record import MASK_IDS
 from so101 import SO101_CFG
 from so101_joints import JOINT_NAMES, normalized
-from station_geometry import StationGeometry
+from station_geometry import StationGeometry, tape_strips
 from station_pool import ObjectPool, spawn_pool
 
 def spawn_tape(stage, path, origin, bounds):
     root = UsdGeom.Xform.Define(stage, path)
     add_labels(root.GetPrim(), ["table"])
-    (x0, y0), (x1, y1) = bounds
-    width = 0.016
     strip = lab.CuboidCfg(
         size=(1, 1, 0.0004),
         visual_material=lab.PreviewSurfaceCfg(diffuse_color=(0.018, 0.017, 0.017)),
     )
-    edges = (
-        (((x0 + x1) / 2, y0 - width / 2), (x1 - x0 + 2 * width, width)),
-        (((x0 + x1) / 2, y1 + width / 2), (x1 - x0 + 2 * width, width)),
-        ((x0 - width / 2, (y0 + y1) / 2), (width, y1 - y0)),
-        ((x1 + width / 2, (y0 + y1) / 2), (width, y1 - y0)),
-    )
-    for index, (xy, size) in enumerate(edges):
-        edge = strip.replace(size=(*size, strip.size[2]))
-        edge.func(
-            f"{path}/edge{index}", edge, translation=tuple(origin + [*xy, 0.0002])
-        )
+    for index, (x, y, w, h) in enumerate(tape_strips(bounds)):
+        edge = strip.replace(size=(w, h, strip.size[2]))
+        edge.func(f"{path}/edge{index}", edge,
+                  translation=tuple(origin + [x, y, 0.0002 + index * 0.00002]))
 
 
 class Station(StationGeometry):

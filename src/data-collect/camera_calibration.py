@@ -11,11 +11,15 @@ CLASSIC_NAMES = {"side": "inspection", "overhead": "overview", "wrist": "wrist"}
 CLASSIC_BASE_IN_TABLE = np.array([-0.0157608, 0.0207909, 0.0324817])
 
 
-def inspection_point(seed, camera_pos, camera_quat_wxyz):
+def inspection_point(seed, camera_pos, camera_quat_wxyz, camera=None):
     """Sample a brick center near the camera axis in the table frame."""
     rng = np.random.default_rng([seed, 1])
-    right, up = rng.uniform(-0.004, 0.004, 2)
-    depth = rng.uniform(0.075, 0.095)
+    right, up = rng.uniform(-0.001, 0.001, 2)
+    depth = rng.uniform(0.115, 0.135)
+    if camera and "intrinsics" in camera:
+        fx, fy, cx, cy = camera["intrinsics"]
+        right += depth * ((camera["width"] - 1) / 2 - cx) / fx
+        up -= depth * ((camera["height"] - 1) / 2 - cy) / fy
     rotation = Rotation.from_quat(np.roll(camera_quat_wxyz, -1))
     return camera_pos + rotation.apply([right, up, -depth])
 

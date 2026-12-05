@@ -44,9 +44,8 @@ def test_reproducible_indoor_dome_and_overhead_lights():
     _, other_world, other_env = make_stage(29)
     assert world != other_world and env != other_env
     (dome,) = [UsdLux.DomeLight(p) for p in stage.Traverse() if p.IsA(UsdLux.DomeLight)]
-    assert Path(dome.GetTextureFileAttr().Get().path).resolve().parent == HDRI_DIR
-    assert Path(dome.GetTextureFileAttr().Get().path).is_file()
-    assert dome.GetTextureFormatAttr().Get() == "latlong"
+    assert world["dome"]["file"] is None
+    assert not dome.GetTextureFileAttr().HasAuthoredValueOpinion()
     lamps = [UsdLux.RectLight(p) for p in stage.Traverse() if p.IsA(UsdLux.RectLight)]
     assert len(lamps) == 2
     for lamp in lamps:
