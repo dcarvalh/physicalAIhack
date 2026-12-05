@@ -243,3 +243,6 @@
 
 ## 2026-12-05 ~13:50: Demo protocol tuned for the Intel engineer judges
 - Doc https://claude.ai/artifact/WfZ359ZmfMznoEZwbHiiFP: new section "Made for Intel engineers" (their tools named on screen, model-to-engine reasons, RAPL-measured p50/p99 + mJ, correct OpenVINO use, before/after PyTorch vs OpenVINO, Studio bugs filed as GitHub issues); new live moment: one key moves PatchCore NPU <-> CPU while sorting and the power numbers jump/drop. Keep NVIDIA-side tools (Isaac Sim, Modal) to one line; say plainly Robotics AI Suite isn't used yet.
+
+## 2026-12-05 ~13:55: Pitch deck draft in Canva
+- 6 slides (title, problem, Intel stack end to end, live demo moments, measured numbers with XX placeholders, learned/next): https://canva.link/rwc9pvdvg20dwir. Plain editorial style (off-white, one blue accent, photo frames for our own robot photos), no AI imagery. Fill XX after the OpenVINO benchmarks; fix typo "RAPl" -> "RAPL".
