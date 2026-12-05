@@ -293,7 +293,7 @@ const ICON = {
 const WORD = {good:'GOOD', bad:'DEFECT', uncertain:'UNSURE'};
 const fmt = (v, d=1) => v==null || isNaN(v) ? '–' : Number(v).toFixed(d);
 const pad = n => String(n).padStart(2,'0');
-let last = null, seenBricks = 0, smBuilt = false;
+let last = null, seenBricks = 0, smBuilt = '';
 
 /* ---------- tooltip ---------- */
 const tip = $('tip');
@@ -305,10 +305,10 @@ function buildSM(s){
   $('sm').innerHTML = s.states.map((n,i)=>`<div class="st" id="st-${n}"><div class="n">${i+1}</div>
     <div><div class="nm">${n}</div><div class="ds">${s.state_text[n]||''}</div></div>
     <span class="eng ${s.state_device[n]}">${s.state_device[n]==='GPU'?'iGPU':s.state_device[n]}</span><div class="bar"></div></div>`).join('');
-  smBuilt = true;
+  smBuilt = s.states.join();
 }
 function renderSM(s){
-  if(!smBuilt) buildSM(s);
+  if(smBuilt !== s.states.join()) buildSM(s);
   const cur = s.state.current, idx = s.states.indexOf(cur);
   s.states.forEach((n,i)=>{
     const el = $('st-'+n);

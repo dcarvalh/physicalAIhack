@@ -36,9 +36,10 @@ from dashboard.emit import STATES  # noqa: E402
 RUNS = ROOT / "runs"
 DEVICES = ["CPU", "GPU", "NPU"]
 # Which engine does each state's heavy lifting (shown as a tag on each state box).
-STATE_DEVICE = {"HOME": "CPU", "PRESENT": "GPU", "FREEZE": "CPU", "INSPECT": "NPU",
+STATE_DEVICE = {"PICK": "GPU", "GLIDE": "CPU", "SETTLE": "CPU", "HOME": "CPU", "PRESENT": "GPU", "FREEZE": "CPU", "INSPECT": "NPU",
                 "UNROTATE": "CPU", "PLACE": "GPU", "RETURN": "CPU"}
-STATE_TEXT = {"HOME": "Move to start pose", "PRESENT": "Policy picks a brick",
+STATE_TEXT = {"PICK": "Policy picks a brick", "GLIDE": "Move to inspection pose",
+              "SETTLE": "Let the arm settle", "HOME": "Move to start pose", "PRESENT": "Policy picks a brick",
               "FREEZE": "Hold pose", "INSPECT": "Rotate + PatchCore",
               "UNROTATE": "Undo wrist roll", "PLACE": "Policy places on plate",
               "RETURN": "Back home, log brick"}
@@ -153,8 +154,10 @@ class Live:
             ins = {**ins, "image_url": f"/runs/inspect/{ins['image']}" if ins.get("image") else None,
                    "ms": round(sum(v for v in lat.values() if v), 2)}
         live_jpg = RUNS / "dashboard/live.jpg"
+        seen = list(dict.fromkeys(e["state"] for e in states if e.get("state") not in ("ERROR", "STOP", "DONE")))
+        order = STATES if set(seen) <= set(STATES) else seen  # SortCycle phases or any other names: show them as seen
         return {
-            "source": "live",
+            "source": "live", "states": order,
             "state": {"current": cur.get("state"), "since": cur.get("t"), "brick": cur.get("brick"),
                       "note": cur.get("note", ""),
                       "recent": [(s["state"], s["t"]) for s in states[-40:]]},
@@ -352,8 +355,10 @@ class App:
     def snapshot(self) -> dict:
         use_mock = self.mode == "mock" or (self.mode == "auto" and not self.live.has_data())
         snap = self.mock.snapshot() if use_mock else self.live.snapshot()
-        snap.update(now=time.time(), started=APP_START, states=STATES, state_device=STATE_DEVICE,
-                    state_text=STATE_TEXT)
+        snap.setdefault("states", STATES)
+        snap.update(now=time.time(), started=APP_START,
+                    state_device={k: STATE_DEVICE.get(k, "CPU") for k in snap["states"]},
+                    state_text={k: STATE_TEXT.get(k, "") for k in snap["states"]})
         return snap
 
 

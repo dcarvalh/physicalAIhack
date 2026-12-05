@@ -31,6 +31,7 @@ import cv2
 from dashboard import emit                       # PYTHONPATH=src
 
 emit.state("PRESENT", brick=n)                   # on every state change: HOME PRESENT FREEZE INSPECT UNROTATE PLACE RETURN
+                                                 # (SortCycle phases like pick / glide / settle work too: the list follows what you emit)
 emit.state("PRESENT", brick=n, note="missed grasp, retry 1")   # notes show under the state list
 emit.frame(cv2.imencode(".jpg", bgr)[1].tobytes())             # a few times a second is plenty
 emit.brick(n, verdict, plate="green", truth="good", cycle_s=21.4, retries=0, reinspections=1)
