@@ -18,12 +18,13 @@
     440,
     440
   ],
+  "_note_home": "home = the leader's folded rest pose (Peter, 2026-12-05 ~12:00): stable under gravity, so the leader does not drop when its torque is released after a reset.",
   "home": {
-    "shoulder_pan": -11.4,
-    "shoulder_lift": -29.5,
-    "elbow_flex": 23.3,
-    "wrist_flex": 69.8,
-    "wrist_roll": -3.7,
-    "gripper": 30.5
+    "shoulder_pan": -2.8,
+    "shoulder_lift": -98.9,
+    "elbow_flex": 99.7,
+    "wrist_flex": -57.9,
+    "wrist_roll": -53.0,
+    "gripper": 29.2
   }
 }
