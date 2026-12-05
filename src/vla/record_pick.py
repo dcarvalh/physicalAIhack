@@ -11,7 +11,7 @@ Each cycle (default; --pick-only gives the old pick + put-back loop):
      down); the leader stays locked there (it would sag if limp).
   2. WAIT (bell): put a brick on the table by hand, hold the leader, space = GO (releases the leader). GO first re-checks the current frames
      (exposure, sharpness, moved, frozen, crop): on a FAIL it says why and waits; g = go anyway.
-  3. GO, recorded: teleoperate. Pick the brick, lift it ~5 cm, hold still. Ends by itself (PickJudge) with a bell, then waits: k/Enter = keep, d = discard, r = restart;
+  3. GO, recorded: teleoperate. Pick the brick, lift it ~5 cm, hold still. Ends by itself (PickJudge) with a bell, kept after 3 s unless d = discard / r = restart;
      or k = keep, d/Backspace = discard, r = restart (pick: arms back to start, WAIT again; place: follower
      glides back with the brick, hand-over again), q = quit (discards the open episode).
      After --max-seconds the episode stops and waits for keep/discard.
@@ -20,7 +20,7 @@ Each cycle (default; --pick-only gives the old pick + put-back loop):
   5. The leader glides onto the follower. Hold it, press space (its torque goes off). Recorded into the second
      dataset <place-name>: put the brick on the plate shown on screen (green and blue alternate, so both tasks
      "place the brick on the green plate" / "... blue plate" get the same number of demos), open the gripper,
-     hold still: ends by itself (PlaceJudge), bell, k = keep / d = discard / r = restart. The window has a green / blue border during the hand-over and the
+     hold still: ends by itself (PlaceJudge), bell, kept after 3 s unless d / r. The window has a green / blue border during the hand-over and the
      place. Then back to 1.
   Discarded -> teleop on, fix the scene, space = reset.
 Poses (poses.json): "start" = episode start (--start); "home" = the leader's folded rest pose (--home), where a
@@ -76,7 +76,8 @@ RAISE = 12.0          # shoulder_lift units: lift the brick clear of the table b
 GRIP_SQUEEZE = 5.0    # carry: command this much below where the gripper stopped on the brick
 MAX_SPEED = 60.0      # normalized units per second for scripted glides
 SAG_MAX = 8.0       # max per-joint over-command to cancel gravity sag at the inspect pose
-KEY_GRACE_S = 1.0     # space/Enter ignored this long after an episode starts (a held or repeated GO key kept
+KEY_GRACE_S = 1.0
+KEEP_DELAY_S = 3.0   # after a judge GOOD: d / r within this time = bad, else kept     # space/Enter ignored this long after an episode starts (a held or repeated GO key kept
                       # the first real place episode after 6 frames, 5 Dec 14:12)
 
 
@@ -370,13 +371,17 @@ def record_episode(robot, leader, ds, task: str, judge, show, max_seconds: float
                   f"moved {'yes' if judge.moved else 'no'}, still spread {judge.spread:.1f} "
                   f"(< {judge.still_tol:.0f} for 1 s) -> {verdict}", flush=True)
         k = show(f"REC {label} {el:4.1f}s  {verdict}   (k=keep d=discard r=restart)", obs)
-        if good:   # judge says done: stop recording and let Peter confirm (no silent auto-keep)
-            print(f"auto: GOOD {label}: k = keep, d = discard, r = restart?", flush=True)
+        if good:   # judge says done: stop recording, keep after KEEP_DELAY_S unless Peter says bad (d / r)
+            print(f"auto: GOOD {label}: keeping in {KEEP_DELAY_S:.0f} s unless d / r", flush=True)
             beep()
+            t_done = time.perf_counter()
             while decision is None:
-                k = show(f"DONE {label}: k=keep  d=discard  r=restart  q=quit", obs)
+                left = KEEP_DELAY_S - (time.perf_counter() - t_done)
+                k = show(f"DONE {label}: keep in {max(left, 0):.1f}s   d=discard  r=restart  k=keep now", obs)
                 decision = {ord("k"): "keep", 13: "keep", ord("d"): "discard", 8: "discard",
                             ord("r"): "restart", ord("q"): "quit"}.get(k)
+                if decision is None and left <= 0:
+                    decision = "keep"
         elif k == ord("k") and el > KEY_GRACE_S:   # k, not space: a held/repeated GO space kept empty episodes
             decision = "keep"
         elif k in (ord("d"), 8):

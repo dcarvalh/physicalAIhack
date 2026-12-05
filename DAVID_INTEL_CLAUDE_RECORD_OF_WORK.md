@@ -80,3 +80,4 @@ Dated log of Claude's work on this laptop (agent name Peter, git user dcarvalh),
 ## 2026-12-05 — confirm keep after each episode
 
 The judges no longer keep episodes silently. When a pick or place ends by itself, recording stops, the bell rings, and the recorder waits: k or Enter = keep, d = discard, r = restart, q = quit.
+- Changed (Peter): episodes are auto-kept again, but only after a 3 s window. d or r in that window = bad.
