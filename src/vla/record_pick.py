@@ -14,7 +14,7 @@ Each cycle (default; --pick-only gives the old pick + put-back loop):
      or space/Enter = keep, d/Backspace = discard, q = quit (discards the open episode).
      After --max-seconds the episode stops and waits for keep/discard.
   4. Kept -> scripted, not recorded (let go of the leader: it holds its pose): raise, glide to `inspect`,
-     full wrist-roll sweep saving the inspection camera views to <name>_inspect/ (b = mark defect), back to `inspect`.
+     one inspection camera view saved to <name>_inspect/ (b = mark defect); --sweep = full wrist-roll sweep instead.
   5. The leader glides onto the follower. Hold it, press space (its torque goes off). Recorded into the second
      dataset <place-name>: put the brick on the plate shown on screen (green and blue alternate, so both tasks
      "place the brick on the green plate" / "... blue plate" get the same number of demos), open the gripper,
@@ -242,9 +242,10 @@ class Script:
             time.sleep(max(0.0, 1 / FPS - (time.perf_counter() - tick)))
 
 
-def inspect(robot, show, out: Path, episode: int, grip_cmd: float) -> tuple[np.ndarray, str]:
-    """Raise, glide to INSPECT, full roll sweep saving side-camera views, back to INSPECT (the place start pose).
-    Returns the pose the follower now holds and the brick label (b during the sweep = defect)."""
+def inspect(robot, show, out: Path, episode: int, grip_cmd: float, sweep: bool = False) -> tuple[np.ndarray, str]:
+    """Raise, glide to INSPECT (the place start pose), check the arm got there, save the side-camera view.
+    sweep=True: full wrist-roll sweep (N_VIEWS views), back to INSPECT. Default (Peter, 5 Dec 14:15): one view, no
+    rotation. Returns the pose the follower now holds and the brick label (b while at the pose = defect)."""
     from inspect_pose import find_brick
 
     sc = Script(robot, show)
@@ -259,24 +260,32 @@ def inspect(robot, show, out: Path, episode: int, grip_cmd: float) -> tuple[np.n
     ep_dir = out / f"ep_{episode:06d}"
     ep_dir.mkdir(parents=True, exist_ok=True)
     views = []
-    for v, roll in enumerate(np.linspace(ROLL_LO, ROLL_HI, N_VIEWS)):
+    rolls = np.linspace(ROLL_LO, ROLL_HI, N_VIEWS) if sweep else [insp[4]]
+    for v, roll in enumerate(rolls):
         tgt = insp.copy()
         tgt[4] = roll
-        sc.glide(tgt, f"sweep {v + 1}/{N_VIEWS}")
-        sc.wait(0.35, f"sweep {v + 1}/{N_VIEWS}")
+        sc.glide(tgt, f"sweep {v + 1}/{len(rolls)}")
+        sc.wait(0.35 if sweep else 0.8, f"view {v + 1}/{len(rolls)} (b = defect)")
         img = cv2.cvtColor(sc.obs["side"], cv2.COLOR_RGB2BGR)
         name = f"view_{v:02d}"
         cv2.imwrite(str(ep_dir / f"{name}.jpg"), img, [cv2.IMWRITE_JPEG_QUALITY, 95])
         cv2.imwrite(str(ep_dir / f"{name}_crop.png"), img[CROP_Y:CROP_Y + CROP_S, CROP_X:CROP_X + CROP_S])
         views.append({"file": f"{name}.jpg", "roll": round(float(read_state(robot)[4]), 1),
                       "brick": find_brick(img, 913.0)})
-    sc.glide(insp, "back to inspect pose")
+    if sweep:
+        sc.glide(insp, "back to inspect pose")
+    err = np.abs(read_state(robot)[:5] - INSPECT[:5])
     (ep_dir / "meta.json").write_text(json.dumps(
         {"pick_episode": episode, "label": sc.label, "t": time.time(), "crop_xywh": [CROP_X, CROP_Y, CROP_S],
          "views": views}, indent=1))
     in_crop = sum(1 for v in views if v["brick"] and v["brick"]["in_crop"])
-    print(f"inspected pick ep {episode}: {len(views)} views ({in_crop} with the brick in the crop), "
-          f"label {sc.label} -> {ep_dir}", flush=True)
+    seen = sum(1 for v in views if v["brick"])
+    print(f"inspected pick ep {episode}: {len(views)} view(s), brick seen in {seen}, in the crop in {in_crop}; "
+          f"pose error max {err.max():.1f} ({JOINTS[int(err.argmax())]}); label {sc.label} -> {ep_dir}", flush=True)
+    if err.max() > 4.0:
+        print(f"WARNING: follower {err.max():.1f} off the inspect pose at {JOINTS[int(err.argmax())]}", flush=True)
+    if not seen:
+        print("WARNING: no brick seen at the inspect pose (dropped? empty gripper?)", flush=True)
     return sc.cmd.copy(), sc.label
 
 
@@ -356,6 +365,8 @@ def main():
                     help="home pose, 6 normalized values (pan,lift,elbow,wflex,roll,gripper)")
     ap.add_argument("--reset-seconds", type=float, default=3.0)
     ap.add_argument("--max-seconds", type=float, default=45.0)
+    ap.add_argument("--sweep", action="store_true",
+                    help="full wrist-roll sweep at the inspect pose (12 views); default: one view, no rotation")
     ap.add_argument("--skip-camera-check", action="store_true",
                     help="don't run camera_check.py at startup (the per-GO check still warns)")
     ap.add_argument("--pick-only", action="store_true",
@@ -471,7 +482,7 @@ def main():
 
             # 2) inspect (scripted, not recorded)
             try:
-                pose, label = inspect(robot, show, insp_out, ds.num_episodes - 1, float(act[5]))
+                pose, label = inspect(robot, show, insp_out, ds.num_episodes - 1, float(act[5]), args.sweep)
             except Abort:
                 print("stopped during the inspection: follower holds where it is", flush=True)
                 break
