@@ -35,3 +35,4 @@ Dated log of Claude's work on this laptop (agent name Peter, git user dcarvalh),
 - It is now `start` in `poses.json`. `record_pick.py` resets both arms to `start` (new `--start` flag) instead of the folded `home`.
 - The leader stays locked at `start`, because limp it would sag. At the bell, Peter holds the leader and presses space (GO), which releases it.
 - `home` stays the park pose: a locked leader glides there before its torque goes off on quit.
+- At `start`, the gripper is in the side camera's inspection crop. So `record_pick.py` now runs the camera check without the crop test (`check_frames(..., crop=False)`; CLI `camera_check.py --no-crop`). The reference was re-saved at 14:43 with the arm at `start`.

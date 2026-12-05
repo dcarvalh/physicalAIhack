@@ -96,8 +96,9 @@ def load_reference() -> dict | None:
     return ref
 
 
-def check_frames(frames: dict, ref: dict | None) -> list[tuple[str, str, str]]:
+def check_frames(frames: dict, ref: dict | None, crop: bool = True) -> list[tuple[str, str, str]]:
     """Checks on one frame per camera (RGB uint8). Returns (camera, PASS|WARN|FAIL, message) rows.
+    crop=False skips the plain-wall test of the inspection crop (the arm is in it at the start pose).
 
     Cheap (a few ms): record_pick.py calls it on every GO with the frames it already has.
     """
@@ -132,7 +133,7 @@ def check_frames(frames: dict, ref: dict | None) -> list[tuple[str, str, str]]:
                     rows.append((c, "WARN", f"shifted {d:.0f} px vs the reference (match {resp:.2f})"))
                 elif resp < 0.05:
                     rows.append((c, "WARN", f"scene looks different from the reference (match {resp:.2f})"))
-        if c == "side":
+        if c == "side" and crop:
             std, edges = crop_plain(img)
             if std > CROP_STD_MAX or edges > CROP_EDGE_MAX:
                 rows.append((c, "FAIL", f"inspection crop not plain wall (std {std:.0f}, edges {edges:.1%}): "
@@ -241,7 +242,7 @@ def sheet(frames: dict, rows: list) -> np.ndarray:
 
 
 def run(seconds: float = 2.0, save_reference: bool = False, studio: bool = True, show: bool = False,
-        quiet: bool = False) -> bool:
+        quiet: bool = False, crop: bool = True) -> bool:
     """Full check. True when no FAIL. Prints a table; saves the contact sheet."""
     frames, rows = capture(seconds)
     ref = None if save_reference else load_reference()
@@ -262,7 +263,7 @@ def run(seconds: float = 2.0, save_reference: bool = False, studio: bool = True,
                                           "(moved / blurred checks skipped)"))
     else:
         rows.append(("reference", "INFO", f"comparing with the reference of {ref['saved']}"))
-    rows += check_frames(frames, ref)
+    rows += check_frames(frames, ref, crop)
     if studio:
         rows += studio_rows()
     ok = not any(r[1] == "FAIL" for r in rows)
@@ -290,8 +291,10 @@ def main():
     ap.add_argument("--seconds", type=float, default=2.0, help="read time per camera")
     ap.add_argument("--no-studio", action="store_true", help="skip the Studio checks")
     ap.add_argument("--show", action="store_true", help="show the contact sheet in a window")
+    ap.add_argument("--no-crop", action="store_true",
+                    help="skip the inspection-crop test (arm at the start pose is in front of the wall)")
     args = ap.parse_args()
-    sys.exit(0 if run(args.seconds, args.save_reference, not args.no_studio, args.show) else 1)
+    sys.exit(0 if run(args.seconds, args.save_reference, not args.no_studio, args.show, crop=not args.no_crop) else 1)
 
 
 if __name__ == "__main__":

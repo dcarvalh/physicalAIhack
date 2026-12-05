@@ -407,7 +407,7 @@ def main():
     from lerobot.teleoperators.utils import make_teleoperator_from_config
 
     # Camera check before anything moves or any dataset is touched (cameras are released again after).
-    if not args.skip_camera_check and not camera_check.run(quiet=True):
+    if not args.skip_camera_check and not camera_check.run(quiet=True, crop=False):
         sys.exit("camera check FAILED: fix the cameras (or re-save the reference: "
                  "camera_check.py --save-reference), or run with --skip-camera-check")
     cam_ref = camera_check.load_reference()
@@ -482,7 +482,7 @@ def main():
                         print("GO despite the camera check (g)", flush=True)
                         break
                     if k in (ord(" "), 13):    # camera check on the current frames before each new episode
-                        rows = camera_check.check_frames(obs, cam_ref)
+                        rows = camera_check.check_frames(obs, cam_ref, crop=False)
                         rows += [(c, "FAIL", "frozen (same frame 0.5 s)") for c, n in frozen.items() if n >= 15]
                         bad = [r for r in rows if r[1] == "FAIL"]
                         for who, lvl, msg in rows:
