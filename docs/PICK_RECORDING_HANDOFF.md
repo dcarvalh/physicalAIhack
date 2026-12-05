@@ -80,7 +80,7 @@ deleted and recreated). Window: overhead, wrist, side stacked; top bar shows pic
 2. **WAIT**: put a brick on the table by hand, hands out of view, **space** = GO.
 3. **Pick, recorded**: log `GO: pick episode N`. Ends and is kept by itself when `PickJudge` sees: gripper settled
    in 14–26 (Duplo 2×2 ≈ 17; empty close 8–13) → arm moves > 6 → all still 1 s. Log `auto: GOOD pick`,
-   `kept pick episode N`. Keys: `d` discard, space keep, `q` quit. 45 s limit → asks keep/discard.
+   `kept pick episode N`. Keys: `d` discard, `k` keep (not space: a repeated GO space kept empty episodes), `q` quit. 45 s limit → asks keep/discard.
    On keep, the **leader locks** (torque on) so Peter can let go.
 4. **Inspect, scripted**: raise (shoulder_lift −12), glide to `inspect`, 12-view roll sweep (gripper keeps the
    demo's squeeze), saves `pick_inspect/ep_NNNNNN/view_XX.jpg` (full frame) + `view_XX_crop.png` (plain-wall crop)

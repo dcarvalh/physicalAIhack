@@ -19,3 +19,7 @@ Dated log of Claude's work on this laptop (agent name Peter, git user dcarvalh),
 ## 2026-12-05 ~14:35: Test cycle 3: sag fix works on the arms
 - Startup camera check PASS. Pick 3 (auto GOOD, 301 frames) → inspect with the sag correction: pose error 0.7 (was 5.4), brick in the crop → place GREEN (243 frames). One pick before it hit the 45 s limit without the judge firing (no still lift) and was discarded.
 - Recorder ready for the real `pick` / `place` datasets.
+
+## 2026-12-05 ~14:40: Test cycle 4 + keep key is now `k`
+- Pick 4 (auto GOOD, 351 frames) → inspect error 0.3, brick in the crop → place BLUE (427 frames). Second clean cycle with the fixes.
+- Pick 5 was kept after 20 frames by a space press past the 1 s grace, with an empty gripper (the new crop warning caught it). So space no longer keeps anything: keep = `k` (also on the time-up prompt); space only starts (GO, hand-over, NOT REC). Test datasets: 6 picks / 4 places, throwaway.

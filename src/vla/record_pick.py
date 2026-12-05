@@ -11,7 +11,7 @@ Each cycle (default; --pick-only gives the old pick + put-back loop):
   2. WAIT: put a brick on the table by hand, hands out of view, space = GO. GO first re-checks the current frames
      (exposure, sharpness, moved, frozen, crop): on a FAIL it says why and waits; g = go anyway.
   3. GO, recorded: teleoperate. Pick the brick, lift it ~5 cm, hold still. Ends and is kept by itself (PickJudge),
-     or space/Enter = keep, d/Backspace = discard, q = quit (discards the open episode).
+     or k = keep, d/Backspace = discard, q = quit (discards the open episode).
      After --max-seconds the episode stops and waits for keep/discard.
   4. Kept -> scripted, not recorded (let go of the leader: it holds its pose): raise, glide to `inspect`,
      one inspection camera view saved to <name>_inspect/ (b = mark defect); --sweep = full wrist-roll sweep instead.
@@ -342,21 +342,21 @@ def record_episode(robot, leader, ds, task: str, judge, show, max_seconds: float
         n += 1
         el = time.perf_counter() - t0
         verdict, good = judge.update(state)
-        k = show(f"REC {label} {el:4.1f}s  {verdict}   (d=discard)", obs)
+        k = show(f"REC {label} {el:4.1f}s  {verdict}   (k=keep d=discard)", obs)
         if good:
             decision = "keep"
             print(f"auto: GOOD {label}", flush=True)
-        elif k in (ord(" "), 13) and el > KEY_GRACE_S:   # the GO / hand-over space must not also keep
+        elif k == ord("k") and el > KEY_GRACE_S:   # k, not space: a held/repeated GO space kept empty episodes
             decision = "keep"
         elif k in (ord("d"), 8):
             decision = "discard"
         elif k == ord("q"):
             decision = "quit"
         elif el > max_seconds:
-            print("max time: keep (space) or discard (d)?", flush=True)
+            print("max time: keep (k) or discard (d)?", flush=True)
             while decision is None:
-                k = show("TIME UP  space=keep  d=discard  q=quit", obs)
-                decision = {ord(" "): "keep", 13: "keep", ord("d"): "discard", 8: "discard",
+                k = show("TIME UP  k=keep  d=discard  q=quit", obs)
+                decision = {ord("k"): "keep", ord("d"): "discard", 8: "discard",
                             ord("q"): "quit"}.get(k)
         if decision is None:
             t_rec = time.perf_counter() - t0
