@@ -195,6 +195,14 @@ class Inspector:
                     core, cdir / cm.get("model", "model.xml"), m["device"], self.cls_size)
             else:
                 log.warning("no classifier at %s; PatchCore only", cdir)
+        # Warm-up: the first inference on NPU/GPU pays one-off setup (5 Dec loop: first view 138-149 ms, then ~62).
+        t = time.perf_counter()
+        blank = np.zeros((self.size, self.size, 3), np.uint8)
+        for _ in range(2):
+            self._patchcore(blank)
+        if self.classifier is not None:
+            self._classify(np.zeros((self.cls_size, self.cls_size, 3), np.uint8))
+        log.info("inspector warm-up %.0f ms", (time.perf_counter() - t) * 1e3)
         log.info("inspector ready: %s, %s score, threshold %.4f (brick %.4f), classes %s", self.devices, self.kind,
                  self.threshold, self.brick_threshold, self.classes)
 

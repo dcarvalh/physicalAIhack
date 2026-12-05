@@ -82,6 +82,35 @@ def fnum(v):
 
 
 VIDEOS = ROOT / "docs" / "videos"
+TORCH_CHUNK_MS = 1500   # before OpenVINO: PyTorch on XPU via run_policy.py, ~1000-2000 ms per chunk (docs/SORT_PLAN.md)
+
+
+def efficiency(models_json: Path | None, cycles: Path | None) -> dict:
+    """Policy per device (metrics.bench_models) and the share of each sort cycle spent on inference (cycles.jsonl)."""
+    out = {"torch_chunk_ms": TORCH_CHUNK_MS}
+    doc = read_json(models_json) if models_json else None
+    if isinstance(doc, dict):
+        rows = doc.get("rows", [])
+        out["policy"] = [{k: r.get(k) for k in ("model", "variant", "device", "p50_ms", "p99_ms", "size_mb")}
+                         | {"mj": r.get("net_mj_per_inf") or r.get("mj_per_inf")}
+                         for r in rows if r.get("part") == "policy" and "p50_ms" in r]
+        for part in ("concurrent", "soak"):
+            r = next((r for r in rows if r.get("part") == part and "error" not in r), None)
+            if r:
+                out[part] = {k: v for k, v in r.items() if k != "minutes"}
+    bricks = jsonl(cycles) if cycles else []
+    comp = cyc = 0.0
+    n = 0
+    for b in bricks:
+        if not b.get("cycle_s"):
+            continue
+        ms = sum((b.get(ph) or {}).get("chunks", 0) * ((b.get(ph) or {}).get("policy_ms") or 0) for ph in ("pick", "place"))
+        ms += sum(v.get("ms") or 0 for v in (b.get("inspect") or {}).get("views", []))
+        comp, cyc, n = comp + ms / 1e3, cyc + b["cycle_s"], n + 1
+    if n:
+        out["compute"] = {"bricks": n, "compute_s": round(comp / n, 2), "cycle_s": round(cyc / n, 1),
+                          "share": round(comp / cyc, 3)}
+    return out
 
 
 def sim_source(mock: bool = False) -> dict:
@@ -190,6 +219,7 @@ class Live:
                          "image_url": f"/runs/inspect/{d['image']}" if d.get("image") else None}
                         for d in decisions if d.get("outcome") == "bad"][-12:],
             "devices": self.devices(decisions),
+            "efficiency": efficiency(newest("bench/models-*.json"), newest("sort/*/cycles.jsonl")),
             "telemetry": tel,
             "bricks": bricks[-200:],
             "log": [e.get("text") for e in events if e.get("type") == "log"][-8:],
@@ -366,6 +396,14 @@ class Mock:
             "scores": self.scores,
             "defects": getattr(self, "defects", []),
             "devices": {"table": table, "active": self.device, "switchable": True},
+            "efficiency": {"torch_chunk_ms": TORCH_CHUNK_MS,
+                           "policy": [{"model": "smolvla_pick", "variant": v, "device": d, "p50_ms": a, "p99_ms": b,
+                                       "mj": e} for v, d, a, b, e in (("fp16", "CPU", 690.0, 742.0, 9800.0),
+                                                                      ("fp16", "GPU", 64.0, 81.0, 880.0),
+                                                                      ("int8", "GPU", 49.0, 63.0, 640.0))],
+                           "concurrent": {"policy_p50_ms": 66.0, "patchcore_p50_ms": 31.0},
+                           "soak": {"seconds": 600, "max_temp_c": 71.0, "throttles": 0},
+                           "compute": {"bricks": 3, "compute_s": 5.1, "cycle_s": 62.0, "share": 0.082}},
             "telemetry": {"watts": self.watts[-1], "temp_c": self.temps[-1], "npu_pct": round(npu, 1),
                           "gpu_pct": round(min(99, gpu + self.rng.uniform(-3, 3)), 1), "gpu_mhz": 2050.0,
                           "throttles": 0, "history": self.watts, "temp_history": self.temps},
