@@ -1,0 +1,76 @@
+backend = "sim"
+estimator = "plane"
+inspector = "mock"
+views = ["overview", "inspection"]
+inspection_camera = "inspection"
+# World coordinates of the held brick during inspection, in metres.
+inspection_xyz = [0.25, -0.015, 0.084]
+robot_xyz = [0, 0, 0]
+robot_rpy = [0, 0, 0]
+sequence = ["pick", "inspect", "place"]
+order = ["blue", "purple"]
+speed_rad_s = 0.85
+hover_m = 0.067
+
+[routes]
+good = "green"
+bad = "red"
+
+[mock]
+blue = "good"
+purple = "bad"
+
+[cameras.overview]
+stand_xy = [0.46, 0.30]
+xyz = [0.28, 0.02, 0.56]
+target = [0.205, 0, 0]
+up = [0, 1, 0]
+fovy = 42.5
+
+[cameras.inspection]
+stand_xy = [0.68, -0.24]
+xyz = [0.60, -0.12, 0.30]
+target = [0.25, -0.015, 0.084]
+up = [0, 0, 1]
+fovy = 42.5
+
+# Lens front and optical axis from the upstream wrist camera mesh and URDF, in gripper coordinates.
+[cameras.wrist]
+xyz = [0.0025001, 0.0622953, -0.0172314]
+target = [0.0024992, 0.0199183, -0.1078084]
+up = [0, 1, 0]
+fovy = 60
+
+[[items]]
+name = "blue"
+kind = "brick"
+shape = "duplo_2x2x2"
+rgb = [0.05, 0.22, 0.94]
+size = [0.0318, 0.0318, 0.02375]
+xyz = [0.23, -0.035, 0.011875]
+rpy = [0, 0, 84]
+
+[[items]]
+name = "purple"
+kind = "brick"
+shape = "duplo_2x2x2"
+rgb = [0.80, 0.06, 0.83]
+size = [0.0318, 0.0318, 0.02375]
+xyz = [0.24, 0.042, 0.011875]
+rpy = [0, 0, 99]
+
+[[items]]
+name = "green"
+kind = "plate"
+rgb = [0.08, 0.78, 0.12]
+size = [0.12, 0.086, 0.006]
+xyz = [0.19, 0.15, 0.003]
+rpy = [0, 0, 5]
+
+[[items]]
+name = "red"
+kind = "plate"
+rgb = [0.90, 0.08, 0.06]
+size = [0.12, 0.086, 0.006]
+xyz = [0.19, -0.15, 0.003]
+rpy = [0, 0, -8]

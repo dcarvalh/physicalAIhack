@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "physicalAIhack"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "mujoco>=3.3,<5",
+    "numpy>=2,<3",
+    "scipy>=1.14,<2",
+    "pillow>=10",
+    "opencv-python-headless>=4.9,<5",
+]
+
+[project.optional-dependencies]
+hardware = ["lerobot[feetech]==0.7.0", "pyrealsense2"]
+
+[tool.setuptools]
+include-package-data = false
+
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = false
+
+[tool.setuptools.package-data]
+classic = [
+    "station.toml",
+    "hardware.example.toml",
+    "sim-calibration.json",
+    "assets/*.stl",
+    "assets/so101/LICENSE",
+    "assets/so101/*.md",
+    "assets/so101/*.stl",
+    "assets/so101/*.xml",
+    "assets/so101/assets/*.stl",
+]

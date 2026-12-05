@@ -84,10 +84,10 @@ Create a **project**, add your **robots** and **cameras**, and combine them into
 
 Physical AI Studio does not do anomaly detection. Use [Anomalib](https://github.com/open-edge-platform/anomalib) for this ([documentation](https://anomalib.readthedocs.io/en/latest/), [example notebooks](https://github.com/open-edge-platform/anomalib/tree/main/examples/notebooks)).
 
-Install it in its own virtual environment so its PyTorch version doesn't clash with Studio's:
+Run these commands from the repository root. The Anomalib environment lives alongside the clone because its PyTorch version can clash with Studio's.
 
 ```bash
-uv venv anomalib-env && source anomalib-env/bin/activate
+uv venv ../anomalib-env && source ../anomalib-env/bin/activate
 uv pip install "anomalib[openvino,xpu]"
 ```
 

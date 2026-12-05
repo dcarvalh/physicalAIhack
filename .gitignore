@@ -2,6 +2,9 @@
 .env.*
 .claude/settings.local.json
 .agent-name
+/.venv/
+__pycache__/
+*.egg-info/
 
 # vision: photos, trained models and run logs stay local (large)
 /data/

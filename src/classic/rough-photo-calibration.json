@@ -1,0 +1,185 @@
+{
+  "version": 1,
+  "metadata": {
+    "status": "rough_offline_preview",
+    "source_photos": [
+      "20261205_044143.jpg",
+      "20261205_044207.jpg"
+    ],
+    "photo_board_fit": "photo-board-poses.json",
+    "base_from_board": [
+      [
+        0.00641382,
+        -0.99997943,
+        -0.0,
+        0.34996085
+      ],
+      [
+        -0.99997943,
+        -0.00641382,
+        -0.0,
+        0.1394621
+      ],
+      [
+        -0.0,
+        -0.0,
+        -1.0,
+        -0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "base_registration": "Registered the SO-101 mounting-plate hole pattern in the overhead photo against the repo base mesh. The base origin was placed at the board plane.",
+    "overview_pose": "Tall tripod. Triangulated the D415 rear mounting points and estimated the rear face from both photos. Applied the nominal D415 housing dimensions to estimate the RGB optical center.",
+    "inspection_pose": "Short tripod. Fitted one D415 housing pose to the front imager, rear mounting and vent landmarks using both photos.",
+    "housing_dimensions_reference": "https://www.realsenseai.com/wp-content/uploads/2026/03/RealSense-D400-Series-Datasheet-Mar-2026.pdf#page=138",
+    "camera_intrinsics_and_distortion_source": "src/classic/sim-calibration.json",
+    "wrist_pose_source": "src/classic/sim-calibration.json",
+    "native_realsense_stream_calibration": "Requires device data.",
+    "intended_use": "Offline geometry preview. Run the station calibration with device frames and measured joint poses before physical sorting."
+  },
+  "cameras": {
+    "wrist": {
+      "parent": "gripper",
+      "parent_from_camera": [
+        [
+          0.9999998685559115,
+          0.00044170568869233984,
+          0.0002603540716736852,
+          0.0023045788377986484
+        ],
+        [
+          0.0005104180345157742,
+          -0.905733956514189,
+          -0.42384636307344103,
+          0.06231862867241854
+        ],
+        [
+          4.85961737307734e-05,
+          0.4238464402507561,
+          -0.9057340629153645,
+          -0.017062819690166073
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "size": [
+        640,
+        480
+      ],
+      "intrinsics": [
+        416.4483105104491,
+        416.25435540604127,
+        319.8701944472151,
+        240.15655894845156
+      ],
+      "distortion": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "overview": {
+      "parent": "base",
+      "parent_from_camera": [
+        [
+          0.00072202,
+          0.85839013,
+          -0.51299695,
+          0.49499796
+        ],
+        [
+          0.99995201,
+          -0.00563191,
+          -0.0080164,
+          -0.01803138
+        ],
+        [
+          -0.00977035,
+          -0.51296654,
+          -0.858353,
+          0.44301352
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "size": [
+        640,
+        480
+      ],
+      "intrinsics": [
+        617.1589761579678,
+        617.1589761579678,
+        319.5,
+        239.5
+      ],
+      "distortion": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "inspection": {
+      "parent": "base",
+      "parent_from_camera": [
+        [
+          -0.99845792,
+          -0.02710668,
+          0.04844596,
+          0.29851747
+        ],
+        [
+          -0.04858462,
+          0.0044801,
+          -0.99880902,
+          0.25637587
+        ],
+        [
+          0.02685735,
+          -0.99962251,
+          -0.00579016,
+          0.10831255
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "size": [
+        640,
+        480
+      ],
+      "intrinsics": [
+        617.1589761579678,
+        617.1589761579678,
+        319.5,
+        239.5
+      ],
+      "distortion": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  }
+}
