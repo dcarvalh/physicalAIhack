@@ -143,6 +143,56 @@ def replay(args, policy, pre, post, meta, feats, device, task, size):
           f"(max = new action chunk)")
 
 
+class VideoRecorder:
+    """Writes the camera views side by side (as the policy sees them) to one MP4, in a background thread
+    so encoding never delays the control loop. Frames are dropped (and counted) if the writer falls behind."""
+
+    def __init__(self, path: Path, cameras, size, fps: int):
+        import queue
+        import threading
+
+        import cv2
+
+        self.cv2, self.cameras = cv2, list(cameras)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.path = path
+        w, h = size[0] * len(self.cameras), size[1]
+        self.writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), fps, (w, h))
+        if not self.writer.isOpened():
+            sys.exit(f"cannot open video writer for {path}")
+        self.q = queue.Queue(maxsize=fps * 10)
+        self.frames = self.dropped = 0
+        self.thread = threading.Thread(target=self._run, daemon=True)
+        self.thread.start()
+
+    def add(self, obs: dict, label: str):
+        try:
+            self.q.put_nowait(([obs[c] for c in self.cameras], label))
+        except Exception:  # noqa: BLE001 - queue.Full
+            self.dropped += 1
+
+    def _run(self):
+        cv2 = self.cv2
+        while (item := self.q.get()) is not None:
+            views, label = item
+            tiles = []
+            for name, img in zip(self.cameras, views):
+                tile = cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
+                cv2.putText(tile, name, (8, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2, cv2.LINE_AA)
+                tiles.append(tile)
+            frame = np.hstack(tiles)
+            cv2.putText(frame, label, (8, frame.shape[0] - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2,
+                        cv2.LINE_AA)
+            self.writer.write(frame)
+            self.frames += 1
+
+    def close(self):
+        self.q.put(None)
+        self.thread.join()
+        self.writer.release()
+        print(f"Video: {self.path} ({self.frames} frames, {self.dropped} dropped)")
+
+
 def run_robot(args, policy, pre, post, meta, feats, device, task, size):
     robot = make_robot(meta["cameras"], args.port, args.max_relative_target, args.release_torque)
     robot.connect()
@@ -158,6 +208,12 @@ def run_robot(args, policy, pre, post, meta, feats, device, task, size):
     print(f"Connected. {'DRY RUN (no actions sent)' if args.dry_run else 'RUNNING'} '{task}' "
           f"for {args.duration}s at {args.fps} fps on {device}. Ctrl+C to stop.", flush=True)
     period = 1.0 / args.fps
+    rec = None
+    if args.record:
+        path = Path(args.record).expanduser() if args.record != "auto" else (
+            Path.home() / "vla-rollouts" / f"{meta.get('run_name') or 'policy'}_{time.strftime('%m%d-%H%M%S')}.mp4")
+        rec = VideoRecorder(path, meta["cameras"], size, args.fps)
+        print(f"Recording cameras to {path}")
     t_end = time.perf_counter() + args.duration
     step, slow = 0, 0
     try:
@@ -170,6 +226,8 @@ def run_robot(args, policy, pre, post, meta, feats, device, task, size):
                     import cv2
                     Path(args.save_frames).mkdir(parents=True, exist_ok=True)
                     cv2.imwrite(str(Path(args.save_frames) / f"{c}.jpg"), cv2.cvtColor(obs[c], cv2.COLOR_RGB2BGR))
+            if rec:
+                rec.add(obs, f"t={step / args.fps:5.1f}s  {'DRY RUN' if args.dry_run else 'LIVE'}  {task}")
             action = infer(policy, pre, post, obs, feats, device, task)
             if not args.dry_run:
                 robot.send_action(action)
@@ -186,6 +244,8 @@ def run_robot(args, policy, pre, post, meta, feats, device, task, size):
         print("Stopped by user.")
     finally:
         robot.disconnect()
+        if rec:
+            rec.close()
         print(f"{step} steps, {slow} over the {period * 1000:.0f} ms budget. "
               f"Torque {'released' if args.release_torque else 'kept on (arm holds pose)'}.")
 
@@ -203,6 +263,8 @@ def main():
                     help="per-step joint cap in normalized units (0 = off)")
     ap.add_argument("--port", help="follower serial port (default: found by USB serial)")
     ap.add_argument("--dry-run", action="store_true", help="connect and infer, but never send actions")
+    ap.add_argument("--record", nargs="?", const="auto", metavar="OUT.mp4",
+                    help="record all cameras side by side to one MP4 (no path: ~/vla-rollouts/<run>_<time>.mp4)")
     ap.add_argument("--save-frames", help="dir: save each camera's resized frame after 1 s (check vs training)")
     ap.add_argument("--release-torque", action="store_true", help="disable torque on exit (arm goes limp)")
     ap.add_argument("--replay", help="prepared dataset dir: open-loop check, no hardware")

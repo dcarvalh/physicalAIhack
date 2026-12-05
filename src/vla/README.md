@@ -82,6 +82,9 @@ $PY src/vla/run_policy.py --model $M --duration 40                              
   holds its pose (`--release-torque` to go limp).
 - Device: `auto` = Intel iGPU (torch XPU) when available. Sync inference: the arm pauses briefly while a new
   chunk is computed. `--n-action-steps 25` re-plans more often.
+- `--record [out.mp4]` writes all cameras side by side (the 640x360 frames the policy sees, 1920x360 total,
+  at the control rate, with time/mode/task overlay) to one MP4; without a path it goes to
+  `~/vla-rollouts/<run>_<MMDD-HHMMSS>.mp4`. Encoding runs in a background thread.
 - Task: the first task of the training set by default; `--task "place the brick on the green plate"`.
 
 Checked 2026-12-05: the whole chain was run on a 2-episode subset with ACT (4 CPU steps) and SmolVLA (2 CPU
