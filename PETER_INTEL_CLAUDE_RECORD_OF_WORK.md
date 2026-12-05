@@ -275,3 +275,6 @@
 - Mock mode until real files exist (orange MOCK badge); keys 1/2/3 rehearse the PatchCore device switch. Live mode reads runs/inspect/decisions.jsonl, runs/telemetry-*.csv, runs/bench/bench-*.json and new runs/dashboard/events.jsonl + live.jpg via `dashboard.emit` (state/brick/log/frame). INTERFACES.md updated.
 - Checked: mock and a faked live run render without console errors; /runs/ only serves images under runs/dashboard and runs/inspect.
 - Open: sort_cycle.py must call emit.state/brick/frame; live device switching is mock-only.
+
+## 2026-12-05 ~18:35 CET: Dashboard restyled (Peter's ask: white, Intel blue, professional)
+- src/dashboard/index.html: white panels on light grey, solid Intel-blue (#0068B5) header bar, flat (no glows/gradients), monospace figures, sentence-case labels. Mock demo video + screenshot in project files (dashboard/).
