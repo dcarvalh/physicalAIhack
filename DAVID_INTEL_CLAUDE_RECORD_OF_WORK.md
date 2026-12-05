@@ -89,3 +89,11 @@ The judges no longer keep episodes silently. When a pick or place ends by itself
 - The live brick has a ring: green when it is in the box, red when not.
 - Start positions are stored in `~/vla-recordings/pick_positions.json`. It is rebuilt from the dataset when its count does not match, for example after deleting episodes.
 - Logic is in `brick_heatmap.py` (`next_target`, `draw_target`, `cell_of`).
+
+## 2026-12-05 — recording session done, backed up
+
+- Final: pick 53 episodes, place 51 (after deleting pick 9 and place 3).
+- Backed up to Modal volume `vla-recordings-backup:/20261205-1557`: pick, place, pick_inspect, pick_v1, BAD_EPISODES.txt, pick_positions.json, about 1.3 GB.
+- Checked: file counts and byte sizes match the local files exactly.
+- Restore: `modal volume get vla-recordings-backup /20261205-1557 ~/vla-recordings-restore`.
+- Code is all on GitHub `main`.
