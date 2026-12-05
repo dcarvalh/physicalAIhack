@@ -8,3 +8,13 @@ HTTP POST http://localhost:8000/detections
 Body: {"objects": [{"label": str, "x": float, "y": float}]}
 Owner: Michal
 -->
+
+## sort loop → dashboard
+Files under `runs/dashboard/` (gitignored), written with `src/dashboard/emit.py` (stdlib only, `PYTHONPATH=src`):
+- `events.jsonl`, one JSON object per line, all with `t` (unix s) and `type`:
+  - `{"type":"state","state":"HOME|PRESENT|FREEZE|INSPECT|UNROTATE|PLACE|RETURN","brick":int|str,"note":str}` ← `emit.state()`
+  - `{"type":"brick","brick":..,"verdict":"good|bad","plate":"green|blue","truth":"good|bad"|null,"cycle_s":float,"retries":int,"reinspections":int,"policy_ms":float|null}` ← `emit.brick()`
+  - `{"type":"log","text":str}` ← `emit.log()`
+- `live.jpg`: latest camera frame ← `emit.frame(jpeg_bytes)` (atomic replace).
+The dashboard also reads `runs/inspect/decisions.jsonl` (vision.inspector), `runs/telemetry-*.csv` and `runs/bench/bench-*.json` as they are.
+Server: `python src/dashboard/server.py`, http://localhost:8765. Owner: Peter.

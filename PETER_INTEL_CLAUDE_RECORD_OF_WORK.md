@@ -269,3 +269,9 @@
 ## 2026-12-05 ~16:55 CET: Success factors for the SmolVLA run (53 pick / 51 place eps)
 - Ranked failure variables from repo state (DAVID record of work, STUDIO_BUGS, vision README). Biggest: (1) train/run mismatch (camera names, 640x360 downscale, dropped cameras, task text "pick up a brick", calibration file) must be identical at run time; (2) too few training steps (aim ~20k, check the gripper closes on a held-out episode before arm time); (3) learned place with ~25 eps per plate is riskier than a scripted place; (4) single-view inspection: Brick Inspection Cell caught 7/26 marks with 1 view vs 24/26 with 3; (5) SmolVLA ~1.9 s per chunk, so run chunks async.
 - Advice: ACT on the same data in parallel as a backup, scripted place as fallback, 3 inspection views, 10-trial test at 3 covered + 1 uncovered spot, then freeze.
+
+## 2026-12-05 ~18:30 CET: Live results dashboard (src/dashboard)
+- New `src/dashboard/` (stdlib only, offline): `python src/dashboard/server.py` → http://localhost:8765. Dark Intel-blue UI: live camera, PatchCore verdict + heatmap + decision flow, 7-state control loop lit up with engine per state, KPIs (sorted, accuracy, median cycle, inspection ms, J per brick, retries/re-inspections), PatchCore p50/p99/mJ per CPU/iGPU/NPU, live RAPL power, anomaly-score chart, plate counts.
+- Mock mode until real files exist (orange MOCK badge); keys 1/2/3 rehearse the PatchCore device switch. Live mode reads runs/inspect/decisions.jsonl, runs/telemetry-*.csv, runs/bench/bench-*.json and new runs/dashboard/events.jsonl + live.jpg via `dashboard.emit` (state/brick/log/frame). INTERFACES.md updated.
+- Checked: mock and a faked live run render without console errors; /runs/ only serves images under runs/dashboard and runs/inspect.
+- Open: sort_cycle.py must call emit.state/brick/frame; live device switching is mock-only.
