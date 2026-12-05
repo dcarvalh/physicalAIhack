@@ -75,3 +75,11 @@ curl -s -X POST localhost:7860/api/jobs:train -H 'Content-Type: application/json
 - `pi05_pick_2cam_v1` still queued; it starts when one of the two running jobs ends (~2.2 h at Pi0.5 speed).
 - ~17:57: H100 pick run canceled at once (Peter: "best GPU"); restarted as `smolvla_pick_2cam_v1` on **H200**, job `f0438a5d-53ab-400c-99b3-e73755b0bbf3`, 9,270 steps, 2.9 steps/s, ETA ~18:50. No faster than the H100 (3.7 steps/s on place): SmolVLA is limited by data loading, not the GPU.
 - SmolVLA place model files are local: `~/.local/share/physicalai/models/cee317ce-d36e-421a-84d5-c0b5e4ab2abb/exports/{openvino,torch}`.
+
+## Update ~20:45: Pi0.5
+
+- `pi05_place_2cam_v1` trained fully (3,720 steps) but Studio failed to download it (`docs/STUDIO_BUGS.md` #4: 42.7 GB archive vs 31 GB `/tmp` tmpfs). Not in Studio's model list.
+- Fetched from the Modal volume to **`~/vla-models/pi05_place_2cam_v1/`**: `exports/openvino/` (pi05.xml/.bin 6.1 GB + tokenizer + manifest), `exports/torch/` (8.8 GB), `metrics.csv`, `artifact.zip` (full archive incl. model.ckpt).
+- Val loss 0.051 after epoch 0, then flat at ~0.044 from epoch 1 to 19: more epochs didn't help.
+- `smolvla_pick_2cam_v1` done (H200): Studio model `8a4d0568`.
+- `pi05_pick_2cam_v1` (job `3fb946d1…`) training at ~0.42 steps/s, ETA ~22:15 + export; its download will hit the same bug. Fetch it with `modal volume get physicalai-training-92f4724e0e4b4e23aa0ef567321b515b jobs/3fb946d1-872f-4d8e-b652-262e6a663c37/artifact.zip ~/vla-models/pi05_pick_2cam_v1/` (~12 min).
