@@ -164,3 +164,13 @@
 - `act_present_v1_1205-0838` stopped by the watcher at 09:16 right after checkpoint 005000 reached the volume. Local: `~/vla-runs/act_present_v1_1205-0838/checkpoints/005000/pretrained_model`.
 - Offline replay on episode 0 (a training episode, so a sanity check only): open-loop MAE 3.3 normalized units (pan 1.6, lift 2.6, elbow 5.7, wrist flex 4.7, roll 1.5, gripper 3.7) vs ~33 for the untrained smoke model; iGPU 3 ms per step, ~1 s per new 100-action chunk.
 - Still running: SmolVLA (step ~2.4k at 09:15, 1.17 step/s → 5k ~09:52), Pi0.5 1,500 steps (step ~490 → done ~09:57).
+
+## 2026-12-05 10:10 — All three first models trained, fetched and replay-checked
+| model | run | steps | train loss | replay MAE (ep 0) | iGPU per step / per new chunk |
+|---|---|---|---|---|---|
+| ACT | act_present_v1_1205-0838 | 5k (stopped) | — | 3.3 (full ep) | 3 ms / ~1.0 s (chunk 100) |
+| SmolVLA | smolvla_present_v1_1205-0831 | 5k (stopped) | 0.038 | 2.0 (full ep) | 7 ms / ~1.9 s (chunk 50) |
+| Pi0.5 | pi05_present_v1_1205-0853 | 1.5k | 0.009 | 6.1 (first 60 frames only) | 7 ms / ~1.5 s (chunk 50) |
+- Models in `~/vla-runs/<run>/checkpoints/<step>/pretrained_model` (Pi0.5 9.4 GB, loads in 76 s). Replay is on a training episode: plumbing check, not generalization. All Modal apps stopped.
+- Pi0.5 in PyTorch on XPU is usable (~1.5 s/chunk), much better than the 8 s CPU figure; OpenVINO export is optional for now.
+- Next: dry run then real runs on the arm (`src/vla/run_policy.py --dry-run`, then without).
