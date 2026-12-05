@@ -58,6 +58,8 @@ CROP_X, CROP_Y, CROP_S = POSES["inspection_crop_xywh_1280x720"][:3]
 RAISE = 12.0          # shoulder_lift units: lift the brick clear of the table before gliding
 GRIP_SQUEEZE = 5.0    # carry: command this much below where the gripper stopped on the brick
 MAX_SPEED = 60.0      # normalized units per second for scripted glides
+KEY_GRACE_S = 1.0     # space/Enter ignored this long after an episode starts (a held or repeated GO key kept
+                      # the first real place episode after 6 frames, 5 Dec 14:12)
 
 
 def features(size):
@@ -327,7 +329,7 @@ def record_episode(robot, leader, ds, task: str, judge, show, max_seconds: float
         if good:
             decision = "keep"
             print(f"auto: GOOD {label}", flush=True)
-        elif k in (ord(" "), 13):
+        elif k in (ord(" "), 13) and el > KEY_GRACE_S:   # the GO / hand-over space must not also keep
             decision = "keep"
         elif k in (ord("d"), 8):
             decision = "discard"
