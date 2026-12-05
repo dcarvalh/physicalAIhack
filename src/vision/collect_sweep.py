@@ -5,10 +5,14 @@ gripper and press Enter. It closes, turns wrist_roll through --views angles acro
 full 1280x720 frame per angle to data/raw/<label>/, turns the wrist back and opens again. Then the next brick.
 
   PY=~/physical-ai-studio/application/backend/.venv/bin/python
-  PYTHONPATH=src $PY -m vision.collect_sweep --label good --lock   # first run: lock exposure + white balance
+  PYTHONPATH=src $PY -m vision.collect_sweep --label good
   PYTHONPATH=src $PY -m vision.collect_sweep --label marked
   PYTHONPATH=src $PY -m vision.collect_sweep --label empty         # no brick: the gripper closes empty
   PYTHONPATH=src python3 -m vision.collect_sweep --dry-run         # no hardware: print the plan only
+
+The photos match the ones the sorting cycle takes (~/vla-recordings/pick_inspect, from src/vla/record_pick.py):
+the camera is locked to fixed values measured to give the same colours (PICK_LOCK), and the arm's
+gravity sag at the inspect pose is cancelled the same way record_pick.inspect() does it.
 
 Good photos: every brick colour, and re-grip each brick in its 4 directions (the 2 faces against the fingers
 never show). Close any Studio session first: it holds the arm port and the cameras.
@@ -38,6 +42,12 @@ POSES = vconfig.path("src/vla/poses.json")
 ROLL_DEG_PER_UNIT = (3977 - 130) / 200 * 360 / 4096   # follower calibration, as in inspect_pose.py
 ROLL = JOINTS.index("wrist_roll")
 GRIP = JOINTS.index("gripper")
+SAG_MAX = 8.0   # max per-joint over-command to cancel gravity sag at the inspect pose (as record_pick.py)
+# Fixed values that reproduce the pick recorder's inspection photos (~/vla-recordings/pick_inspect, 53 eps, wall
+# BGR 149/148/146 +-2). Those were taken on librealsense AUTO (opening the camera resets lock_cameras.sh's V4L2
+# values). Measured 5 Dec ~17:15 by sweeping white balance x gain: 3800 K / gain 48 gives wall 151/145/147, closer
+# than auto now. Exposure in 100 us units: 200 = 20 ms = two 50 Hz mains cycles, no flicker.
+PICK_LOCK = {"exposure": 200.0, "gain": 48.0, "white_balance": 3800.0}
 
 
 def load_poses(path: Path) -> tuple[np.ndarray, tuple[float, float], list[int]]:
@@ -71,6 +81,22 @@ def glide(robot, a: np.ndarray, b: np.ndarray, speed: float, min_s: float = 0.6,
     return b.copy()
 
 
+def sag_fixed(robot, target: np.ndarray, pose: np.ndarray, speed: float) -> tuple[np.ndarray, np.ndarray]:
+    """Gravity holds the arm below `target` (elbow ~5 units with a brick). Command past it by the measured error,
+    once, as record_pick.inspect() does. Returns (pose last commanded, the corrected pose to come back to)."""
+    time.sleep(0.3)
+    sag = np.clip(target - read_state(robot), -SAG_MAX, SAG_MAX)
+    sag[ROLL] = sag[GRIP] = 0.0
+    cmd = target + sag
+    if np.abs(sag).max() > 1.5:
+        pose = glide(robot, pose, cmd, speed)
+        time.sleep(0.3)
+    err = np.abs(read_state(robot) - target)
+    err[ROLL] = err[GRIP] = 0.0
+    print(f"  pose error after sag fix {err.max():.1f} ({JOINTS[int(err.argmax())]})", flush=True)
+    return pose, cmd
+
+
 def check_crop_box(raw: Path, box: list[int]) -> None:
     """vision.prepare reads data/raw/crop_box.json first. All photos in data/raw must share one box."""
     f = raw / "crop_box.json"
@@ -94,7 +120,10 @@ def main() -> None:
     ap.add_argument("--speed", type=float, default=40.0, help="max joint speed, normalized units per second")
     ap.add_argument("--raw", type=Path, default=vconfig.path("data/raw"))
     ap.add_argument("--poses", type=Path, default=POSES)
-    ap.add_argument("--lock", action="store_true", help="auto-settle, then lock exposure/white balance and save it")
+    ap.add_argument("--lock", action="store_true",
+                    help="auto-settle, lock exposure/white balance at the auto values and save them to --lock-file. "
+                         "Default: apply --lock-file if it exists, else PICK_LOCK (matches the pick recorder's photos)")
+    ap.add_argument("--lock-file", type=Path, default=None, help="camera lock JSON (default data/camera_lock.json)")
     ap.add_argument("--dry-run", action="store_true", help="print the plan, no robot or camera")
     a = ap.parse_args()
 
@@ -119,7 +148,7 @@ def main() -> None:
     pipe, sensor, _ = open_realsense(INSPECT_SERIAL, 1280, 720, 30)
     for _ in range(30):   # let auto exposure settle before locking
         grab(pipe)
-    lock_file = vconfig.path(LOCK_FILE)
+    lock_file = a.lock_file or vconfig.path(LOCK_FILE)
     if a.lock:
         vals = lock_camera(pipe, sensor)
         lock_file.parent.mkdir(parents=True, exist_ok=True)
@@ -129,7 +158,15 @@ def main() -> None:
         apply_lock(sensor, json.loads(lock_file.read_text()))
         print("camera lock applied from", lock_file)
     else:
-        print("WARNING: camera not locked (auto exposure). Run once with --lock.")
+        apply_lock(sensor, PICK_LOCK)
+        print("camera locked to match the pick recorder's photos:", PICK_LOCK)
+    try:
+        import pyrealsense2 as rs
+        sensor.set_option(rs.option.power_line_frequency, 1)   # 50 Hz, as lock_cameras.sh
+    except Exception as e:  # noqa: BLE001
+        print("could not set power line frequency:", e)
+    for _ in range(10):   # let the new settings take effect
+        grab(pipe)
 
     robot = make_robot_from_config(SOFollowerRobotConfig(
         port=port_for(FOLLOWER_SERIAL), id="follower", use_degrees=False, disable_torque_on_disconnect=False))
@@ -146,7 +183,8 @@ def main() -> None:
                 break
             n_brick += 1
             pose = glide(robot, pose, hold, a.speed, min_s=1.0)
-            time.sleep(0.5)
+            time.sleep(0.2)
+            pose, held = sag_fixed(robot, hold, pose, a.speed)
             stamp = datetime.now().strftime("%m%d-%H%M%S")
             for k, r in enumerate(rolls):
                 nxt = pose.copy()
@@ -162,7 +200,7 @@ def main() -> None:
                                       "joints": dict(zip(JOINTS, st.round(1).tolist()))}) + "\n")
                 n_photo += 1
             log.flush()
-            pose = glide(robot, pose, hold, a.speed)   # wrist back to the inspect roll
+            pose = glide(robot, pose, held, a.speed)   # wrist back to the inspect roll
             pose = glide(robot, pose, open_, a.speed, min_s=1.0)
             print(f"brick {n_brick}: {len(rolls)} photos saved ({n_photo} this session). Take the brick out.")
     finally:
