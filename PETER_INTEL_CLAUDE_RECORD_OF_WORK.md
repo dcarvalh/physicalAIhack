@@ -209,3 +209,7 @@
 - Nothing in the VLA path uses an OpenCV bounding box today; colour+depth detection lives in src/classic (hue fix parked on peter/hue-colour-mask).
 - Recommendation: ACT-only for the pick (SmolVLA 1.9 s/chunk and never closed the gripper), real-only baseline first, sim mix only as an A/B after a unit check; scripted place; OpenCV box for the empty-table check and a scripted fallback; OpenVINO-export ACT.
 - Open: clarifying questions sent to Peter (what the box feeds, policy vs scripted place, episode counts real/sim).
+
+## 2026-12-05 ~13:25: Creativity/presentation add-ons researched
+- No public data on how creativity was scored at Junction or similar SO-101 hacks (only 2nd place Ricotta Pi is public; AMD/Seeed recaps only say "polished demos, innovation, practical relevance"). Ranking is an inference from the Zurich rubric wording ("original ideas beyond the baseline, product presentation").
+- Ranked add-ons: (1) "judge makes a defect" live challenge (PatchCore trained on good bricks only, so it catches defects it never saw); (2) live QC dashboard: camera + PatchCore heatmap + verdict + ms and mJ per brick per device; (3) self-recovery: re-grasp when the grip is empty or a judge pulls the brick; (4) live digital twin mirror (MuJoCo/Isaac); (5) product framing + per-brick quality report from the JSONL log. Skip voice/LLM agents.
