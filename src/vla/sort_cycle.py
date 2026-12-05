@@ -25,7 +25,9 @@ Before: close Studio (it holds the arm and the cameras) and run src/vla/lock_cam
 The side D415 gets the same lock as the PatchCore photos: data/camera_lock.json if it exists, else
 vision.collect_sweep.PICK_LOCK (the same rule collect_sweep.py uses).
 Logs: runs/sort/<time>/cycles.jsonl, crop + heatmap per view; dashboard events (src/dashboard/emit.py);
-inspector decisions in runs/inspect/decisions.jsonl.
+inspector decisions in runs/inspect/decisions.jsonl. Live dashboard (python src/dashboard/server.py, sort_master starts
+it): states, joints for the 3D twin, and the overhead camera with the wrist inset 4x a second from its own thread
+(emit.CameraFeed; --live-cam none turns it off). During INSPECT the panel shows the PatchCore heatmap per view instead.
 """
 
 from __future__ import annotations
@@ -70,6 +72,15 @@ GRIP_OPEN = 50.0    # hand-pick: open wide
 
 class Stop(Exception):
     pass
+
+
+FEED = None   # dashboard.emit.CameraFeed while the robot is connected
+
+
+def live_cam(on: bool) -> None:
+    """Pause the live camera panel while inspect() shows heatmaps there, resume after."""
+    if FEED is not None:
+        FEED.resume() if on else FEED.pause()
 
 
 def emit(kind: str, *args, **kw) -> None:
@@ -239,6 +250,7 @@ def inspect(arm: Arm, side: SideCamera, inspector, views: int, out: Path, n: int
     insp = arm.sag_fixed(insp)
 
     emit("state", "INSPECT", brick=n)
+    live_cam(False)
     rolls = [insp[ROLL]] if views <= 1 else list(np.linspace(ROLL_LO, ROLL_HI, views))
     rank = {"good": 0, "uncertain": 1, "bad": 2}
     per_view, worst, in_crop = [], None, 0
@@ -298,6 +310,7 @@ def cycle(arm, side, inspector, pick, place, args, n: int, out: Path, log) -> No
             rec["retries"] += 1
             continue
         rec["inspect"] = inspect(arm, side, inspector, args.views, out, n, not args.no_drop_check)
+        live_cam(True)   # heatmaps done: back to the live overhead camera
         if rec["inspect"]["dropped"]:
             print("  no brick in the inspection crop: dropped? back to the pick", flush=True)
             rec["retries"] += 1
@@ -364,6 +377,8 @@ def main() -> None:
     ap.add_argument("--max-rel", type=float, default=25.0, help="per-step joint cap for model actions (0 = off)")
     ap.add_argument("--no-drop-check", action="store_true", help="don't treat 'no brick in the crop' as dropped")
     ap.add_argument("--out", type=Path, default=HERE.parent.parent / "runs" / "sort" / datetime.now().strftime("%m%d-%H%M"))
+    ap.add_argument("--live-cam", default="overhead",
+                    help="camera on the dashboard's live panel (overhead / wrist / none); the other is inset")
     ap.add_argument("--dry-run", action="store_true", help="print the settings and check the files, no hardware")
     a = ap.parse_args()
 
@@ -384,6 +399,7 @@ def main() -> None:
     rolls = [INSPECT[ROLL]] if a.views <= 1 else np.linspace(ROLL_LO, ROLL_HI, a.views).round(1).tolist()
     print(f"inspect: {a.views} view(s) at wrist_roll {rolls}, crop {CROP_BOX}, PatchCore {pc} on "
           f"{vcfg['models']['device']}, classifier {vcfg['models'].get('classifier') or 'off'}")
+    print(f"dashboard live camera: {a.live_cam}" + ("" if a.live_cam == "none" else " (+ inset), 4 fps"))
     print(f"tasks: pick {'(by hand)' if a.hand_pick else repr(a.pick_task)}; place {TASK_PLACE_GREEN!r} / "
           f"{TASK_PLACE_BLUE!r}; policies on {a.policy_device}; logs -> {a.out}")
     if not (pc / "model.xml").exists():
@@ -405,6 +421,14 @@ def main() -> None:
     side = SideCamera()
     robot = make_robot(tuple(sorted(set(pick_cams + place_cams))), None, a.max_rel, release_torque=False)
     robot.connect()
+    global FEED
+    if a.live_cam != "none":
+        try:
+            from dashboard.emit import CameraFeed
+            other = next((c for c in robot.cameras if c != a.live_cam), None)
+            FEED = CameraFeed(robot.cameras, main=a.live_cam, inset=other).start()
+        except Exception as e:  # noqa: BLE001  never let the dashboard stop the arm
+            print(f"(dashboard feed off: {e})", flush=True)
     log = (a.out / "cycles.jsonl").open("a")
     emit("state", "HOME", note="sort_cycle started")
     n = 0
@@ -419,6 +443,8 @@ def main() -> None:
         print(f"\nstopped: {e or 'Ctrl+C'}. The arm holds where it is.", flush=True)
         emit("state", "STOP", note=str(e))
     finally:
+        if FEED is not None:
+            FEED.stop()
         log.close()
         side.close()
         robot.disconnect()   # torque stays on: the follower holds its pose

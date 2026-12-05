@@ -59,7 +59,7 @@ python3 src/vla/sort_master.py --real --hand-pick   # real, brick handed in (Ent
 python3 src/vla/sort_master.py --real --bricks 3    # real, full cycle with the pick model
 ```
 
-Rules: the arm moves only with `--real`, and only after the human types `go`. Stop with Ctrl+C or `touch src/vla/STOP` (the arm holds its pose). Optional live view: `python3 src/dashboard/server.py` → http://localhost:8765. Plan and status page: https://claude.ai/artifact/EwiEoJZmpY2aDD7ZwajE3E. How each model was run and checked on the arm: `docs/PLACE_RUN_HANDOFF.md`. Never run a model through a Studio session without the wrong-arm check (`docs/STUDIO_BUGS.md` #1).
+Rules: the arm moves only with `--real`, and only after the human types `go`. Stop with Ctrl+C or `touch src/vla/STOP` (the arm holds its pose). Live view: `--real` starts `src/dashboard/server.py --live` (nice 10, left running) and opens http://localhost:8765; the loop streams the overhead camera with the wrist inset at 4 fps from its own thread (no measurable lag: 30 Hz loop p99 33.5 ms with and without), heatmaps during INSPECT. `--no-dashboard` / `-- --live-cam none` turn it off. Plan and status page: https://claude.ai/artifact/EwiEoJZmpY2aDD7ZwajE3E. How each model was run and checked on the arm: `docs/PLACE_RUN_HANDOFF.md`. Never run a model through a Studio session without the wrong-arm check (`docs/STUDIO_BUGS.md` #1).
 
 ## SO-101 SAGE capture
 
