@@ -1,0 +1,29 @@
+{
+  "_note": "Normalized joint units (Studio/LeRobot use_degrees=False). inspect: found with src/vla/inspect_pose.py 2026-12-05 (runs/inspect_pose/probe1 snap_32 + sweep_02): orange brick inside the plain-wall crop, ~16 cm from the inspection D415, 190-230 px through the sweep.",
+  "inspect": {
+    "shoulder_pan": -22.4,
+    "shoulder_lift": -39.3,
+    "elbow_flex": 38.9,
+    "wrist_flex": 43.5,
+    "wrist_roll": -53.8,
+    "gripper": 18.4
+  },
+  "inspect_roll_sweep": [
+    -98.0,
+    -4.0
+  ],
+  "inspection_crop_xywh_1280x720": [
+    420,
+    30,
+    440,
+    440
+  ],
+  "home": {
+    "shoulder_pan": -11.4,
+    "shoulder_lift": -29.5,
+    "elbow_flex": 23.3,
+    "wrist_flex": 69.8,
+    "wrist_roll": -3.7,
+    "gripper": 30.5
+  }
+}
