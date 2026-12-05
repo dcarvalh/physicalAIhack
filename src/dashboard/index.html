@@ -6,173 +6,157 @@
 <title>Sortline · Live results</title>
 <style>
 :root{
-  --bg:#070b12; --bg2:#0b111c; --panel:#0f1724; --panel2:#131d2d; --line:rgba(148,180,220,.10); --line2:rgba(148,180,220,.18);
-  --ink:#e8eef7; --ink2:#a7b4c6; --ink3:#6b7a90;
-  --blue:#0068b5; --blue2:#1a8cff; --cyan:#00c7fd; --cyan-dim:rgba(0,199,253,.14);
-  --good:#2fd47d; --bad:#ff5d6c; --warn:#ffb547;
-  --good-bg:rgba(47,212,125,.12); --bad-bg:rgba(255,93,108,.12); --warn-bg:rgba(255,181,71,.12);
-  --r:14px;
-  --font:"Intel One Display","IntelOne Display",Inter,"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+  --bg:#f3f5f8; --panel:#ffffff; --line:#e3e8ef; --line2:#cfd7e2;
+  --ink:#0b1b2b; --ink2:#4a5a6e; --ink3:#7d8a9b;
+  --blue:#0068b5; --blue-dk:#00285a; --blue-lt:#e8f1fa; --cyan:#00c7fd;
+  --good:#16834a; --bad:#c8102e; --warn:#b36b00;
+  --good-bg:#eaf6ef; --bad-bg:#fcebee; --warn-bg:#fdf3e2;
+  --r:6px;
+  --font:"Intel One Display","IntelOne Display","Intel Clear",Inter,"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
   --mono:"Intel One Mono","JetBrains Mono","SFMono-Regular",Consolas,"Liberation Mono",monospace;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
-body{background:radial-gradient(1200px 600px at 12% -10%,rgba(0,104,181,.22),transparent 60%),
-  radial-gradient(900px 500px at 105% 110%,rgba(0,199,253,.08),transparent 60%),var(--bg);
-  color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.35;-webkit-font-smoothing:antialiased;
-  font-variant-numeric:tabular-nums;overflow-x:hidden}
-.app{display:grid;grid-template-rows:auto auto 1fr auto;gap:14px;padding:16px 20px 18px;min-height:100vh;max-width:2200px;margin:0 auto}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.35;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;overflow-x:hidden}
+.app{display:grid;grid-template-rows:auto auto 1fr auto;gap:14px;padding:0 20px 16px;min-height:100vh;max-width:2200px;margin:0 auto}
 
-/* header */
-header{display:flex;align-items:center;gap:18px}
-.brand{display:flex;align-items:center;gap:12px}
-.mark{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--blue),var(--cyan));display:grid;place-items:center;
-  box-shadow:0 0 0 1px rgba(255,255,255,.08) inset,0 6px 24px rgba(0,140,255,.35)}
-.mark svg{width:20px;height:20px}
-.brand h1{font-size:18px;font-weight:650;letter-spacing:.2px}
-.brand small{display:block;color:var(--ink3);font-size:12px;font-weight:500;letter-spacing:.3px}
+header{display:flex;align-items:center;gap:20px;margin:0 -20px;padding:12px 20px;background:var(--blue);color:#fff}
+.brand{display:flex;align-items:baseline;gap:14px}
+.mark{display:none}
+.brand h1{font-size:19px;font-weight:600;letter-spacing:0}
+.brand small{color:rgba(255,255,255,.75);font-size:13px;font-weight:400}
 .spacer{flex:1}
-.pill{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:999px;border:1px solid var(--line2);
-  background:rgba(255,255,255,.03);color:var(--ink2);font-size:12px;font-weight:600;letter-spacing:.4px;white-space:nowrap}
-.pill .dot{width:8px;height:8px;border-radius:50%;background:var(--good);box-shadow:0 0 0 0 rgba(47,212,125,.6);animation:pulse 1.8s infinite}
-.pill.mock{color:var(--warn);border-color:rgba(255,181,71,.35);background:var(--warn-bg)}
-.pill.mock .dot{background:var(--warn);box-shadow:0 0 0 0 rgba(255,181,71,.6)}
-.pill.off .dot{background:var(--bad);animation:none}
-@keyframes pulse{0%{box-shadow:0 0 0 0 currentColor}70%{box-shadow:0 0 0 8px transparent}100%{box-shadow:0 0 0 0 transparent}}
-.stack{display:flex;gap:6px}
-.chip{font-family:var(--mono);font-size:11px;padding:5px 8px;border-radius:7px;border:1px solid var(--line2);color:var(--ink2);background:rgba(255,255,255,.02)}
-.chip b{color:var(--cyan);font-weight:600}
-.clock{font-family:var(--mono);font-size:13px;color:var(--ink2)}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:4px 9px;border-radius:3px;background:rgba(255,255,255,.14);color:#fff;font-size:12px;font-weight:500;white-space:nowrap}
+.pill .dot{width:7px;height:7px;border-radius:50%;background:#7ee2a8}
+.pill.mock{background:#fff;color:var(--blue)}
+.pill.mock .dot{background:#f2a900}
+.pill.off .dot{background:#ff8a8a}
+.stack{display:flex;gap:16px;font-size:12.5px;color:rgba(255,255,255,.8)}
+.chip{font-size:12.5px;color:rgba(255,255,255,.8)}
+.chip b{color:#fff;font-weight:600}
+.clock{font-family:var(--mono);font-size:13px;color:#fff}
+footer .chip{color:var(--ink3);font-size:12px}
 
-/* KPIs */
-.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
-.kpi{position:relative;background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--r);padding:14px 16px 13px;overflow:hidden}
-.kpi:before{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:linear-gradient(90deg,var(--blue),var(--cyan));opacity:.7}
-.kpi .lab{color:var(--ink3);font-size:11px;font-weight:650;letter-spacing:1px;text-transform:uppercase}
-.kpi .val{font-size:34px;font-weight:650;letter-spacing:-.5px;margin-top:4px;line-height:1.05}
-.kpi .val small{font-size:15px;color:var(--ink2);font-weight:550;margin-left:3px;letter-spacing:0}
-.kpi .sub{color:var(--ink2);font-size:12px;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kpi .sub em{font-style:normal;color:var(--ink)}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;background:var(--panel);border:1px solid var(--line);border-radius:var(--r)}
+.kpi{padding:14px 18px 13px;border-left:1px solid var(--line)}
+.kpi:first-child{border-left:0}
+.kpi .lab{color:var(--ink2);font-size:12.5px;font-weight:500}
+.kpi .val{font-family:var(--mono);font-size:32px;font-weight:500;letter-spacing:-1px;margin-top:4px;line-height:1.05;color:var(--blue-dk)}
+.kpi .val small{font-size:15px;color:var(--ink3);font-weight:500;margin-left:3px;letter-spacing:0}
+.kpi .sub{color:var(--ink3);font-size:12px;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi .sub em{font-style:normal;color:var(--ink);font-weight:500}
 
-/* main grid */
 .grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr) minmax(250px,.62fr);grid-template-rows:minmax(0,1fr) auto;gap:14px;min-height:0}
-.panel{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;display:flex;flex-direction:column;min-width:0;min-height:0}
-.ph{display:flex;align-items:center;gap:10px;margin-bottom:12px}
-.ph h2{font-size:12px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:var(--ink2)}
-.ph .tag{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--ink3)}
-.eng{display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:10.5px;font-weight:600;padding:3px 7px;border-radius:6px;letter-spacing:.3px}
-.eng.CPU{color:#c9d4e4;background:rgba(201,212,228,.10)}
-.eng.GPU{color:#7fb8ff;background:rgba(26,140,255,.14)}
-.eng.NPU{color:var(--cyan);background:var(--cyan-dim)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;display:flex;flex-direction:column;min-width:0;min-height:0}
+.ph{display:flex;align-items:baseline;gap:10px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.ph h2{font-size:14px;font-weight:600;color:var(--ink)}
+.ph .tag{margin-left:auto;font-size:12px;color:var(--ink3)}
+.eng{display:inline-flex;align-items:center;font-size:11px;font-weight:600;padding:2px 6px;border-radius:3px;border:1px solid var(--line2);color:var(--ink2);background:#fff}
+.eng.GPU{color:var(--blue);border-color:#b7d0e8}
+.eng.NPU{color:#fff;background:var(--blue);border-color:var(--blue)}
 
-/* camera */
-.cam{position:relative;flex:1;border-radius:10px;overflow:hidden;background:#000;min-height:300px}
+.cam{position:relative;flex:1;border-radius:4px;overflow:hidden;background:#111;min-height:300px}
 .cam img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .cam.mock img{transform:scale(1.22);transform-origin:52% 46%}
-.cam .hud{position:absolute;left:12px;top:12px;display:flex;gap:8px;flex-wrap:wrap}
-.cam .hud .pill{background:rgba(7,11,18,.72);backdrop-filter:blur(6px);color:var(--ink)}
-.cam .rec{color:#fff}.cam .rec .dot{background:var(--bad)}
-.cam .corner{position:absolute;width:26px;height:26px;border-color:rgba(0,199,253,.85);border-style:solid}
-.cam .c1{left:10px;bottom:10px;border-width:0 0 2px 2px}.cam .c2{right:10px;bottom:10px;border-width:0 2px 2px 0}
-.cam .c3{right:10px;top:10px;border-width:2px 2px 0 0}
-.cam .bottom{position:absolute;left:0;right:0;bottom:0;padding:26px 16px 14px;background:linear-gradient(transparent,rgba(5,8,14,.85));display:flex;align-items:flex-end;gap:14px}
-.cam .now{font-size:26px;font-weight:700;letter-spacing:.5px}
-.cam .now small{display:block;font-size:12px;color:var(--ink2);font-weight:500;letter-spacing:.2px}
-.cam .empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--ink3);font-size:13px}
+.cam .hud{position:absolute;left:12px;top:12px;display:flex;gap:6px}
+.cam .hud .pill{background:#fff;color:var(--ink);border-radius:3px}
+.cam .rec .dot{background:var(--bad)}
+.cam .corner{display:none}
+.cam .bottom{position:absolute;left:12px;bottom:12px;right:12px;display:flex;align-items:flex-end;gap:10px}
+.cam .now{background:#fff;padding:8px 12px;border-radius:3px;font-size:18px;font-weight:600;color:var(--blue-dk);border-left:4px solid var(--blue)}
+.cam .now small{display:block;font-size:12px;color:var(--ink2);font-weight:400}
+.cam .bottom .eng{background:#fff}
+.cam .bottom .eng.NPU{background:var(--blue)}
+.cam .empty{position:absolute;inset:0;display:grid;place-items:center;color:#aab4c0;font-size:13px}
 
-/* inspection */
 .insp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;flex:1;min-height:0}
-.heat{position:relative;border-radius:10px;overflow:hidden;background:#05080e;height:100%;min-height:220px;border:1px solid var(--line)}
+.heat{position:relative;border-radius:4px;overflow:hidden;background:#111;height:100%;min-height:220px}
 .heat canvas,.heat img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .heat img{object-fit:contain}
-.heat .lbl{position:absolute;left:8px;bottom:8px;font-family:var(--mono);font-size:10.5px;color:var(--ink2);background:rgba(5,8,14,.7);padding:3px 6px;border-radius:5px}
-.scale{position:absolute;right:8px;top:8px;bottom:8px;width:6px;border-radius:3px;background:linear-gradient(#ff3b30,#ffcc00,#22d3ee,#1e3a8a)}
-.verdict{border-radius:12px;padding:14px 14px 12px;border:1px solid var(--line2);transition:background .3s,border-color .3s}
-.verdict .big{display:flex;align-items:center;gap:10px;font-size:30px;font-weight:750;letter-spacing:.5px}
-.verdict .big svg{width:30px;height:30px;flex:none}
-.verdict .why{color:var(--ink2);font-size:12px;margin-top:6px;min-height:32px}
-.verdict.good{background:var(--good-bg);border-color:rgba(47,212,125,.35)}.verdict.good .big{color:var(--good)}
-.verdict.bad{background:var(--bad-bg);border-color:rgba(255,93,108,.35)}.verdict.bad .big{color:var(--bad)}
-.verdict.uncertain{background:var(--warn-bg);border-color:rgba(255,181,71,.35)}.verdict.uncertain .big{color:var(--warn)}
+.heat .lbl{position:absolute;left:8px;bottom:8px;font-size:11px;color:var(--ink);background:#fff;padding:2px 6px;border-radius:3px}
+.scale{position:absolute;right:8px;top:8px;bottom:8px;width:5px;border-radius:2px;background:linear-gradient(#ff3b30,#ffcc00,#22d3ee,#1e3a8a)}
+.verdict{padding:12px 14px;border:1px solid var(--line);border-left:4px solid var(--line2);border-radius:4px;background:#fff}
+.verdict .big{display:flex;align-items:center;gap:9px;font-size:28px;font-weight:600}
+.verdict .big svg{width:26px;height:26px;flex:none}
+.verdict .why{color:var(--ink2);font-size:12.5px;margin-top:6px;min-height:32px}
+.verdict.good{border-left-color:var(--good);background:var(--good-bg)}.verdict.good .big{color:var(--good)}
+.verdict.bad{border-left-color:var(--bad);background:var(--bad-bg)}.verdict.bad .big{color:var(--bad)}
+.verdict.uncertain{border-left-color:var(--warn);background:var(--warn-bg)}.verdict.uncertain .big{color:var(--warn)}
 .verdict.none .big{color:var(--ink3)}
 .meter{margin-top:14px}
-.meter .row{display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink3);margin-bottom:6px}
-.meter .row b{color:var(--ink);font-weight:650;font-family:var(--mono)}
-.track{position:relative;height:10px;border-radius:5px;background:rgba(255,255,255,.06)}
-.track .band{position:absolute;top:-3px;bottom:-3px;background:rgba(255,181,71,.18);border-left:1px dashed rgba(255,181,71,.6);border-right:1px dashed rgba(255,181,71,.6)}
-.track .th{position:absolute;top:-6px;bottom:-6px;width:2px;background:var(--ink);border-radius:1px}
-.track .fill{position:absolute;left:0;top:0;bottom:0;border-radius:5px;transition:width .5s cubic-bezier(.2,.8,.2,1),background .3s}
-.facts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
-.fact{background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:9px;padding:8px 10px}
-.fact .k{font-size:10.5px;color:var(--ink3);letter-spacing:.6px;text-transform:uppercase;font-weight:650}
-.fact .v{font-family:var(--mono);font-size:16px;margin-top:2px}
-.fact .v small{font-size:11px;color:var(--ink3);margin-left:3px}
+.meter .row{display:flex;justify-content:space-between;font-size:12px;color:var(--ink2);margin-bottom:7px}
+.meter .row b{color:var(--ink);font-weight:600;font-family:var(--mono)}
+.track{position:relative;height:6px;background:#e9edf2}
+.track .band{position:absolute;top:-4px;bottom:-4px;background:rgba(179,107,0,.12)}
+.track .th{position:absolute;top:-7px;bottom:-7px;width:2px;background:var(--ink)}
+.track .fill{position:absolute;left:0;top:0;bottom:0;transition:width .5s ease,background .3s}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:0;margin-top:14px;border-top:1px solid var(--line)}
+.fact{padding:9px 0 8px;border-bottom:1px solid var(--line)}
+.facts .fact:nth-child(odd){padding-right:10px}
+.fact .k{font-size:12px;color:var(--ink3)}
+.fact .v{font-family:var(--mono);font-size:17px;margin-top:2px;font-weight:500;color:var(--ink)}
+.fact .v small{font-size:12px;color:var(--ink3);margin-left:2px;font-weight:400}
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:14px;border:1px solid var(--line);border-radius:4px}
+.fn{padding:9px 11px;border-left:1px solid var(--line);min-width:0}
+.fn:first-child{border-left:0}
+.fn .k{font-size:12px;color:var(--ink3);display:flex;gap:6px;align-items:center}
+.fn .v{font-size:12.5px;margin-top:4px;line-height:1.45;color:var(--ink)}
+.fn .v b{font-weight:600}
+.fn.route.good{background:var(--good-bg)}.fn.route.bad,.fn.route.uncertain{background:var(--bad-bg)}
+.fn.route .v b{font-size:14px}
 
-.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:14px;position:relative}
-.fn{position:relative;background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-width:0}
-.fn:not(:last-child):after{content:"";position:absolute;right:-15px;top:50%;width:12px;height:2px;background:linear-gradient(90deg,var(--blue2),var(--cyan))}
-.fn:not(:last-child):before{content:"";position:absolute;right:-16px;top:calc(50% - 3px);border:4px solid transparent;border-left:5px solid var(--cyan)}
-.fn .k{font-size:10.5px;color:var(--ink3);letter-spacing:.6px;text-transform:uppercase;font-weight:650;display:flex;gap:6px;align-items:center}
-.fn .v{font-size:12.5px;margin-top:4px;line-height:1.45}
-.fn .v b{font-family:var(--mono)}
-.fn.hot{border-color:rgba(0,199,253,.45);background:rgba(0,199,253,.06)}
-.fn.route.good{border-color:rgba(47,212,125,.45);background:var(--good-bg)}.fn.route.bad,.fn.route.uncertain{border-color:rgba(255,93,108,.45);background:var(--bad-bg)}
-
-/* state machine */
-.sm{display:flex;flex-direction:column;gap:6px;flex:1;position:relative}
-.st{position:relative;display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:10px;padding:9px 11px;border-radius:10px;border:1px solid var(--line);
-  background:rgba(255,255,255,.02);transition:all .35s cubic-bezier(.2,.8,.2,1);overflow:hidden}
-.st .n{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--ink3);border:1px solid var(--line2)}
-.st .nm{font-weight:700;font-size:13px;letter-spacing:.6px;color:var(--ink2)}
-.st .ds{font-size:11.5px;color:var(--ink3);margin-top:1px}
-.st .bar{position:absolute;left:0;bottom:0;height:2px;background:linear-gradient(90deg,var(--blue2),var(--cyan));width:0}
-.st.done .n{background:rgba(0,199,253,.12);border-color:transparent;color:var(--cyan)}
+.sm{display:flex;flex-direction:column;flex:1}
+.st{position:relative;display:grid;grid-template-columns:24px 1fr auto;align-items:center;gap:10px;padding:10px 10px;border-bottom:1px solid var(--line);transition:background .25s}
+.st:last-child{border-bottom:0}
+.st .n{font-size:12px;font-weight:600;color:var(--ink3);text-align:center}
+.st .nm{font-weight:600;font-size:13.5px;color:var(--ink2)}
+.st .nm{text-transform:capitalize}
+.st .ds{font-size:12px;color:var(--ink3);margin-top:1px}
+.st .bar{position:absolute;left:0;bottom:0;height:3px;background:var(--cyan);width:0}
+.st.done .n{color:var(--blue)}
 .st.done .nm{color:var(--ink)}
-.st.on{border-color:rgba(0,199,253,.6);background:linear-gradient(90deg,rgba(0,104,181,.35),rgba(0,199,253,.08));box-shadow:0 0 0 1px rgba(0,199,253,.25),0 8px 30px rgba(0,140,255,.25);transform:translateX(4px)}
-.st.on .n{background:var(--cyan);color:#001826;border-color:transparent;box-shadow:0 0 14px rgba(0,199,253,.8)}
-.st.on .nm{color:#fff}.st.on .ds{color:var(--ink2)}
-.st.on.err{border-color:rgba(255,93,108,.7);background:var(--bad-bg)}
-.smnote{margin-top:8px;font-size:12px;color:var(--warn);min-height:16px}
+.st.on{background:var(--blue)}
+.st.on .n,.st.on .nm{color:#fff}.st.on .ds{color:rgba(255,255,255,.8)}
+.st.on .eng{background:#fff;color:var(--blue);border-color:#fff}
+.st.on.err{background:var(--bad)}
+.smnote{margin-top:8px;font-size:12.5px;color:var(--warn);min-height:16px}
 
-/* bottom row */
 .bottomrow{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,1.05fr) minmax(0,.9fr);gap:14px}
-table.dev{width:100%;border-collapse:collapse;font-size:12.5px}
-table.dev th{font-size:10.5px;letter-spacing:.8px;text-transform:uppercase;color:var(--ink3);font-weight:650;text-align:right;padding:0 6px 8px}
-table.dev th:first-child{text-align:left}
-table.dev td{padding:7px 6px;border-top:1px solid var(--line);text-align:right;font-family:var(--mono)}
-table.dev td:first-child{text-align:left;font-family:var(--font)}
-table.dev tr.act td{background:rgba(0,199,253,.06)}
-table.dev tr.act td:first-child{box-shadow:inset 2px 0 0 var(--cyan)}
+table.dev{width:100%;border-collapse:collapse;font-size:13px}
+table.dev th{font-size:12px;color:var(--ink3);font-weight:500;text-align:right;padding:0 6px 8px}
+table.dev th:first-child{text-align:left;padding-left:0}
+table.dev td{padding:8px 6px;border-top:1px solid var(--line);text-align:right;font-family:var(--mono);color:var(--ink)}
+table.dev td:first-child{text-align:left;font-family:var(--font);padding-left:0}
+table.dev tr.act td{font-weight:600}
 table.dev .barc{width:34%}
-.hb{height:8px;border-radius:0 4px 4px 0;background:var(--blue2);opacity:.9;min-width:2px}
-tr.act .hb{background:var(--cyan)}
-.devbtn{cursor:pointer;background:none;border:1px solid var(--line2);color:var(--ink2);font:600 10.5px var(--mono);border-radius:6px;padding:3px 7px;margin-left:6px}
-.devbtn:hover{border-color:var(--cyan);color:var(--cyan)}
-.note{font-size:11px;color:var(--ink3);margin-top:8px}
+.hb{height:8px;background:#b7cbe0;min-width:2px}
+tr.act .hb{background:var(--blue)}
+.devbtn{cursor:pointer;background:none;border:0;color:var(--blue);font:500 12px var(--font);margin-left:8px;text-decoration:underline;text-underline-offset:2px}
+.live{color:var(--blue);font-size:12px;font-weight:600;margin-left:8px}
+.note{font-size:12.5px;color:var(--ink2);margin-top:10px}
+.note b{color:var(--blue)}
 .spark{position:relative;flex:1;min-height:92px}
 .spark svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.tele{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
-.tele .fact .v{font-size:15px}
-.tip{position:fixed;pointer-events:none;background:#0b1422;border:1px solid var(--line2);border-radius:8px;padding:6px 9px;font-size:12px;color:var(--ink);
-  box-shadow:0 8px 24px rgba(0,0,0,.5);opacity:0;transition:opacity .12s;z-index:9;white-space:nowrap}
-.tip b{font-family:var(--mono)}
-.plates{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
-.plate{border-radius:11px;padding:10px 12px;border:1px solid var(--line);display:flex;align-items:center;gap:12px}
-.plate .disc{width:38px;height:38px;border-radius:50%;flex:none;box-shadow:inset 0 -5px 10px rgba(0,0,0,.35),inset 0 3px 6px rgba(255,255,255,.25)}
-.plate .cnt{font-size:26px;font-weight:700;line-height:1}
-.plate .pl{font-size:11px;color:var(--ink3);letter-spacing:.6px;text-transform:uppercase;font-weight:650}
-.seq{display:flex;flex-wrap:wrap;gap:5px}
-.bk{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;font:700 10px var(--mono);color:#06111d;position:relative;cursor:default}
+.tele{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-bottom:10px;border-bottom:1px solid var(--line)}
+.tele .fact{border:0;padding-top:0}
+.tele .fact .v{font-size:17px}
+.tip{position:fixed;pointer-events:none;background:#fff;border:1px solid var(--line2);border-radius:4px;padding:6px 9px;font-size:12px;color:var(--ink);box-shadow:0 4px 14px rgba(11,27,43,.12);opacity:0;transition:opacity .12s;z-index:9;white-space:nowrap}
+.plates{display:grid;grid-template-columns:1fr 1fr;gap:0;margin-bottom:12px;border-bottom:1px solid var(--line)}
+.plate{padding:2px 0 12px;display:flex;align-items:center;gap:12px}
+.plate .disc{width:14px;height:14px;border-radius:50%;flex:none}
+.plate .cnt{font-family:var(--mono);font-size:28px;font-weight:500;line-height:1;color:var(--blue-dk)}
+.plate .pl{font-size:12px;color:var(--ink3);margin-bottom:3px}
+.seq{display:flex;flex-wrap:wrap;gap:4px}
+.bk{width:24px;height:24px;border-radius:3px;display:grid;place-items:center;font:600 10px var(--mono);color:#fff;position:relative;cursor:default}
 .bk.good{background:var(--good)}.bk.bad{background:var(--bad)}
-.bk.wrong{outline:2px solid #fff;outline-offset:1px}
-.bk.wrong:after{content:"✕";position:absolute;top:-7px;right:-6px;font-size:9px;background:#fff;color:#000;border-radius:50%;width:12px;height:12px;display:grid;place-items:center}
-.bk.fresh{animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
-@keyframes pop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
-.log{font-family:var(--mono);font-size:11px;color:var(--ink3);margin-top:10px;line-height:1.55;max-height:70px;overflow:hidden}
-.legend{display:flex;gap:12px;font-size:11px;color:var(--ink3);margin-top:6px}
+.bk.wrong{outline:2px solid var(--ink);outline-offset:1px}
+.bk.fresh{animation:pop .4s ease-out}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+.log{font-family:var(--mono);font-size:11.5px;color:var(--ink2);margin-top:10px;line-height:1.55;max-height:70px;overflow:hidden}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--ink2);margin-top:6px}
 .legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:0}
-footer{display:flex;gap:16px;align-items:center;color:var(--ink3);font-size:11.5px}
-footer .stackline{display:flex;gap:6px;flex-wrap:wrap}
+footer{display:flex;gap:16px;align-items:center;color:var(--ink3);font-size:12px}
+footer .stackline{display:flex;gap:14px}
 @media (max-width:1400px){.kpis{grid-template-columns:repeat(3,1fr)}.grid{grid-template-columns:1fr 1fr}.bottomrow{grid-template-columns:1fr 1fr}}
 @media (max-width:900px){.grid,.bottomrow,.insp{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}}
 </style>
@@ -182,12 +166,12 @@ footer .stackline{display:flex;gap:6px;flex-wrap:wrap}
   <header>
     <div class="brand">
       <div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M7 20v-5l4-6 5 2"/><circle cx="16" cy="11" r="1.6" fill="#fff"/><path d="M16 11l3-4"/><path d="M18 5l2 3"/></svg></div>
-      <div><h1>Sortline</h1><small>SO-101 defect sorting · Intel Core Ultra · OpenVINO</small></div>
+      <div><h1>Sortline</h1></div><div><small>Defect sorting on SO-101 · Intel Core Ultra · OpenVINO</small></div>
     </div>
     <span id="src" class="pill"><span class="dot"></span><span id="srcTxt">CONNECTING</span></span>
     <div class="spacer"></div>
     <div class="stack" title="Engine per workload">
-      <span class="chip">policy <b>iGPU</b></span><span class="chip">PatchCore <b id="hdrDev">NPU</b></span><span class="chip">loop <b>CPU</b></span>
+      <span class="chip">Policy <b>iGPU</b></span><span class="chip">PatchCore <b id="hdrDev">NPU</b></span><span class="chip">Control loop <b>CPU</b></span>
     </div>
     <span class="clock" id="clock">--:--:--</span>
   </header>
@@ -198,29 +182,29 @@ footer .stackline{display:flex;gap:6px;flex-wrap:wrap}
     <div class="kpi"><div class="lab">Cycle time</div><div class="val" id="kCycle">–</div><div class="sub" id="kCycleSub">&nbsp;</div></div>
     <div class="kpi"><div class="lab">Inspection latency</div><div class="val" id="kLat">–</div><div class="sub" id="kLatSub">&nbsp;</div></div>
     <div class="kpi"><div class="lab">Energy per brick</div><div class="val" id="kEnergy">–</div><div class="sub" id="kEnergySub">&nbsp;</div></div>
-    <div class="kpi"><div class="lab">Recoveries</div><div class="val" id="kRec">0</div><div class="sub" id="kRecSub">&nbsp;</div></div>
+    <div class="kpi"><div class="lab">Retries and re-inspections</div><div class="val" id="kRec">0</div><div class="sub" id="kRecSub">&nbsp;</div></div>
   </section>
 
   <section class="grid">
     <div class="panel">
-      <div class="ph"><h2>Live camera</h2><span class="tag" id="camTag">inspection D415</span></div>
+      <div class="ph"><h2>Live camera</h2><span class="tag" id="camTag">Inspection camera, RealSense D415</span></div>
       <div class="cam" id="cam">
         <img id="camImg" alt="">
         <div class="empty" id="camEmpty">No frame yet: call dashboard.emit.frame() from the sort loop</div>
-        <div class="hud"><span class="pill rec"><span class="dot"></span>LIVE</span><span class="pill" id="camBrick">brick –</span></div>
+        <div class="hud"><span class="pill rec"><span class="dot"></span>Live</span><span class="pill" id="camBrick">brick –</span></div>
         <span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span>
         <div class="bottom"><div class="now" id="camState">–<small id="camStateTxt">&nbsp;</small></div><div class="spacer"></div><span id="camEng" class="eng CPU">CPU</span></div>
       </div>
     </div>
 
     <div class="panel">
-      <div class="ph"><h2>Inspection</h2><span class="tag" id="inspTag">PatchCore · Anomalib</span></div>
+      <div class="ph"><h2>Inspection</h2><span class="tag" id="inspTag">Anomalib PatchCore + classifier</span></div>
       <div class="insp">
         <div>
-          <div class="heat"><canvas id="heatCv"></canvas><img id="heatImg" alt="" style="display:none"><div class="scale"></div><span class="lbl" id="heatLbl" style="z-index:2">anomaly map</span></div>
+          <div class="heat"><canvas id="heatCv"></canvas><img id="heatImg" alt="" style="display:none"><div class="scale"></div><span class="lbl" id="heatLbl" style="z-index:2">Anomaly map</span></div>
         </div>
         <div style="display:flex;flex-direction:column;min-width:0">
-          <div class="verdict none" id="verdict"><div class="big" id="vBig">WAITING</div><div class="why" id="vWhy">No inspection yet</div></div>
+          <div class="verdict none" id="verdict"><div class="big" id="vBig">Waiting</div><div class="why" id="vWhy">No inspection yet</div></div>
           <div class="meter">
             <div class="row"><span>Anomaly score</span><span><b id="mScore">–</b> / threshold <b id="mTh">–</b></span></div>
             <div class="track" id="track"><div class="band" id="mBand"></div><div class="fill" id="mFill"></div><div class="th" id="mThLine"></div></div>
@@ -244,12 +228,12 @@ footer .stackline{display:flex;gap:6px;flex-wrap:wrap}
 
     <div class="bottomrow">
       <div class="panel">
-        <div class="ph"><h2>Engine benchmark · PatchCore</h2><span class="tag">p50 / p99 ms · mJ per inference</span></div>
+        <div class="ph"><h2>PatchCore by device</h2><span class="tag">ms per inference, mJ per inference</span></div>
         <table class="dev"><thead><tr><th>Device</th><th>p50</th><th>p99</th><th>mJ</th><th class="barc" style="text-align:left">Energy</th></tr></thead><tbody id="devBody"></tbody></table>
         <div class="note" id="devNote">From runs/bench/bench-*.json (OpenVINO bench.py, RAPL energy)</div>
       </div>
       <div class="panel">
-        <div class="ph"><h2>Package power</h2><span class="tag" id="pwTag">RAPL · last 60 s</span></div>
+        <div class="ph"><h2>Package power</h2><span class="tag" id="pwTag">RAPL, last 60 s</span></div>
         <div class="tele">
           <div class="fact"><div class="k">Power</div><div class="v" id="tW">–</div></div>
           <div class="fact"><div class="k">Temp</div><div class="v" id="tC">–</div></div>
@@ -259,15 +243,15 @@ footer .stackline{display:flex;gap:6px;flex-wrap:wrap}
         <div class="spark" id="spark"></div>
       </div>
       <div class="panel">
-        <div class="ph"><h2>Anomaly scores</h2><span class="tag">last 40 inspections</span></div>
+        <div class="ph"><h2>Anomaly scores</h2><span class="tag">Last 40 inspections</span></div>
         <div class="spark" id="scores" style="min-height:120px"></div>
-        <div class="legend"><span><i style="background:var(--good)"></i>good</span><span><i style="background:var(--bad)"></i>defect</span><span><i style="background:var(--warn)"></i>uncertain → re-inspect</span></div>
+        <div class="legend"><span><i style="background:var(--good)"></i>Good</span><span><i style="background:var(--bad)"></i>Defect</span><span><i style="background:#e09100"></i>Unsure, inspected again</span></div>
       </div>
       <div class="panel">
         <div class="ph"><h2>Plates</h2><span class="tag" id="seqTag">–</span></div>
         <div class="plates">
-          <div class="plate"><div class="disc" style="background:#2bb673"></div><div><div class="pl">Green · good</div><div class="cnt" id="pGood">0</div></div></div>
-          <div class="plate"><div class="disc" style="background:#2aa7e0"></div><div><div class="pl">Blue · defect</div><div class="cnt" id="pBad">0</div></div></div>
+          <div class="plate"><div class="disc" style="background:#2bb673"></div><div><div class="pl">Green plate, good</div><div class="cnt" id="pGood">0</div></div></div>
+          <div class="plate"><div class="disc" style="background:#2aa7e0"></div><div><div class="pl">Blue plate, defect</div><div class="cnt" id="pBad">0</div></div></div>
         </div>
         <div class="seq" id="seq"></div>
         <div class="log" id="log"></div>
@@ -276,9 +260,9 @@ footer .stackline{display:flex;gap:6px;flex-wrap:wrap}
   </section>
 
   <footer>
-    <span>Intel Physical AI Challenge · Zurich 2026</span>
+    <span>Intel Physical AI Challenge, Zurich 2026</span>
     <div class="spacer"></div>
-    <div class="stackline"><span class="chip">OpenVINO</span><span class="chip">Anomalib PatchCore</span><span class="chip">Physical AI Studio</span><span class="chip">LeRobot SO-101</span></div>
+    <div class="stackline"><span class="chip">OpenVINO</span><span class="chip">Anomalib</span><span class="chip">Physical AI Studio</span><span class="chip">LeRobot</span></div>
   </footer>
 </div>
 <div class="tip" id="tip"></div>
@@ -290,7 +274,7 @@ const ICON = {
   bad:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5l10 17.5H2z"/><path d="M12 9.5v4.5M12 17.2v.1"/></svg>',
   uncertain:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.3 9.2a2.8 2.8 0 015.3 1.2c0 1.9-2.6 2.3-2.6 4"/><path d="M12 17.3v.1"/></svg>'
 };
-const WORD = {good:'GOOD', bad:'DEFECT', uncertain:'UNSURE'};
+const WORD = {good:'Good', bad:'Defect', uncertain:'Unsure'};
 const fmt = (v, d=1) => v==null || isNaN(v) ? '–' : Number(v).toFixed(d);
 const pad = n => String(n).padStart(2,'0');
 let last = null, seenBricks = 0, smBuilt = '';
@@ -317,15 +301,15 @@ function renderSM(s){
     el.querySelector('.bar').style.width = '0';
   });
   const t = s.state.since ? Math.max(0, s.now - s.state.since) : null;
-  $('smTimer').textContent = t==null ? '–' : `${cur} · ${t.toFixed(1)} s`;
+  $('smTimer').textContent = t==null ? '' : `${t.toFixed(1)} s in ${cur.toLowerCase()}`;
   if(cur && $('st-'+cur) && s.state.duration){
     $('st-'+cur).querySelector('.bar').style.width = Math.min(100, t/s.state.duration*100)+'%';
   }
-  $('smNote').textContent = s.state.note ? '↻ '+s.state.note : '';
+  $('smNote').textContent = s.state.note || '';
   const eng = s.state_device[cur] || 'CPU';
-  $('camState').firstChild.textContent = cur || 'IDLE';
+  $('camState').firstChild.textContent = cur ? cur[0]+cur.slice(1).toLowerCase() : 'Idle';
   $('camStateTxt').textContent = s.state_text[cur] || (cur ? '' : 'waiting for the sort loop');
-  $('camEng').className = 'eng '+eng; $('camEng').textContent = (eng==='GPU'?'iGPU':eng) + ' active';
+  $('camEng').className = 'eng '+eng; $('camEng').textContent = (eng==='GPU'?'iGPU':eng);
   $('camBrick').textContent = s.state.brick!=null ? `brick ${typeof s.state.brick==='number'?pad(s.state.brick):s.state.brick}` : 'brick –';
 }
 
@@ -366,7 +350,7 @@ let lastHeatKey = '';
 function renderInspection(s){
   const ins = s.inspection;
   const v = $('verdict');
-  if(!ins){ v.className='verdict none'; $('vBig').textContent='WAITING'; $('vWhy').textContent='No inspection yet'; drawMockHeat(null); return; }
+  if(!ins){ v.className='verdict none'; $('vBig').textContent='Waiting'; $('vWhy').textContent='No inspection yet'; drawMockHeat(null); return; }
   v.className = 'verdict '+ins.outcome;
   $('vBig').innerHTML = (ICON[ins.outcome]||'') + (WORD[ins.outcome]||ins.outcome.toUpperCase());
   $('vWhy').textContent = `${ins.brick||''} · ${ins.reason||''}`;
@@ -386,15 +370,15 @@ function renderInspection(s){
   $('hdrDev').textContent = dev==='GPU'?'iGPU':dev;
   const pc=(ins.device||{}).patchcore||'CPU', cl=(ins.device||{}).classifier||pc, eg=d=>`<span class="eng ${d}">${d==='GPU'?'iGPU':d}</span>`;
   const plate = ins.route==='good' ? 'green' : 'blue';
-  $('flow').innerHTML = `<div class="fn"><div class="k">Crop</div><div class="v">inspection view<br><b>256 × 256</b></div></div>
+  $('flow').innerHTML = `<div class="fn"><div class="k">Crop</div><div class="v">Inspection view<br><b>256 × 256 px</b></div></div>
     <div class="fn hot"><div class="k">PatchCore ${eg(pc)}</div><div class="v">score <b>${fmt(ins.score,2)}</b> ${ins.score>=th?'≥':'<'} ${fmt(th,2)}<br><b>${fmt(L.patchcore,1)}</b> ms</div></div>
     <div class="fn hot"><div class="k">Classifier ${L.classifier?eg(cl):''}</div><div class="v">${Object.keys(p).length?`defect <b>${(pd*100).toFixed(0)}%</b><br><b>${fmt(L.classifier,1)}</b> ms`:'not used'}</div></div>
-    <div class="fn route ${ins.outcome}"><div class="k">Route</div><div class="v">${ins.outcome==='uncertain'?'unsure → safe side':WORD[ins.outcome].toLowerCase()}<br><b>${plate}</b> plate</div></div>`;
+    <div class="fn route ${ins.outcome}"><div class="k">Route</div><div class="v">${ins.outcome==='uncertain'?'Unsure, sent to the safe side':WORD[ins.outcome]}<br><b>${plate[0].toUpperCase()+plate.slice(1)} plate</b></div></div>`;
   const key = (ins.time||'')+ins.brick+ins.score;
   if(key !== lastHeatKey){
     lastHeatKey = key;
-    if(ins.image_url){ $('heatImg').style.display='block'; $('heatImg').src = ins.image_url; $('heatLbl').textContent='anomaly map · '+(ins.brick||''); }
-    else { $('heatImg').style.display='none'; drawMockHeat(ins.heat); $('heatLbl').textContent = s.source==='mock' ? 'anomaly map · simulated' : 'anomaly map'; }
+    if(ins.image_url){ $('heatImg').style.display='block'; $('heatImg').src = ins.image_url; $('heatLbl').textContent='Anomaly map, '+(ins.brick||''); }
+    else { $('heatImg').style.display='none'; drawMockHeat(ins.heat); $('heatLbl').textContent = s.source==='mock' ? 'Anomaly map (simulated)' : 'Anomaly map'; }
   }
 }
 
@@ -404,27 +388,27 @@ function renderKPIs(s){
   const B = s.bricks||[];
   $('kSorted').textContent = B.length;
   const good = B.filter(b=>b.verdict==='good').length;
-  $('kSortedSub').innerHTML = `<em>${good}</em> good · <em>${B.length-good}</em> defect`;
+  $('kSortedSub').innerHTML = `<em>${good}</em> good, <em>${B.length-good}</em> defect`;
   const lab = B.filter(b=>b.truth), ok = lab.filter(b=>b.truth===b.verdict).length;
   $('kAcc').innerHTML = lab.length ? `${(ok/lab.length*100).toFixed(1)}<small>%</small>` : '–';
-  $('kAccSub').innerHTML = lab.length ? `<em>${ok}</em> of <em>${lab.length}</em> labelled bricks correct` : 'pass truth= to emit.brick()';
+  $('kAccSub').innerHTML = lab.length ? `<em>${ok}</em> of <em>${lab.length}</em> labelled bricks correct` : 'No labelled bricks yet';
   const cyc = B.map(b=>b.cycle_s).filter(x=>x!=null);
   const med = median(cyc);
   $('kCycle').innerHTML = med!=null ? `${med.toFixed(1)}<small>s</small>` : '–';
-  $('kCycleSub').innerHTML = med!=null ? `median · <em>${(60/med).toFixed(1)}</em> bricks/min` : '&nbsp;';
+  $('kCycleSub').innerHTML = med!=null ? `Median, <em>${(60/med).toFixed(1)}</em> bricks per minute` : '&nbsp;';
   const ins = s.inspection, L = ins ? ins.latency_ms||{} : {};
   const ms = ins ? (ins.ms ?? Object.values(L).reduce((a,x)=>a+(x||0),0)) : null;
   const dev = ins ? (ins.device||{}).patchcore : null;
   $('kLat').innerHTML = ms!=null ? `${ms.toFixed(1)}<small>ms</small>` : '–';
-  $('kLatSub').innerHTML = dev ? `PatchCore + classifier on <em>${dev==='GPU'?'iGPU':dev}</em>` : '&nbsp;';
+  $('kLatSub').innerHTML = dev ? `PatchCore and classifier on <em>${dev==='GPU'?'iGPU':dev}</em>` : '&nbsp;';
   const ej = B.slice(-10).map(b=>b.energy_j).filter(x=>x!=null);
   const e = median(ej);
   $('kEnergy').innerHTML = e!=null ? `${e.toFixed(0)}<small>J</small>` : '–';
   const row = s.devices && s.devices.table && dev ? s.devices.table[dev] : null;
-  $('kEnergySub').innerHTML = e!=null ? `whole package · inspection <em>${row&&row.mj!=null?fmt(row.mj,0)+' mJ':'–'}</em>` : 'needs telemetry.py running';
+  $('kEnergySub').innerHTML = e!=null ? `Whole package; inspection <em>${row&&row.mj!=null?fmt(row.mj,0)+' mJ':'–'}</em>` : 'Needs telemetry.py running';
   const rt = B.reduce((a,b)=>a+(b.retries||0),0), ri = B.reduce((a,b)=>a+(b.reinspections||0),0);
   $('kRec').textContent = rt+ri;
-  $('kRecSub').innerHTML = `<em>${rt}</em> grasp retries · <em>${ri}</em> re-inspections`;
+  $('kRecSub').innerHTML = `<em>${rt}</em> grasp retries, <em>${ri}</em> re-inspections`;
 }
 
 /* ---------- devices ---------- */
@@ -434,12 +418,12 @@ function renderDevices(s){
   const maxmj = Math.max(1, ...rows.map(([,r])=>r.mj||0));
   const best = rows.filter(([,r])=>r.mj).sort((a,b)=>a[1].mj-b[1].mj)[0];
   $('devBody').innerHTML = rows.map(([d,r])=>`<tr class="${d===act?'act':''}">
-    <td><span class="eng ${d}">${d==='GPU'?'iGPU':d}</span>${s.devices.switchable && d!==act ? `<button class="devbtn" data-d="${d}">use</button>`:''}${d===act?' <span style="color:var(--cyan);font-size:11px">● live</span>':''}</td>
+    <td><span class="eng ${d}">${d==='GPU'?'iGPU':d}</span>${s.devices.switchable && d!==act ? `<button class="devbtn" data-d="${d}">switch</button>`:''}${d===act?'<span class="live">in use</span>':''}</td>
     <td>${fmt(r.p50_ms,1)}</td><td>${fmt(r.p99_ms,1)}</td><td>${fmt(r.mj,0)}</td>
     <td style="text-align:left">${r.mj?`<div class="hb" style="width:${Math.max(2,r.mj/maxmj*100)}%"></div>`:""}</td></tr>`).join('');
   document.querySelectorAll('.devbtn').forEach(b=>b.onclick=()=>fetch('/api/device?d='+b.dataset.d,{method:'POST'}));
   const cpu = T.CPU||{}, npu = T.NPU||{};
-  $('devNote').innerHTML = cpu.mj && npu.mj ? `NPU uses <b style="color:var(--cyan)">${(cpu.mj/npu.mj).toFixed(0)}× less energy</b> per inspection than CPU${s.source==='mock'?' · <span style="color:var(--warn)">simulated numbers</span>':''}`
+  $('devNote').innerHTML = cpu.mj && npu.mj ? `NPU uses <b>${(cpu.mj/npu.mj).toFixed(0)}× less energy</b> per inspection than CPU${s.source==='mock'?' (simulated numbers)':''}`
     : 'Run OpenVINO bench.py on the PatchCore IR to fill this table';
 }
 
@@ -455,11 +439,11 @@ function lineChart(el, data, opts){
   const area = d + `L${X(pts.at(-1)[0])} ${H-pb}L${X(pts[0][0])} ${H-pb}Z`;
   const ticks = [lo, (lo+hi)/2, hi].map(v=>`<line x1="${pl}" x2="${W-4}" y1="${Y(v)}" y2="${Y(v)}" stroke="rgba(148,180,220,.08)"/><text x="${pl-6}" y="${Y(v)+3}" fill="#6b7a90" font-size="10" text-anchor="end" font-family="var(--mono)">${v.toFixed(0)}</text>`).join('');
   const lp = pts.at(-1);
-  el.innerHTML = `<svg><defs><linearGradient id="g${el.id}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#00c7fd" stop-opacity=".28"/><stop offset="1" stop-color="#00c7fd" stop-opacity="0"/></linearGradient></defs>
+  el.innerHTML = `<svg><defs><linearGradient id="g${el.id}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#0068b5" stop-opacity=".10"/><stop offset="1" stop-color="#0068b5" stop-opacity="0"/></linearGradient></defs>
     ${ticks}<text x="${pl}" y="${H-2}" fill="#6b7a90" font-size="10">${opts.xl||''}</text><text x="${W-4}" y="${H-2}" fill="#6b7a90" font-size="10" text-anchor="end">now</text>
-    <path d="${area}" fill="url(#g${el.id})"/><path d="${d}" fill="none" stroke="#00c7fd" stroke-width="2" stroke-linejoin="round"/>
-    <circle cx="${X(lp[0])}" cy="${Y(lp[1])}" r="4" fill="#00c7fd" stroke="#0f1724" stroke-width="2"/>
-    <line id="xh${el.id}" y1="${pt}" y2="${H-pb}" stroke="rgba(232,238,247,.35)" stroke-dasharray="3 3" style="display:none"/>
+    <path d="${area}" fill="url(#g${el.id})"/><path d="${d}" fill="none" stroke="#0068b5" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="${X(lp[0])}" cy="${Y(lp[1])}" r="4" fill="#0068b5" stroke="#fff" stroke-width="2"/>
+    <line id="xh${el.id}" y1="${pt}" y2="${H-pb}" stroke="#7d8a9b" stroke-dasharray="3 3" style="display:none"/>
     <rect x="${pl}" y="0" width="${W-pl}" height="${H}" fill="transparent" id="hit${el.id}"/></svg>`;
   const hit = $('hit'+el.id), xh = $('xh'+el.id);
   hit.onmousemove = e => { const r = el.getBoundingClientRect(), x = e.clientX - r.left;
@@ -473,11 +457,11 @@ function scoreChart(el, S){
   if(!S.length){ el.innerHTML='<div style="position:absolute;inset:0;display:grid;place-items:center;color:var(--ink3);font-size:12px">No inspections yet</div>'; return; }
   const th = S.at(-1).th ?? 0.5, hi = Math.max(1, ...S.map(x=>x.s||0))*1.05, pl=30, pb=14, pt=6, n=40;
   const X = i => pl + (i + (n - S.length) + .5)/n*(W-pl-4), Y = v => pt + (1 - v/hi)*(H-pt-pb);
-  const C = {good:'#2fd47d', bad:'#ff5d6c', uncertain:'#ffb547'};
-  const dots = S.map((p,i)=>`<circle cx="${X(i)}" cy="${Y(p.s)}" r="${i===S.length-1?6:4.5}" fill="${C[p.o]||'#a7b4c6'}" stroke="#0f1724" stroke-width="2" data-i="${i}"/>`).join('');
+  const C = {good:'#16834a', bad:'#c8102e', uncertain:'#e09100'};
+  const dots = S.map((p,i)=>`<circle cx="${X(i)}" cy="${Y(p.s)}" r="${i===S.length-1?6:4.5}" fill="${C[p.o]||'#7d8a9b'}" stroke="#fff" stroke-width="2" data-i="${i}"/>`).join('');
   el.innerHTML = `<svg>
-    <rect x="${pl}" width="${W-pl-4}" y="${Y(th+0.05)}" height="${Y(th-0.05)-Y(th+0.05)}" fill="rgba(255,181,71,.10)"/>
-    <line x1="${pl}" x2="${W-4}" y1="${Y(th)}" y2="${Y(th)}" stroke="#e8eef7" stroke-opacity=".55" stroke-dasharray="4 4"/>
+    <rect x="${pl}" width="${W-pl-4}" y="${Y(th+0.05)}" height="${Y(th-0.05)-Y(th+0.05)}" fill="rgba(224,145,0,.10)"/>
+    <line x1="${pl}" x2="${W-4}" y1="${Y(th)}" y2="${Y(th)}" stroke="#0b1b2b" stroke-opacity=".6" stroke-dasharray="4 4"/>
     <text x="${pl+4}" y="${Y(th+0.05)-4}" fill="#a7b4c6" font-size="10">threshold ${th.toFixed(2)} ± band</text>
     <text x="${pl-6}" y="${Y(0)+3}" fill="#6b7a90" font-size="10" text-anchor="end">0</text><text x="${pl-6}" y="${Y(th)+3}" fill="#6b7a90" font-size="10" text-anchor="end">${th.toFixed(1)}</text>
     <line x1="${pl}" x2="${W-4}" y1="${Y(0)}" y2="${Y(0)}" stroke="rgba(148,180,220,.12)"/>${dots}</svg>`;
@@ -493,7 +477,7 @@ function renderTelemetry(s){
   $('tN').innerHTML = t.npu_pct!=null ? `${fmt(t.npu_pct,0)}<small>%</small>` : '–';
   $('tG').innerHTML = t.gpu_pct!=null ? `${fmt(t.gpu_pct,0)}<small>%</small>` : '–';
   lineChart($('spark'), (t.history||[]).slice(-120), {n:120, min:0, max:20, unit:'W', xl:'60 s', empty:'Start telemetry.py to see live package power'});
-  $('pwTag').textContent = t.throttles ? `RAPL · ${t.throttles} throttle events` : 'RAPL · last 60 s · no throttling';
+  $('pwTag').textContent = t.throttles ? `RAPL, ${t.throttles} throttle events` : 'RAPL, last 60 s, no throttling';
 }
 function renderPlates(s){
   const B = s.bricks||[];
@@ -512,7 +496,7 @@ function renderPlates(s){
     el.onmousemove = e => showTip(e, `brick <b>${b.brick}</b> → ${b.plate||b.verdict} plate${b.cycle_s?` · <b>${b.cycle_s}</b> s`:''}${b.truth?` · truth ${b.truth}${b.truth!==b.verdict?' ✕':' ✓'}`:''}${b.reinspections?' · re-inspected':''}${b.retries?' · retried grasp':''}`);
     el.onmouseleave = hideTip;
   });
-  $('seqTag').textContent = B.length ? `last ${R.length} · ✕ = wrong plate` : '–';
+  $('seqTag').textContent = B.length ? `Last ${R.length}, outlined = wrong plate` : '';
   $('log').innerHTML = (s.log||[]).slice(-4).map(x=>String(x).replace(/</g,'&lt;')).join('<br>');
 }
 
@@ -520,7 +504,7 @@ function render(s){
   last = s;
   const src = $('src');
   src.className = 'pill' + (s.source==='mock' ? ' mock' : '');
-  $('srcTxt').textContent = s.source==='mock' ? 'MOCK DATA · REHEARSAL' : 'LIVE · ROBOT';
+  $('srcTxt').textContent = s.source==='mock' ? 'Mock data' : 'Live from robot';
   const d = new Date(s.now*1000); $('clock').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
   renderSM(s); renderCam(s); renderInspection(s); renderKPIs(s); renderDevices(s); renderTelemetry(s);
   scoreChart($('scores'), s.scores||[]); renderPlates(s);
@@ -530,7 +514,7 @@ function render(s){
 function connect(){
   const es = new EventSource('/events');
   es.onmessage = e => { try{ render(JSON.parse(e.data)); }catch(err){ console.error(err); } };
-  es.onerror = () => { $('src').className='pill off'; $('srcTxt').textContent='RECONNECTING'; };
+  es.onerror = () => { $('src').className='pill off'; $('srcTxt').textContent='Reconnecting'; };
 }
 connect();
 window.addEventListener('resize', ()=> { lastHeatKey=''; last && render(last); });
