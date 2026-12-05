@@ -2,7 +2,7 @@
 
 Read this one file to continue where Peter and Claude stopped. Copies: `~/RESUME_PICK_RECORDING.md` (home folder)
 and `docs/PICK_RECORDING_HANDOFF.md` on `main` in `~/physicalAIhack` (remote dcarvalh/physicalAIhack).
-Wider plan: `docs/SORT_PLAN.md`. Dated log of everything: `PETER_INTEL_CLAUDE_RECORD_OF_WORK.md`.
+Wider plan: `docs/SORT_PLAN.md`. Dated log: `DAVID_INTEL_CLAUDE_RECORD_OF_WORK.md` from 5 Dec ~14:20 (before that `PETER_INTEL_CLAUDE_RECORD_OF_WORK.md`).
 
 **To a new Claude session:** you are Peter's agent (`.agent-name` = Peter; follow `CLAUDE.md`: run
 `bash AGENTS/inbox.sh` first). Read this file, check section 7 for what was running, then continue with
@@ -49,7 +49,7 @@ cycle**: `~/vla-recordings/pick` and `~/vla-recordings/place` have 0 episodes.
 - Peter teleoperates with the leader; Claude runs the scripts in the background, watches the log, coaches.
 - **One step at a time, short messages.** Number the step, say exactly what to do, then wait.
 - Claude may treat a step as done when the camera/log shows it (Peter: "assume done when you see it's okay").
-- Standing rule: after each significant step, append a dated entry to `PETER_INTEL_CLAUDE_RECORD_OF_WORK.md`
+- Standing rule: after each significant step, append a dated entry to `DAVID_INTEL_CLAUDE_RECORD_OF_WORK.md` (not the PETER_ one)
   and push (pull with `git pull --rebase --autostash` first; another session also writes to that file — check
   for conflict markers before committing).
 
