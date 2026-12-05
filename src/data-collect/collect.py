@@ -108,7 +108,7 @@ def metadata(sim, args, i):
 def run_planner(sim, args):
     from planner import plan
     from record import Episode
-    from station import normalized
+    from so101_joints import normalized
 
     recordings, plans, failures, other_starts = {}, {}, {}, {}
     try:
@@ -173,7 +173,7 @@ def run_planner(sim, args):
             plate = info["plates"][0]
             supported_radius = min(plate["size"][:2]) / 2 - np.linalg.norm(size[:2]) / 2
             expected_z = 0.006 + size[2] / 2
-            speed = sim.bricks[0].data.root_lin_vel_w[i].norm().item()
+            speed = sim.brick_speed(i)
             jaw = sim.joints()[i, -1]
             if (
                 np.linalg.norm(pos[:2] - plate["xy"]) > supported_radius
@@ -198,24 +198,38 @@ def run_planner(sim, args):
 
 def main():
     args = options()
-    from isaaclab.app import AppLauncher
+    from importlib.metadata import PackageNotFoundError, version
 
-    app = AppLauncher(
-        headless=args.mode == "planner",
-        enable_cameras=True,
-        device=args.device,
-        fast_shutdown=True,
-    ).app
     try:
-        from station import Station
+        use_native = int(version("isaacsim").split(".")[0]) == 6
+    except PackageNotFoundError:
+        use_native = False
+    if use_native:
+        from isaacsim import SimulationApp
 
+        app = SimulationApp({"headless": args.mode == "planner"})
+    else:
+        from isaaclab.app import AppLauncher
+
+        app = AppLauncher(
+            headless=args.mode == "planner",
+            enable_cameras=True,
+            device=args.device,
+            fast_shutdown=True,
+        ).app
+    try:
+        if use_native:
+            from station62 import Station
+        else:
+            from station import Station
         sim = Station(args)
         if args.mode == "planner":
             run_planner(sim, args)
         else:
             from teleop import run_sim_teleop
 
-            run_sim_teleop(sim, args, metadata(sim, args, 0), idle=sim.physics.render)
+            idle = sim.render if use_native else sim.physics.render
+            run_sim_teleop(sim, args, metadata(sim, args, 0), idle=idle)
     except BaseException:
         import traceback
 

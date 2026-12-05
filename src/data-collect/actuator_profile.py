@@ -22,18 +22,22 @@ def load_profile(path):
     return {"parameters": params}
 
 
+def joint_overrides(name, stiffness, profile):
+    params = profile.get("parameters")
+    if params is None:
+        return profile["actuators"].get(name, {})
+    settings = {"damping": stiffness * params["damping_over_stiffness_s"]}
+    if name == "Jaw":
+        settings["velocity_limit_sim"] = params["jaw_speed_limit_rad_s"]
+    return settings
+
+
 def configure_actuators(cfg, profile):
     """Apply the profile to a private arm config. Return the resolved overrides."""
-    params = profile.get("parameters")
     overrides = {}
     for drive in cfg.actuators.values():
         name, = drive.joint_names_expr
-        if params is None:
-            settings = profile["actuators"].get(name, {})
-        else:
-            settings = {"damping": drive.stiffness * params["damping_over_stiffness_s"]}
-            if name == "Jaw":
-                settings["velocity_limit_sim"] = params["jaw_speed_limit_rad_s"]
+        settings = joint_overrides(name, drive.stiffness, profile)
         for field, value in settings.items():
             setattr(drive, field, value)
         if settings:

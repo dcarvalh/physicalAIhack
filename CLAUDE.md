@@ -40,6 +40,8 @@ Use `src/data-collect/sage_record.py --stable-station` to select the team's two 
 
 The simulated station uses `src/data-collect/assets/so101/station-arm.usda` for the white arm body and black camera mount.
 
+For cloud collection, `src/data-collect/modal_collect.py` installs Isaac Sim 6.2 with pip and loads the station camera calibration.
+
 The simulator's planner and teleoperation collector load `src/data-collect/actuators.toml` by default. To collect with the SAGE fit's timing, use `collect.py` with `--physics-hz 200 --fps 50`. See the [collector guide](src/data-collect/README.md#simulation-setup).
 
 The collector samples 1–6 arena bricks and 0–5 bricks on each plate. Use `--physics-hz 200 --fps 30` for local policy data. See the [station settings](src/data-collect/README.md#station-settings).

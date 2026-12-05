@@ -6,43 +6,21 @@ import torch
 from actuator_profile import configure_actuators, verify_actuators
 from asset_paths import HDRI_DIR, SCENE_ASSETS, STATION_ARM_USD
 from camera_calibration import (
-    CLASSIC_NAMES,
     inspection_point,
-    render_projection,
-    scale_intrinsics,
 )
 from isaaclab.assets import Articulation, RigidObject, RigidObjectCfg
 from isaaclab.sensors import TiledCamera, TiledCameraCfg
 from isaaclab.sim import SimulationContext
 from isaacsim.core.utils.semantics import add_labels
 from isaacsim.core.utils.stage import get_current_stage
-from layout import PALETTE, layout
+from layout import layout
 from lighting import Lighting
 from planner import HOME
-from pxr import Gf, PhysxSchema, UsdGeom, UsdPhysics, UsdShade
+from pxr import UsdGeom, UsdShade
 from record import MASK_IDS
-from scipy.spatial.transform import Rotation
 from so101 import SO101_CFG
-from so101_joints import JOINT_NAMES, LIMITS
-
-# This is the joint mapping in the workshop's LeRobotSO101Interface.
-LOW, HIGH = LIMITS.T
-
-
-def normalized(q):
-    u = np.clip((q - LOW) / (HIGH - LOW), 0, 1)
-    return (u * [200, 200, 200, 200, 200, 100] - [100, 100, 100, 100, 100, 0]).astype(
-        "float32"
-    )
-
-
-def camera_rot(eye, target, up):
-    back = np.subtract(eye, target, dtype=float)
-    back /= np.linalg.norm(back)
-    right = np.cross(up, back)
-    right /= np.linalg.norm(right)
-    return Rotation.from_matrix(np.column_stack([right, np.cross(back, right), back]))
-
+from so101_joints import JOINT_NAMES, normalized
+from station_geometry import StationGeometry, object_prim
 
 def spawn_tape(stage, path, origin, bounds):
     root = UsdGeom.Xform.Define(stage, path)
@@ -66,54 +44,14 @@ def spawn_tape(stage, path, origin, bounds):
         )
 
 
-def object_prim(stage, path, item, origin, dynamic, material):
-    body = UsdGeom.Xform.Define(stage, path)
-    center = np.array(item["center"])
-    size = item["size"]
-    z = item.get("support_z", 0) + size[2] / 2 + 0.001 if dynamic else 0
-    body.AddTranslateOp().Set(Gf.Vec3d(*(origin + [*item["xy"], z])))
-    body.AddRotateZOp().Set(float(np.rad2deg(item["yaw"])))
-    model = UsdGeom.Xform.Define(stage, path + "/Model")
-    p = model.GetPrim()
-    p.GetReferences().AddReference(str(SCENE_ASSETS / item["file"]))
-    p.GetVariantSet("color").SetVariantSelection(item["color"])
-    if item["color"] in PALETTE:
-        shader = UsdShade.Shader.Get(stage, path + "/Model/Plastic/Surface")
-        shader.GetInput("diffuseColor").Set(Gf.Vec3f(*PALETTE[item["color"]]))
-    if dynamic:
-        model.AddTranslateOp().Set(Gf.Vec3d(*(-center)))
-        UsdPhysics.RigidBodyAPI.Apply(body.GetPrim())
-        UsdPhysics.MassAPI.Apply(body.GetPrim()).CreateMassAttr(0.018)
-    model.AddScaleOp().Set(Gf.Vec3f(*([item["unit"]] * 3)))
-    mesh = stage.GetPrimAtPath(path + "/Model/Mesh")
-    UsdPhysics.CollisionAPI.Apply(mesh)
-    UsdPhysics.MeshCollisionAPI.Apply(mesh).CreateApproximationAttr(
-        "convexHull" if dynamic else "none"
-    )
-    contact = PhysxSchema.PhysxCollisionAPI.Apply(mesh)
-    contact.CreateContactOffsetAttr(0.001)
-    contact.CreateRestOffsetAttr(0.0)
-    UsdShade.MaterialBindingAPI.Apply(mesh).Bind(material, materialPurpose="physics")
-
-
-class Station:
+class Station(StationGeometry):
     def __init__(self, args):
         self.physics_hz = args.physics_hz
         self.frame_index = self.elapsed_ticks = 0
         self.fps = args.fps
         self.n = args.envs
         self.device = args.device
-        self.calibrated_optics = {}
-        self.camera_maps = {}
-        self.camera_render_sizes = args.camera_sizes.copy()
-        for name, entry in args.camera_calibration.items():
-            width, height = args.camera_sizes[name]
-            intrinsics = scale_intrinsics(entry["intrinsics"], entry["size"], (width, height))
-            focal, pixel_map = render_projection(intrinsics, entry["distortion"], width, height)
-            self.calibrated_optics[name] = (intrinsics, focal)
-            if pixel_map is not None:
-                self.camera_maps[name] = pixel_map
-            self.camera_render_sizes[name] = max(2, width), max(2, height)
+        self._prepare_cameras(args)
         self.physics = SimulationContext(
             lab.SimulationCfg(
                 dt=1 / args.physics_hz, device=args.device, render_interval=args.physics_hz // args.fps
@@ -240,80 +178,22 @@ class Station:
             flush=True,
         )
 
-    def _spawn_cameras(self, args, info, path, origin):
-        # The two fixed poses use the table frame. The wrist pose uses the gripper frame.
-        for name, pos, target, up, vfov in [
-            (
-                "side",
-                [0.264, 0.299, 0.136],
-                [0.276, 0.200, 0.133],
-                [0, 0, 1],
-                args.d415_vfov,
-            ),
-            (
-                "overhead",
-                [0.63, 0.025, 0.30],
-                [0.20, 0, 0.02],
-                [0, 0, 1],
-                args.d415_vfov,
-            ),
-            ("wrist", info["wrist_xyz"], None, [0, 1, 0], args.wrist_vfov),
-        ]:
-            wrist = name == "wrist"
-            width, height = args.camera_sizes[name]
-            aperture = 20.955
-            vertical_aperture = None
-            entry = args.camera_calibration.get(name)
-            if entry is not None:
-                pos, quat = entry["pos"], entry["quat_wxyz"]
-                intrinsics, focal_px = self.calibrated_optics[name]
-                _, fy, _, cy = intrinsics
-                top = np.arctan((cy + 0.5) / fy)
-                bottom = np.arctan((height - cy - 0.5) / fy)
-                vfov = float(np.rad2deg(top + bottom))
-                render_width, render_height = self.camera_render_sizes[name]
-                focal = aperture * focal_px / render_width
-                vertical_aperture = aperture * render_height / render_width
-            else:
-                # Apply mount jitter to a fixed nominal optical axis.
-                if wrist:
-                    rot = Rotation.from_euler("x", -45, degrees=True)
-                    rot *= Rotation.from_euler("xyz", info["wrist_rpy_deg"], degrees=True)
-                else:
-                    rot = camera_rot(pos, target, up)
-                quat = rot.as_quat()[[3, 0, 1, 2]].tolist()
-                focal = aperture * height / width / (2 * np.tan(np.deg2rad(vfov) / 2))
-            location = pos if wrist else origin + pos
-            parent = path + ("/Robot/gripper" if wrist else "")
-            cam = lab.PinholeCameraCfg(
-                horizontal_aperture=aperture,
-                vertical_aperture=vertical_aperture,
-                focal_length=float(focal),
-                clipping_range=(0.015, 2.0),
-            )
-            cam.func(
-                f"{parent}/{name}",
-                cam,
-                translation=tuple(location),
-                orientation=tuple(quat),
-            )
-            settings = {
-                "pos": list(pos),
-                "quat_wxyz": quat,
-                "vfov_deg": vfov,
-                "width": width,
-                "height": height,
-                "parent": "gripper" if wrist else "table",
-            }
-            if entry is not None:
-                settings.update(
-                    classic_camera=CLASSIC_NAMES[name],
-                    intrinsics=intrinsics,
-                    distortion=entry["distortion"],
-                )
-            info.setdefault("cameras", {})[name] = settings
-        if args.camera_calibration:
-            del info["wrist_xyz"], info["wrist_rpy_deg"]
+    def _create_camera(self, path, location, quat, aperture, vertical_aperture, focal):
+        cam = lab.PinholeCameraCfg(
+            horizontal_aperture=aperture,
+            vertical_aperture=vertical_aperture,
+            focal_length=float(focal),
+            clipping_range=(0.015, 2.0),
+        )
+        cam.func(
+            path,
+            cam,
+            translation=tuple(location),
+            orientation=tuple(quat),
+        )
+
+    def brick_speed(self, i):
+        return self.bricks[0].data.root_lin_vel_w[i].norm().item()
 
     def joints(self):
         return self.robot.data.joint_pos[:, self.ids].detach().cpu().numpy().copy()
@@ -367,17 +247,6 @@ class Station:
                         images[key] = cv2.remap(images[key], pixel_map, None, interpolation)
         return normalized(self.joints()[i]), images, self.truth(i)
 
-    def step_normalized(self, action):
-        unit = (np.array(action) + [100, 100, 100, 100, 100, 0]) / [
-            200,
-            200,
-            200,
-            200,
-            200,
-            100,
-        ]
-        self.step((LOW + np.clip(unit, 0, 1) * (HIGH - LOW))[None, :])
-
     def step(self, targets):
         q = torch.as_tensor(
             np.asarray(targets), dtype=torch.float32, device=self.device
@@ -385,10 +254,7 @@ class Station:
         self.robot.set_joint_position_target(q, joint_ids=self.ids)
         dt = self.physics.get_physics_dt()
         # Select the physics tick nearest to the next policy update.
-        self.frame_index += 1
-        next_tick = (self.frame_index * self.physics_hz + self.fps // 2) // self.fps
-        steps = next_tick - self.elapsed_ticks
-        self.elapsed_ticks = next_tick
+        steps = self.next_physics_steps()
         for _ in range(steps):
             self.robot.write_data_to_sim()
             self.physics.step(render=False)

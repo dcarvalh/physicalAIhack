@@ -16,6 +16,19 @@ For paired real and simulated actuator measurements, use the camera-free recorde
 
 ### Simulation setup
 
+#### Run Isaac Sim 6.2 on Modal
+
+Install the Modal CLI and sign in. From the repository root, run the commands below. Modal installs Isaac Sim 6.2 with pip on an L40S worker. The worker reads the station camera calibration and the tuned actuator profile. It runs physics at 200 Hz and records at 50 frames per second.
+
+```bash
+modal run src/data-collect/modal_collect.py::collect --count 1 --seed 2 --run station-test
+modal volume get so101-station-test station-test/seed-2-count-1 ./station-test
+```
+
+For a batch, use `modal_collect.py::batch --seed 1 --count 10` to try ten consecutive seeds. Use `--seeds 2,19,36` to select individual seeds. Each worker writes one HDF5 file per accepted episode and a collector log. Use a new run name or seed for each new batch.
+
+#### Run Isaac Sim 5.1 locally
+
 Use a Docker image with Isaac Lab 2.3.2, Isaac Sim 5.1, NumPy, SciPy, and h5py. Sim teleop also needs LeRobot with Feetech support and access to the calibrated leader. The container uses its own Python interpreter. The mounts below provide the collector and the scene assets from this repository. [Arm and lighting asset sources](assets/README.md)
 
 From the repository root, start a planner shell. Set `SIM_IMAGE` to an installed image. On this machine the tested image is `robotic-grounding:latest`. The workshop build names its image `teleop-docker:latest`.
