@@ -250,3 +250,8 @@
 ## 2026-12-05 ~13:55: Camera check before recording (Studio checked, new camera_check.py)
 - Studio (EWBN #3, env "Brick sorting station"): all 3 cameras stream the right view at 1280×720 through Studio's own camera websocket (its USB cameras match by serial; the stored /dev/video index is stale but only used for camera settings). Arms: Studio's last connect (12:18) opened the follower 5B8E115559 as role=leader again (STUDIO_BUGS #1): restart the Studio backend before any Studio teleop/recording. Doesn't affect record_pick.py (finds arms and cameras by serial).
 - New `src/vla/camera_check.py`: resolution, fps, frozen, exposure, sharpness and camera-moved vs a saved reference, inspection crop plain, Studio warnings; contact sheet in runs/camera_check/. Caught all faked faults (30 px shift, covered lens, blur, object in the crop). Reference saved 13:50. `record_pick.py` runs it at startup and re-checks the frames on every GO (`g` = go anyway). `run_policy.camera_configs()` split out of `make_robot()` so both open the cameras the same way.
+
+## 2026-12-05 13:55 CET: camera/recording checks 1-5
+- Checked Peter's 12:43 request against Studio datasets `present` (25 eps) and `place` (4 eps) in project EWBN #3.
+- 1 cameras PASS (overhead D415 243622063627 = ASIC 344223022170 on /dev/video8 colour; side 243722061698 RealSense colour; wrist USB2.0_CAM1 /dev/video16; Studio stored indices stale but resolves by serial). 2 frame counts/timestamps PASS. 3 names PASS. 4 exposure/WB FAIL (all auto, nothing locked; not changed mid-dataset). 5 PARTIAL (`present` home pose inconsistent; eps 0,10,13,16,22 suspect).
+- Full results: AGENTS/Peter/20261205-125223-to-all.md. Step 6 (Studio import + tiny ACT on Modal) not done.
