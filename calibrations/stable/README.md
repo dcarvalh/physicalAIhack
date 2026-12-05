@@ -9,6 +9,8 @@ Known-good LeRobot calibration files for the team's SO-101 arms. **Do not recali
 
 Source: exported from Physical AI Studio (`SO101 Follower-calibration.json`, `SO101 Leader-calibration(new).json`). The leader file is the re-done calibration after the wrist_flex fix (range 902–3226).
 
+The [SAGE recorder](../../src/data-collect/SAGE-GAPONET.md#record-on-the-robot-station) uses these files directly with `--stable-station`. It matches USB serials through `/dev/serial/by-id`.
+
 Restore into LeRobot's cache:
 
 ```bash

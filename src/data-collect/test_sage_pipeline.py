@@ -2,7 +2,8 @@
 
 import json
 import unittest
-from contextlib import redirect_stdout
+from contextlib import nullcontext, redirect_stdout
+from hashlib import sha256
 from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -11,12 +12,77 @@ from unittest.mock import patch
 
 import numpy as np
 import sage_compare
+import sage_record
 from sage_data import run_directory
 from sage_record import angles, capture, save_capture
 from so101_joints import JOINTS, LIMITS
 
 
 class SagePipelineTest(unittest.TestCase):
+    def test_stable_ports_follow_usb_serials_when_tty_numbers_swap(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            leader = root / "usb-Leader_5C93149332-if00"
+            follower = root / "usb-Follower_5B8E115559-if00"
+            tty0, tty1 = root / "ttyACM0", root / "ttyACM1"
+            for node in (tty0, tty1):
+                node.touch()
+            leader.symlink_to(tty1)
+            follower.symlink_to(tty0)
+            self.assertEqual(
+                sage_record.stable_ports(root),
+                {"leader": str(leader), "follower": str(follower)},
+            )
+            (root / "usb-Other_5C931493321-if00").symlink_to(tty0)
+            leader.unlink()
+            with self.assertRaisesRegex(ValueError, "leader with USB serial 5C93149332"):
+                sage_record.stable_ports(root)
+
+    def test_stable_station_passes_checked_in_calibrations_to_lerobot(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ports = {"leader": "/dev/ttyACM1", "follower": "/dev/ttyACM0"}
+            args = [
+                "sage_record.py", "--stable-station", "--output", str(root),
+                "--run", "station",
+            ]
+            opened = {}
+
+            def make_arm(role, port, device_id, calibration_dir, **settings):
+                self.assertEqual(port, ports[role])
+                self.assertEqual(device_id, role)
+                expected = sage_record.STABLE_CALIBRATIONS / f"so101_{role}.json"
+                actual = calibration_dir / f"{device_id}.json"
+                self.assertEqual(actual.read_bytes(), expected.read_bytes())
+                opened[role] = actual
+                return SimpleNamespace(config=SimpleNamespace())
+
+            samples = ([0.001, 0.021], np.zeros((2, 6)), [0, 0.02, 0.04],
+                       np.zeros((3, 6)), np.zeros((3, 6)))
+            with (
+                patch("sys.argv", args),
+                patch("sys.stdin.isatty", return_value=True),
+                patch("builtins.input", return_value="CONNECT"),
+                patch.object(sage_record, "stable_ports", return_value=ports),
+                patch.object(sage_record, "terminal_keys", return_value=nullcontext()),
+                patch.object(sage_record, "make_arm", side_effect=make_arm),
+                patch.object(sage_record, "connect_calibrated", side_effect=lambda stack, arm: arm),
+                patch.object(sage_record, "capture", return_value=samples),
+                patch.object(sage_record, "version", return_value="test"),
+                redirect_stdout(StringIO()),
+            ):
+                sage_record.main()
+
+            self.assertEqual(list(opened), ["leader", "follower"])
+            self.assertFalse(any(path.exists() for path in opened.values()))
+            saved = root / "real" / "so101" / "custom" / "station" / "capture.json"
+            info = json.loads(saved.read_text())["stable_station"]
+            for role, serial in sage_record.STABLE_SERIALS.items():
+                contents = (sage_record.STABLE_CALIBRATIONS / f"so101_{role}.json").read_bytes()
+                self.assertEqual(info[role], {
+                    "usb_serial": serial, "calibration_sha256": sha256(contents).hexdigest()
+                })
+
     def test_capture_targets_round_trip_and_candidate_score(self):
         now = 0.0
         applied = 0.0

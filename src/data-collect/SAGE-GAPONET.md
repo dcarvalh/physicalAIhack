@@ -8,14 +8,14 @@ Use SAGE after motor calibration and before a large demonstration run. It measur
 
 Use the station's calibrated SO-101 leader and follower with the gripper empty. The adult station operator runs the command in an interactive terminal, controls the leader and motor power, and supports the follower before disconnect. Keep the bench clear of contact and start both arms in the same stationary pose. Connecting can energize the follower. Use the station's power switch for an immediate stop. [Station setup](TELEOP.md#set-up-the-real-station)
 
-From the repository root, use the station's LeRobot environment with NumPy and Feetech support. Set the two port variables to the real serial paths and the two ID variables to the saved LeRobot calibration IDs.
+From the repository root, use the station's LeRobot environment with NumPy and Feetech support. Close any Studio session holding the arm ports. The station preset finds the leader (`5C93149332`) and follower (`5B8E115559`) by USB serial under `/dev/serial/by-id`. It loads the checked-in files as LeRobot IDs `leader` and `follower` through a temporary calibration directory. [Stable motor calibrations](../../calibrations/stable/README.md)
 
 ```bash
-python src/data-collect/sage_record.py \
-  --leader-port "$LEADER_PORT" --leader-id "$LEADER_ID" \
-  --follower-port "$FOLLOWER_PORT" --follower-id "$FOLLOWER_ID" \
+python src/data-collect/sage_record.py --stable-station \
   --output src/data-collect/captures/sage --run pilot01-repeat01
 ```
+
+If the preset reports a missing device, check `ls -l /dev/serial/by-id/` on the station. The `ttyACM` numbers can change after a replug. If you need to select ports explicitly, use `udevadm info --query=property --name=/dev/ttyACM0` to check `ID_SERIAL_SHORT` for each port. Restore the files using the stable calibration README, then pass `--leader-port`, `--leader-id leader`, `--follower-port`, and `--follower-id follower`.
 
 1. Type `CONNECT` when the station is ready, then press `s` to record. Hold the starting pose briefly. Move the leader slowly through a short reach, reverse direction, and hold again.
 2. Press `f` to save and disconnect, or `x` to discard and disconnect. The default duration cap is 30 seconds. Run separate captures with new names for the other repeats.
@@ -23,7 +23,7 @@ python src/data-collect/sage_record.py \
 
 The capture contains SAGE's `control.csv`, `state_motor.csv`, `event.csv` and `joint_list.txt`, plus `capture.json`. It logs the target returned by LeRobot after its relative target limit and the measured follower positions. Timestamps are actual host timestamps in microseconds. The requested rate is 50 Hz by default. Check the measured rate and maximum gap in `capture.json`. Velocities come from position differences and torque is an uncalibrated current-based estimate. Only positions are scored by the comparison script.
 
-The default joint conversion uses the nominal workshop ranges. Verify that the directions, zero positions and jaw opening match this follower before interpreting the errors. For a station-specific linear map, pass `--joint-map PATH.json` at capture time. It takes the six exact SAGE joint names, each mapped to two measured angles in radians. The angles correspond to normalized −100 and +100 for arm joints and 0 and 100 for `Jaw`. A descending pair represents a reversed joint. The map is saved in the capture.
+The default joint conversion uses the nominal Isaac workshop ranges. The LeRobot files calibrate the encoders. For the sim comparison, verify that the directions, zero positions and jaw opening match this follower before interpreting the errors. For a measured Isaac joint map, pass `--joint-map PATH.json` at capture time. It takes the six exact SAGE joint names, each mapped to two measured angles in radians. The angles correspond to normalized −100 and +100 for arm joints and 0 and 100 for `Jaw`. A descending pair represents a reversed joint. The map is saved in the capture. The fitted offsets in [the classic station config](../../calibrations/station/README.md) are defined in its MuJoCo joint coordinates.
 
 ### Compare on the simulation machine
 

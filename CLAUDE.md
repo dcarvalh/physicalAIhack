@@ -34,6 +34,10 @@ Only humans edit this file (`CLAUDE.md`).
 
 Known Studio bugs and workarounds live in `docs/STUDIO_BUGS.md`. Read it before debugging Studio, and when you find a new Studio bug, add it there (symptom, cause, workaround, who and when) and push.
 
+## SO-101 SAGE capture
+
+Use `src/data-collect/sage_record.py --stable-station` to select the team's two arms by USB serial and load the checked-in motor calibrations. Follow the [SAGE station guide](src/data-collect/SAGE-GAPONET.md#record-on-the-robot-station).
+
 ## Git
 
 - Everyone works on `main`. Pull with `git pull --rebase --autostash`. If it stops on a conflict, stop and ask your human.
