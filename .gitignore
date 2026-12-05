@@ -23,3 +23,4 @@ __pycache__/
 
 # Video whitelist. Put videos intended for the repository in this folder.
 !/docs/videos/**
+src/vla/STOP

@@ -1,5 +1,7 @@
 # Session context (Peter's laptop)
 
+> **5 Dec 18:15:** for running models on the arm (place SmolVLA, wrong-arm guard) and the pick → inspect → place control-loop plan, read `docs/PLACE_RUN_HANDOFF.md` first.
+
 Last updated: Sat 5 Dec 2026, 01:25 Zurich. Detailed history: `PETER_INTEL_CLAUDE_RECORD_OF_WORK.md` at the repo root.
 
 ## Laptop

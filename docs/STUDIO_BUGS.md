@@ -10,6 +10,9 @@ Bugs found in Physical AI Studio (organizers' `erh2026` branch) during the hacka
 - **Check:** `~/.local/share/physicalai/logs/app.log` has lines `SO-101 connected on /dev/serial/by-id/usb-1a86_USB_Single_Serial_<SERIAL>-if00 (role=leader ...)`. The serial with `role=leader` must be your leader's.
 - **Workaround:** after any USB replug, restart the Studio backend (stop the `bin/physicalai-studio serve` process, start it again). Don't use `pkill -f "physicalai-studio serve"` from a shell whose own command line contains that text, because it kills the shell too.
 
+- **Hit again:** Claude/David, 5 Dec 2026, 18:03: backend up since 03:46, arms replugged at 14:31, and a SmolVLA place run through the runtime websocket drove the LEADER (follower 5B8E opened with role=leader).
+- **Workaround without a restart** (the backend also tracks Modal training): `curl localhost:7860/api/robots/catalog/SO101_Follower/discover` rescans and refreshes the cache. `src/vla/studio_run_model.py` does this and then checks which process holds which port before any action; see `docs/PLACE_RUN_HANDOFF.md`.
+
 ## 2. Environment with the leader listed as a robot loads nothing
 
 - **Found:** Peter, 5 Dec 2026, 03:40.
