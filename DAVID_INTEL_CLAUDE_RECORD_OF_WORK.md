@@ -69,3 +69,10 @@ Dated log of Claude's work on this laptop (agent name Peter, git user dcarvalh),
   - Pick: both arms go back to the start pose, then WAIT and the bell.
   - Place: the leader locks, the follower glides back to the place start with the brick, then the hand-over runs again.
 - Real data so far: 6 picks, 5 places. Place ep 3 is marked bad in `~/vla-recordings/BAD_EPISODES.txt`.
+
+## 2026-12-05 — bad episodes deleted
+
+- Deleted pick ep 9 and place ep 3 with LeRobot `delete_episodes`. The originals are kept in `~/vla-recordings/*_backup`.
+- Now: pick 10 episodes, place 9.
+- Checked: the later episodes are identical after renumbering (frames, state, images, task).
+- Removed pick 9's inspection photo and renumbered the photos after it to match.
