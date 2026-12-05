@@ -3,8 +3,14 @@
 import isaaclab.sim as lab
 import numpy as np
 import torch
-from asset_paths import HDRI_DIR, SCENE_ASSETS
-from camera_calibration import CLASSIC_NAMES, render_projection, scale_intrinsics
+from actuator_profile import configure_actuators, verify_actuators
+from asset_paths import HDRI_DIR, SCENE_ASSETS, STATION_ARM_USD
+from camera_calibration import (
+    CLASSIC_NAMES,
+    inspection_point,
+    render_projection,
+    scale_intrinsics,
+)
 from isaaclab.assets import Articulation, RigidObject, RigidObjectCfg
 from isaaclab.sensors import TiledCamera, TiledCameraCfg
 from isaaclab.sim import SimulationContext
@@ -36,6 +42,28 @@ def camera_rot(eye, target, up):
     right = np.cross(up, back)
     right /= np.linalg.norm(right)
     return Rotation.from_matrix(np.column_stack([right, np.cross(back, right), back]))
+
+
+def spawn_tape(stage, path, origin, bounds):
+    root = UsdGeom.Xform.Define(stage, path)
+    add_labels(root.GetPrim(), ["table"])
+    (x0, y0), (x1, y1) = bounds
+    width = 0.016
+    strip = lab.CuboidCfg(
+        size=(1, 1, 0.0004),
+        visual_material=lab.PreviewSurfaceCfg(diffuse_color=(0.018, 0.017, 0.017)),
+    )
+    edges = (
+        (((x0 + x1) / 2, y0 - width / 2), (x1 - x0 + 2 * width, width)),
+        (((x0 + x1) / 2, y1 + width / 2), (x1 - x0 + 2 * width, width)),
+        ((x0 - width / 2, (y0 + y1) / 2), (width, y1 - y0)),
+        ((x1 + width / 2, (y0 + y1) / 2), (width, y1 - y0)),
+    )
+    for index, (xy, size) in enumerate(edges):
+        edge = strip.replace(size=(*size, strip.size[2]))
+        edge.func(
+            f"{path}/edge{index}", edge, translation=tuple(origin + [*xy, 0.0002])
+        )
 
 
 def object_prim(stage, path, item, origin, dynamic, material):
@@ -83,7 +111,7 @@ class Station:
             self.camera_render_sizes[name] = max(2, width), max(2, height)
         self.physics = SimulationContext(
             lab.SimulationCfg(
-                dt=1 / 120, device=args.device, render_interval=120 // args.fps
+                dt=1 / args.physics_hz, device=args.device, render_interval=args.physics_hz // args.fps
             )
         )
         self.physics.set_camera_view([0.62, -0.52, 0.40], [0.20, 0, 0.07])
@@ -102,8 +130,10 @@ class Station:
         self.layouts = []
         self.origins = np.zeros((self.n, 3))
         self.origins[:, 1] = 3.0 * np.arange(self.n)
-        self.inspection = np.array(args.inspection)
         cfg = SO101_CFG.copy()
+        cfg.spawn.usd_path = str(STATION_ARM_USD)
+        overrides = configure_actuators(cfg, args.actuator_profile)
+        self.actuator_profile = {**args.actuator_profile, "actuators": overrides}
         # Spawn each scene once. All arms and cameras use batched tensor views.
         friction = lab.RigidBodyMaterialCfg(
             static_friction=1.2, dynamic_friction=1.0, restitution=0.0
@@ -123,11 +153,12 @@ class Station:
                 collision_props=lab.CollisionPropertiesCfg(
                     contact_offset=0.001, rest_offset=0
                 ),
-                visual_material=lab.PreviewSurfaceCfg(diffuse_color=(0.29, 0.29, 0.29)),
+                visual_material=lab.PreviewSurfaceCfg(diffuse_color=(0.66, 0.63, 0.57)),
             )
             surface.func(
                 path + "/Table", surface, translation=tuple(origin + [0.15, 0, -0.02])
             )
+            spawn_tape(stage, path + "/Tape", origin, info["tape_bounds"])
             for kind in ("bricks", "plates"):
                 for j, item in enumerate(info[kind]):
                     object_prim(
@@ -154,6 +185,12 @@ class Station:
                 "station": lighting.spawn_station(stage, path, origin, args.seed + i),
             }
             self._spawn_cameras(args, info, path, origin)
+            camera = info["cameras"][args.inspection_camera]
+            info["inspection_xyz"] = args.inspection
+            if info["inspection_xyz"] is None:
+                info["inspection_xyz"] = inspection_point(
+                    info["seed"], camera["pos"], camera["quat_wxyz"]
+                ).tolist()
         env = "/World/env_.*"
         cfg.prim_path, cfg.spawn = env + "/Robot", None
         self.robot = Articulation(cfg)
@@ -181,6 +218,7 @@ class Station:
             )
         self.physics.reset()
         self.ids = self.robot.find_joints(list(JOINT_NAMES), preserve_order=True)[0]
+        verify_actuators(self.robot, self.ids, JOINT_NAMES, overrides)
         self.hand = self.robot.find_bodies("gripper")[0][0]
         q = self.robot.data.default_joint_pos.clone()
         q[:, self.ids] = torch.as_tensor(HOME, device=self.device, dtype=q.dtype)
@@ -200,7 +238,13 @@ class Station:
     def _spawn_cameras(self, args, info, path, origin):
         # The two fixed poses use the table frame. The wrist pose uses the gripper frame.
         for name, pos, target, up, vfov in [
-            ("side", [0.65, -0.08, 0.12], self.inspection, [0, 0, 1], args.d415_vfov),
+            (
+                "side",
+                [0.264, 0.299, 0.136],
+                [0.276, 0.200, 0.133],
+                [0, 0, 1],
+                args.d415_vfov,
+            ),
             (
                 "overhead",
                 [0.63, 0.025, 0.30],

@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 
 import numpy as np
+from actuator_profile import DEFAULT_PROFILE, load_profile
 from camera_calibration import CLASSIC_NAMES, load_camera_calibration
 from scipy.spatial.transform import Rotation
 
@@ -19,6 +20,9 @@ def options(argv=None):
     p.add_argument("--wrist-width", type=int)
     p.add_argument("--wrist-height", type=int)
     p.add_argument("--calibration", type=Path, help="Camera JSON from classic.calibrate.")
+    p.add_argument("--actuators", type=Path, default=DEFAULT_PROFILE,
+                   help="Compact actuator TOML or SAGE per-joint JSON overrides.")
+    p.add_argument("--physics-hz", type=int, default=120)
     p.add_argument("--fps", type=int, default=15)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--shape", choices=["2-2-2", "4-2-1"], default="2-2-2")
@@ -28,8 +32,8 @@ def options(argv=None):
         "--inspection",
         nargs=3,
         type=float,
-        default=[0.25, -0.015, 0.084],
         metavar=("X", "Y", "Z"),
+        help="Override the sampled inspection point in the table frame, in metres.",
     )
     p.add_argument("--inspection-camera", choices=["side", "overhead"], default="side")
     p.add_argument("--d415-vfov", type=float, default=43.0)
@@ -49,10 +53,18 @@ def options(argv=None):
         value = getattr(args, name)
         if value is not None and value < 1:
             p.error(f"--{name.replace('_', '-')} must be positive.")
-    if args.fps < 1 or args.fps > 60 or 120 % args.fps:
-        p.error("Select a frame rate from 1 to 60 that divides 120.")
+    if not 60 <= args.physics_hz <= 1000:
+        p.error("Select a physics rate from 60 to 1000 Hz.")
+    if not 1 <= args.fps <= 60 or args.physics_hz % args.fps:
+        p.error("Select a frame rate from 1 to 60 that divides the physics rate.")
+    try:
+        args.actuator_profile = load_profile(args.actuators)
+    except (OSError, ValueError) as exc:
+        p.error(f"--actuators {args.actuators}: {exc}")
     if not all(0 < angle < 180 for angle in [args.d415_vfov, args.wrist_vfov]):
         p.error("The vertical fields of view must be between 0 and 180 degrees.")
+    if args.inspection is not None and not np.isfinite(args.inspection).all():
+        p.error("The inspection coordinates must be finite.")
     if args.mode == "sim-teleop" and (
         args.envs != 1 or not args.leader_port or not args.leader_id
     ):
@@ -84,14 +96,16 @@ def metadata(sim, args, i):
         "brick_color": station["bricks"][0]["color"],
         "plate_color": station["plates"][0]["color"],
         "fps": args.fps,
+        "physics_hz": args.physics_hz,
+        "actuator_profile": sim.actuator_profile,
         "station": station,
-        "inspection_xyz": args.inspection,
+        "inspection_xyz": station["inspection_xyz"],
         "inspection_camera": args.inspection_camera,
     }
 
 
 def run_planner(sim, args):
-    from planner import plan
+    from planner import BASE, plan
     from record import Episode
     from station import normalized
 
@@ -103,13 +117,19 @@ def run_planner(sim, args):
             other_starts[i] = initial["other_brick_xyz_wxyz"][:3]
             size = info["bricks"][0]["size"]
             yaw = Rotation.from_quat(pose[[4, 5, 6, 3]]).as_euler("zyx")[0]
-            drop = [*info["plates"][0]["xy"], 0.006 + size[2] / 2]
+            plate = info["plates"][0]
+            drop_xy = np.array(plate["xy"])
+            if plate["color"] == "blue":
+                # The near side of the blue plate is within reach.
+                base_to_plate = drop_xy - BASE[:2]
+                drop_xy -= 0.060 * base_to_plate / np.linalg.norm(base_to_plate)
+            drop = [*drop_xy, 0.006 + size[2] / 2]
             try:
                 plans[i] = plan(
                     pose[:3],
                     yaw,
                     size,
-                    sim.inspection,
+                    info["inspection_xyz"],
                     drop,
                     sim.joints()[i],
                     fps=args.fps,
@@ -139,7 +159,7 @@ def run_planner(sim, args):
                 if (
                     stage == "place"
                     and last_stage[i] == "pick"
-                    and np.linalg.norm(pos - sim.inspection) > 0.016
+                    and np.linalg.norm(pos - sim.layouts[i]["inspection_xyz"]) > 0.016
                 ):
                     failures[i] = f"Brick missed inspection: {pos.tolist()}"
                     writer.abort()
@@ -154,14 +174,15 @@ def run_planner(sim, args):
         for i, writer in recordings.items():
             pos = sim.truth(i)["brick_xyz_wxyz"][:3]
             info = sim.layouts[i]
-            expected = np.array(
-                [*info["plates"][0]["xy"], 0.006 + info["bricks"][0]["size"][2] / 2]
-            )
+            size = info["bricks"][0]["size"]
+            plate = info["plates"][0]
+            supported_radius = min(plate["size"][:2]) / 2 - np.linalg.norm(size[:2]) / 2
+            expected_z = 0.006 + size[2] / 2
             speed = sim.bricks[0].data.root_lin_vel_w[i].norm().item()
             jaw = sim.joints()[i, -1]
             if (
-                np.linalg.norm(pos[:2] - expected[:2]) > 0.045
-                or abs(pos[2] - expected[2]) > 0.006
+                np.linalg.norm(pos[:2] - plate["xy"]) > supported_radius
+                or abs(pos[2] - expected_z) > 0.006
                 or speed > 0.025
                 or jaw < 0.34
             ):

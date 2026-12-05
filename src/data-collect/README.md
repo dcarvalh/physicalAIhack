@@ -38,6 +38,10 @@ Inside the container, run one small test. The default local profile uses one env
   --brick-color yellow --plate-color green --seed 0
 ```
 
+Both simulation modes load the two-parameter SAGE fit from [actuators.toml](actuators.toml). The shared damping-to-stiffness ratio is 0.147 s. The jaw speed limit is 1.23666667 rad/s. The collector checks the settings in PhysX and saves the applied overrides in each episode's `actuator_profile` metadata. Use `--actuators PATH` for a different compact TOML file or a SAGE per-joint JSON file. The JSON accepts `stiffness`, `damping`, `effort_limit_sim`, and `velocity_limit_sim`. Omitted JSON fields use workshop values.
+
+Use `--physics-hz 200 --fps 50` to match the fit's physics and command rates. Each command produces one recorded frame. The existing collection defaults are 120 Hz physics and 15 frames per second.
+
 For sim teleop, start the workshop's interactive container with its display, USB, and calibration mounts. Add the three mounts shown above. Use a terminal in the container. Set the leader port and calibration ID for your station. [Workshop container setup](https://github.com/isaac-sim/Sim-to-Real-SO-101-Workshop/blob/ce807d99724cb65671abec01f908a2fcb4a6eab7/docker/README.md)
 
 ```bash
@@ -51,7 +55,7 @@ For real teleop, use the hardware command, camera settings, and operator control
 
 ### Use a `classic` camera calibration
 
-Both `planner` and `sim-teleop` accept the JSON written by `python -m classic.calibrate --output PATH`. To try the checked-in [example calibration](../classic/sim-calibration.json), add `-v "$PWD/src/classic/sim-calibration.json:/calibration.json:ro"` to the Docker command above. The container's Python needs OpenCV for calibrated views.
+Both `planner` and `sim-teleop` accept the JSON written by `python -m classic.calibrate --output PATH`. To use the [station calibration](../../calibrations/station/local-cameras.json), add `-v "$PWD/calibrations/station/local-cameras.json:/calibration.json:ro"` to the Docker command above. The container's Python needs OpenCV for calibrated views.
 
 ```bash
 /isaac-sim/python.sh collect.py planner --output /captures/calibrated \
@@ -59,6 +63,8 @@ Both `planner` and `sim-teleop` accept the JSON written by `python -m classic.ca
 ```
 
 The recorder maps `inspection` to `side`, `overview` to `overhead`, and `wrist` to `wrist`. It uses the calibrated poses, lens parameters, and per-camera image sizes. The calibrated wrist mount is fixed relative to the gripper. `--width` and `--height` override the saved dimensions for all cameras. `--wrist-width` and `--wrist-height` take precedence for the wrist. The collector scales the intrinsics to match and uses the saved optics in place of the FOV settings.
+
+The planner can tilt the brick toward the inspection camera to reach the sampled point. If you use a camera pose that puts this point outside the arm's reach, set `--inspection X Y Z` to a reachable point.
 
 Depth is rendered in the calibrated, aligned color view of each D415. The raw recording's camera metadata gives the output dimensions, optical calibration, and pose for each stream.
 
@@ -78,18 +84,18 @@ Omit color arguments to sample the target colors. A rejected attempt leaves the 
 
 | Setting | Default |
 | --- | --- |
-| Inspection position | `--inspection 0.25 -0.015 0.084` in metres from the table frame origin at the robot base. |
+| Inspection position | The brick center is 50–70 mm in front of the selected lens, with up to 4 mm of offset left, right, up, or down. Use `--inspection X Y Z` to set the position in metres in the table frame. |
 | Inspection view | `--inspection-camera side`. Both D415 cameras record in either role. |
-| Side D415 | Optical center 0.12 m above the table, looking toward inspection. |
+| Side D415 | The default pose approximates the calibrated inspection camera. Use the station calibration for its measured pose. |
 | Overhead D415 | Optical center 0.30 m above the table, looking down at an angle. |
 | Camera optics | Ideal pinhole cameras. Initial vertical fields of view are 43° for the D415 views and 60° for the wrist. Set `--d415-vfov` and `--wrist-vfov` from measurements for cloud runs. |
 | Brick shape | `--shape 2-2-2` or `--shape 4-2-1`. Both bricks in a scene use that shape. |
-| Colors | Brick variants are yellow, light_yellow, orange, red, and pink. Plate variants are green, light_blue, and pink. |
+| Colors | Brick colors are yellow, light_yellow, orange, red, pink, green, lime, blue, light_blue, purple, white, black, and brown. Plate colors are green and blue. The old `--plate-color light_blue` option selects the blue plate. |
 | Contact | PhysX uses a convex hull for each loose brick and a static triangle mesh for each plate. The assumed brick mass is 18 g. |
 
-Each scene has two bricks and two plates. The target and the other object of each type have different colors. The seed changes the positions, yaw angles, and colors. It also selects an indoor sky dome and changes the overhead lamps and window sunlight. Set the lighting ranges in `lighting.toml`, or supply a second file with `--lighting PATH`. [Lighting settings](LIGHTING.md) Without a calibration file, the wrist mount varies by ±2 mm and ±2° per axis. The side and overhead cameras stay fixed. The raw file contains the sampled settings and simulator poses. The planner reads the poses directly from PhysX. The D415 depth images are ideal optical-axis distances. For real data the D415 supplies the measured depth.
+Each scene starts with two different-colored bricks inside the taped rectangle. The green plate stays nearer the robot than the blue plate. Each plate moves by up to 4 mm and rotates by up to 2° between scenes. The tape dimensions and nominal plate poses are estimates from the station photo. The seed also selects an indoor sky dome and changes the overhead lamps and window sunlight. Set the lighting ranges in `lighting.toml`, or supply a second file with `--lighting PATH`. [Lighting settings](LIGHTING.md) Without a calibration file, the wrist mount varies by ±2 mm and ±2° per axis. The side and overhead cameras stay fixed. The raw file contains the sampled settings and simulator poses. The planner reads the poses directly from PhysX. The D415 depth images are ideal optical-axis distances. For real data the D415 supplies the measured depth.
 
-The planner assumes a level table and upright bricks. It uses a vertical grasp, lifts the brick, holds it at inspection, moves it to the plate, opens the jaw, and withdraws. Inspection decisions are external to this project. The scripts collect demonstrations. Policy training is a later step.
+The planner assumes a level table and upright bricks. It uses a vertical grasp, lifts the brick, holds it at inspection, moves it to the plate, opens the jaw, and withdraws. It uses the near side of the blue plate. Inspection decisions are external to this project. The scripts collect demonstrations. Policy training is a later step.
 
 ## Simulated masks
 

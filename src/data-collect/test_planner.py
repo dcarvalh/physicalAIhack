@@ -86,6 +86,19 @@ def test_side_plate_has_reachable_clearance_for_tall_brick():
     assert tip[2] > 0.006 + 0.0429
 
 
+def test_arm_presents_brick_near_the_station_camera():
+    import planner
+
+    inspection = [0.271, 0.240, 0.134]
+    frames = planner.plan(
+        [0.218, 0.065, 0.011875], np.pi / 2, [0.0318, 0.0318, 0.02375],
+        inspection, [0.233, -0.141, 0.017875], planner.HOME,
+    )
+    q = [q for stage, q in frames if stage == "pick"][-1]
+    origin, axes = planner.gripper_pose(q)
+    np.testing.assert_allclose(origin + axes @ [0.008, 0, -0.097], inspection, atol=1e-6)
+
+
 def test_gripper_axes_match_usd_at_bent_pose():
     import planner
 

@@ -5,6 +5,9 @@ from functools import cache
 import numpy as np
 from pxr import Usd, UsdGeom
 
+TAPE_BOUNDS = ((0.148, -0.090), (0.355, 0.165))
+PLATE_SLOTS = {"green": (0.070, -0.189), "blue": (0.280, -0.178)}
+
 
 @cache
 def asset_info(path):
@@ -30,34 +33,52 @@ def layout(seed, assets, shape="2-2-2", brick_color=None, plate_color=None):
     brick = asset_info(assets / f"duplo-brick-{shape}.usd")
     plate = asset_info(assets / "plate.usd")
 
-    def pair(info, selected, x, y, yaw):
-        colors = info["colors"]
-        if selected is not None and selected not in colors:
-            raise ValueError(f"{info['file']} has these colors: {colors}")
-        target = selected or str(rng.choice(colors))
-        other = str(rng.choice([c for c in colors if c != target]))
-        sign = rng.choice([-1, 1])
-        objects = []
-        for color in (target, other):
-            xy = [
-                float(x + rng.uniform(-0.005, 0.005)),
-                float(sign * y + rng.uniform(-0.004, 0.004)),
-            ]
-            objects.append(
-                dict(
-                    **info,
-                    color=color,
-                    xy=xy,
-                    yaw=float(yaw + rng.uniform(-0.055, 0.055)),
-                )
+    if brick_color is not None and brick_color not in brick["colors"]:
+        raise ValueError(f"Select a brick color from {brick['colors']}.")
+    if plate_color == "light_blue":
+        plate_color = "blue"
+    if plate_color is not None and plate_color not in PLATE_SLOTS:
+        raise ValueError("Select the green or blue plate.")
+
+    target_brick = brick_color or str(rng.choice(brick["colors"]))
+    other_brick = str(rng.choice([c for c in brick["colors"] if c != target_brick]))
+    side = rng.choice([-1, 1])
+    bricks = [
+        dict(
+            **brick,
+            color=color,
+            xy=[
+                float(rng.uniform(0.180, 0.222 if sign < 0 else 0.245)),
+                float(sign * rng.uniform(0.043, 0.064 if sign < 0 else 0.085)),
+            ],
+            yaw=float(np.pi / 2 + rng.uniform(-0.12, 0.12)),
+        )
+        for color, sign in ((target_brick, side), (other_brick, -side))
+    ]
+
+    # Use a separate random stream so the requested colors cannot move a plate.
+    plate_rng = np.random.default_rng([seed, 2])
+    plates = []
+    for color, center in PLATE_SLOTS.items():
+        angle = plate_rng.uniform(0, 2 * np.pi)
+        distance = 0.004 * np.sqrt(plate_rng.uniform())
+        jitter = distance * np.array([np.cos(angle), np.sin(angle)])
+        plates.append(
+            dict(
+                **plate,
+                color=color,
+                xy=(center + jitter).tolist(),
+                yaw=float(plate_rng.uniform(-0.035, 0.035)),
             )
-            sign = -sign
-        return objects
+        )
+    target_plate = plate_color or str(plate_rng.choice(list(PLATE_SLOTS)))
+    plates.sort(key=lambda item: item["color"] != target_plate)
 
     return {
         "seed": seed,
-        "bricks": pair(brick, brick_color, 0.232, 0.049, np.pi / 2),
-        "plates": pair(plate, plate_color, 0.195, 0.181, 0),
+        "bricks": bricks,
+        "plates": plates,
+        "tape_bounds": [list(point) for point in TAPE_BOUNDS],
         "wrist_xyz": (
             np.array([-0.005, 0.060, -0.062]) + rng.uniform(-0.002, 0.002, 3)
         ).tolist(),

@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 import cv2
+import camera_calibration
 import numpy as np
 import pytest
 from camera_calibration import load_camera_calibration, render_projection, scale_intrinsics
@@ -9,6 +10,20 @@ from collect import options
 from scipy.spatial.transform import Rotation
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "classic" / "sim-calibration.json"
+
+
+def test_inspection_point_stays_close_to_the_calibrated_axis():
+    path = EXAMPLE.parents[2] / "calibrations" / "station" / "local-cameras.json"
+    camera = load_camera_calibration(path)["side"]
+    points = []
+    for seed in range(24):
+        point = camera_calibration.inspection_point(seed, camera["pos"], camera["quat_wxyz"])
+        points.append(point)
+        rotation = Rotation.from_quat(np.roll(camera["quat_wxyz"], -1))
+        right, up, back = rotation.inv().apply(point - camera["pos"])
+        assert 0.050 <= -back <= 0.070
+        assert abs(right) <= 0.004 and abs(up) <= 0.004
+    assert np.ptp(points, axis=0).max() > 0.010
 
 
 def test_classic_calibration_uses_table_and_gripper_frames():

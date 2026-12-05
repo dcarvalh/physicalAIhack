@@ -52,6 +52,11 @@ def _vertical_target(center, yaw, width, jaw):
     pan = asin(lateral / radius) - atan2(y, x)
     reach = (radius**2 - lateral**2) ** 0.5 - SHOULDER[0]
     height = center[2] + 0.097 + WRIST[0] - BASE[2] - SHOULDER[2]
+    roll = (yaw + pan + pi) % (2 * pi) - pi
+    return _joint_target(pan, reach, height, pi / 2, roll, jaw)
+
+
+def _joint_target(pan, reach, height, wrist_pitch, roll, jaw):
     first = hypot(UPPER_ARM[0], UPPER_ARM[2])
     second = hypot(FOREARM[0], FOREARM[2])
     cosine = (reach**2 + height**2 - first**2 - second**2) / (2 * first * second)
@@ -65,11 +70,38 @@ def _vertical_target(center, yaw, width, jaw):
         - atan2(height, reach)
     )
     elbow = atan2(FOREARM[2], FOREARM[0]) - upper_angle - bend
-    roll = (yaw + pan + pi) % (2 * pi) - pi
-    q = np.array([pan, pitch, elbow, pi / 2 - pitch - elbow, roll, jaw])
+    q = np.array([pan, pitch, elbow, wrist_pitch - pitch - elbow, roll, jaw])
     if np.any(q < LIMITS[:, 0]) or np.any(q > LIMITS[:, 1]):
         raise ValueError("A joint target exceeds the USD limits.")
     return q
+
+
+def _inspection_target(center, yaw, width, jaw, roll):
+    """Tilt the held brick forward when an upright grasp cannot reach."""
+    try:
+        return _vertical_target(center, yaw, width, jaw)
+    except ValueError:
+        pass
+
+    x, y, z = center - BASE
+    radius = hypot(x, y)
+    finger_offset = width / 2 - 0.0079
+    lateral = SHOULDER[1] + WRIST[1] + finger_offset * sin(roll)
+    if radius <= abs(lateral):
+        raise ValueError("Inspection point is too close to the base axis.")
+    pan = asin(lateral / radius) - atan2(y, x)
+    for pitch in np.deg2rad([75, 60, 45, 30, 15]):
+        # Add the distance from the wrist pivot to the held brick center.
+        extension = (WRIST[0] + 0.097) * cos(pitch)
+        extension += finger_offset * sin(pitch) * cos(roll)
+        height = z - SHOULDER[2] + (WRIST[0] + 0.097) * sin(pitch)
+        height -= finger_offset * cos(pitch) * cos(roll)
+        reach = (radius**2 - lateral**2) ** 0.5 - SHOULDER[0] - extension
+        try:
+            return _joint_target(pan, reach, height, pitch, roll, jaw)
+        except ValueError:
+            continue
+    raise ValueError("Inspection point exceeds the reach of the arm.")
 
 
 def plan(
@@ -136,8 +168,11 @@ def plan(
     options = []
     for angle in angles:
         try:
+            grasp_roll = _vertical_target(pick, angle, width, close)[4]
             targets = [
-                _vertical_target(point, angle, width, jaw)
+                _inspection_target(point, angle, width, jaw, grasp_roll)
+                if point is inspect
+                else _vertical_target(point, angle, width, jaw)
                 for _, point, jaw, _ in waypoints
             ]
         except ValueError:
@@ -149,7 +184,7 @@ def plan(
             options.append((cost, targets))
     if not options:
         raise ValueError(
-            f"No upright grasp can reach pick {pick}, inspection {inspect}, and drop {drop}."
+            f"No grasp can reach pick {pick}, inspection {inspect}, and drop {drop}."
         )
     _, targets = min(options, key=lambda pair: pair[0])
     frames = []

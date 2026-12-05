@@ -11,6 +11,15 @@ CLASSIC_NAMES = {"side": "inspection", "overhead": "overview", "wrist": "wrist"}
 CLASSIC_BASE_IN_TABLE = np.array([-0.0157608, 0.0207909, 0.0324817])
 
 
+def inspection_point(seed, camera_pos, camera_quat_wxyz):
+    """Sample a brick center near the camera axis in the table frame."""
+    rng = np.random.default_rng([seed, 1])
+    right, up = rng.uniform(-0.004, 0.004, 2)
+    depth = rng.uniform(0.050, 0.070)
+    rotation = Rotation.from_quat(np.roll(camera_quat_wxyz, -1))
+    return camera_pos + rotation.apply([right, up, -depth])
+
+
 def load_camera_calibration(path):
     doc = json.loads(path.read_text())
     entries = doc.get("cameras") if isinstance(doc, dict) else None

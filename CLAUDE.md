@@ -38,6 +38,10 @@ Known Studio bugs and workarounds live in `docs/STUDIO_BUGS.md`. Read it before 
 
 Use `src/data-collect/sage_record.py --stable-station` to select the team's two arms by USB serial and load the checked-in motor calibrations. Follow the [SAGE station guide](src/data-collect/SAGE-GAPONET.md#record-on-the-robot-station).
 
+The simulated station uses `src/data-collect/assets/so101/station-arm.usda` for the white arm body and black camera mount.
+
+The simulator's planner and teleoperation collector load `src/data-collect/actuators.toml` by default. To collect with the SAGE fit's timing, use `collect.py` with `--physics-hz 200 --fps 50`. See the [collector guide](src/data-collect/README.md#simulation-setup).
+
 ## Git
 
 - Everyone works on `main`. Pull with `git pull --rebase --autostash`. If it stops on a conflict, stop and ask your human.

@@ -1,0 +1,47 @@
+#usda 1.0
+(
+    defaultPrim = "so101_new_calib"
+    subLayers = [@SO-ARM101-USD.usd@]
+)
+
+over "so101_new_calib"
+{
+    over "Looks"
+    {
+        over "material_a_3d_printed"
+        {
+            over "Shader"
+            {
+                color3f inputs:diffuse_color_constant = (0.9, 0.9, 0.9)
+            }
+        }
+
+        def Material "CameraMountBlack"
+        {
+            token outputs:mdl:surface.connect = </so101_new_calib/Looks/CameraMountBlack/Shader.outputs:out>
+            def Shader "Shader"
+            {
+                uniform token info:implementationSource = "sourceAsset"
+                uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
+                uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
+                color3f inputs:diffuse_color_constant = (0.015, 0.015, 0.015)
+                float inputs:reflection_roughness_constant = 0.55
+                token outputs:out
+            }
+        }
+    }
+}
+
+over "visuals"
+{
+    over "gripper"
+    {
+        over "camera_mount"
+        {
+            over "mount" (prepend apiSchemas = ["MaterialBindingAPI"])
+            {
+                rel material:binding = </so101_new_calib/Looks/CameraMountBlack>
+            }
+        }
+    }
+}
