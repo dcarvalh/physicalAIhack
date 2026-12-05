@@ -5,12 +5,12 @@ The operator selects the brick and the plate by color. One demonstration gives t
 ```mermaid
 flowchart LR
   Leader[SO-101 leader] --> Real[Physical follower]
-  Leader --> Sim[Workshop SO-101 in Isaac Lab]
+  Leader --> Sim[Workshop SO-101 in Isaac Sim 6.2]
   Light[Indoor sky dome, overhead lamps, and window sunlight] --> Sim
   Truth[Simulator object poses] --> Plan[Waypoint planner and IK]
   Plan --> Sim
   Real --> R[Frame recorder]
-  Sim -->|RGB, D415 depth, and object masks| R
+  Sim -->|tiled RGB| R
   R --> H[Complete local demonstration]
   H --> E[LeRobot export]
   E --> Pick[Pick dataset]
@@ -30,5 +30,5 @@ stateDiagram-v2
 ## Implementation and test plan
 
 1. Build the station with the workshop arm and the supplied USD color variants. Sample brick and plate poses, light settings, and the wrist mount from a seed. Check units, colors, and camera heights.
-2. Record pre-action images and joints with their action. Keep RGB for all cameras and metric depth for both D415 views. Store an aligned object mask for each simulated camera. Check the episode split and export.
+2. Record pre-action images and joints with their action. Keep RGB for all cameras. Keep D415 depth for physical recordings. Check the episode split and export.
 3. Connect the leader and planner to the same recorder. Test teleop controls with simulated inputs. Test the planner with contact physics, one environment, and small images.

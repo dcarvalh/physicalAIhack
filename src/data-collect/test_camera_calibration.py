@@ -39,7 +39,7 @@ def test_classic_calibration_uses_table_and_gripper_frames():
         assert cameras[name]["intrinsics"] == classic[source]["intrinsics"]
 
 
-def test_cli_uses_native_sizes_with_independent_overrides(tmp_path):
+def test_cli_uses_720p_with_independent_overrides(tmp_path):
     doc = json.loads(EXAMPLE.read_text())
     doc["cameras"]["overview"]["size"] = [1280, 720]
     path = tmp_path / "calibration.json"
@@ -47,15 +47,15 @@ def test_cli_uses_native_sizes_with_independent_overrides(tmp_path):
     base_args = ["--output", str(tmp_path)]
     calibrated = [*base_args, "--calibration", str(path)]
     assert options(["planner", *base_args]).camera_sizes == dict.fromkeys(
-        ("side", "overhead", "wrist"), (160, 120)
+        ("side", "overhead", "wrist"), (1280, 720)
     )
     assert options(["planner", *calibrated]).camera_sizes == {
-        "side": (640, 480), "overhead": (1280, 720), "wrist": (640, 480),
+        "side": (1280, 720), "overhead": (1280, 720), "wrist": (1280, 720),
     }
     args = options(["sim-teleop", *calibrated, "--leader-port", "test", "--leader-id", "test",
                     "--width", "320", "--wrist-width", "160"])
     assert args.camera_sizes == {
-        "side": (320, 480), "overhead": (320, 720), "wrist": (160, 480),
+        "side": (320, 720), "overhead": (320, 720), "wrist": (160, 720),
     }
 
 

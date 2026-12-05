@@ -19,7 +19,7 @@ def features(data, include_masks=False):
         spec[key] = {"dtype": "string", "shape": (1,), "names": None}
     for key, dtype in (("capture_time_s", "float64"), ("capture_index", "int64")):
         spec[key] = {"dtype": dtype, "shape": (1,), "names": None}
-    streams = RGB + DEPTH
+    streams = RGB + (DEPTH if any(name in data for name in DEPTH) else ())
     if include_masks:
         for name, rgb_name in zip(MASKS, RGB, strict=True):
             if name not in data:
@@ -73,7 +73,8 @@ def add_stage(dataset, data, path, stage, settings, include_masks):
         for name in RGB:
             frame[f"observation.images.{name}"] = data[name][index].transpose(2, 0, 1)
         for name in DEPTH:
-            frame[f"observation.images.{name}"] = data[name][index][None, :, :]
+            if name in data:
+                frame[f"observation.images.{name}"] = data[name][index][None, :, :]
         if include_masks:
             for name in MASKS:
                 mask = data[name][index]

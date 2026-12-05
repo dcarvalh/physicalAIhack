@@ -66,6 +66,19 @@ def load_camera_calibration(path):
         ):
             raise ValueError(f"Invalid size, intrinsics, or distortion for camera {classic_name}.")
 
+        # Apply the photo fit in the local optical frame of the simulated camera.
+        if "simulation" in entry:
+            correction = entry["simulation"]
+            try:
+                delta = np.asarray(correction["rotation_vector_deg"], dtype=float)
+                scale = float(correction.get("horizontal_focal_scale", 1.0))
+            except (KeyError, TypeError, ValueError, OverflowError) as exc:
+                raise ValueError(f"Invalid simulation correction for camera {classic_name}.") from exc
+            if delta.shape != (3,) or not np.isfinite(delta).all() or not np.isfinite(scale) or scale <= 0:
+                raise ValueError(f"Invalid simulation correction for camera {classic_name}.")
+            axes = axes @ Rotation.from_rotvec(np.deg2rad(delta)).as_matrix()
+            intrinsics[0] *= scale
+
         # Classic stores right/down/forward optical axes. USD cameras use
         # right/up/back, so reverse the last two camera-local axes.
         rotation = Rotation.from_matrix(axes @ np.diag([1, -1, -1]))

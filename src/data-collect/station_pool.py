@@ -7,36 +7,32 @@ import torch
 from pxr import Gf, Usd, UsdGeom, UsdPhysics, UsdShade
 
 from asset_paths import SCENE_ASSETS
-from layout import PALETTE, SHAPES, asset_info
+from layout import PALETTE, asset_info
 from station_geometry import object_prim
 
 
 MAX_BRICKS = 16  # Six bricks in the arena and five on each plate.
 
 
-def parked(slot, shape):
+def parked(slot):
     # Keep unused bodies outside the camera range and clear of all other bodies.
-    return [3.0 + slot * 0.2, SHAPES.index(shape) * 0.2, -2.0]
+    return [3.0 + slot * 0.2, 0.0, -2.0]
 
 
-def spawn_pool(stage, path, origin, plates, material, label):
-    # Each logical slot has one body per shape and one permanent mask ID.
+def spawn_pool(stage, path, origin, plates, material, shape):
     for slot in range(MAX_BRICKS):
-        for shape in SHAPES:
-            x, y, z = parked(slot, shape)
-            item = dict(
-                asset_info(SCENE_ASSETS / f"duplo-brick-{shape}.usd"),
-                color="red", xy=[x, y], spawn_z=z, spawn_quat_wxyz=[1, 0, 0, 0],
-            )
-            prim = f"{path}/Brick{slot}_{shape.replace('-', '')}"
-            object_prim(stage, prim, item, origin, True, material)
-            label(stage.GetPrimAtPath(prim), labels=[f"bricks{slot}"])
+        x, y, z = parked(slot)
+        item = dict(
+            asset_info(SCENE_ASSETS / f"duplo-brick-{shape}.usd"),
+            color="red", xy=[x, y], spawn_z=z, spawn_quat_wxyz=[1, 0, 0, 0],
+        )
+        prim = f"{path}/Brick{slot}"
+        object_prim(stage, prim, item, origin, True, material)
     for j, plate in enumerate(plates):
         prim = f"{path}/Plate{j}"
         object_prim(stage, prim, plate, origin, False, material)
         body = stage.GetPrimAtPath(prim)
         UsdPhysics.RigidBodyAPI.Apply(body).CreateKinematicEnabledAttr(True)
-        label(body, labels=[f"plates{j}"])
 
 
 @cache
@@ -83,19 +79,18 @@ class ObjectPool:
             items = info["bricks"] + info["plate_bricks"]
             active = []
             for slot in range(MAX_BRICKS):
-                for shape in SHAPES:
-                    path = f"{env}/Brick{slot}_{shape.replace('-', '')}"
-                    row = self.rows[path]
-                    if slot < len(items) and items[slot]["shape"] == shape:
-                        item = items[slot]
-                        xyz = [*item["xy"], item["spawn_z"]]
-                        quat = np.roll(item["spawn_quat_wxyz"], -1)
-                        self.color(path, item)
-                        gravity[row] = 0
-                        active.append(row)
-                    else:
-                        xyz, quat = parked(slot, shape), [0, 0, 0, 1]
-                    bricks_np[row] = [*(origin + xyz), *quat]
+                path = f"{env}/Brick{slot}"
+                row = self.rows[path]
+                if slot < len(items):
+                    item = items[slot]
+                    xyz = [*item["xy"], item["spawn_z"]]
+                    quat = np.roll(item["spawn_quat_wxyz"], -1)
+                    self.color(path, item)
+                    gravity[row] = 0
+                    active.append(row)
+                else:
+                    xyz, quat = parked(slot), [0, 0, 0, 1]
+                bricks_np[row] = [*(origin + xyz), *quat]
             self.active.append(active)
             for j, item in enumerate(info["plates"]):
                 path = f"{env}/Plate{j}"

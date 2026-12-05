@@ -16,8 +16,8 @@ The recorder appends each frame to an HDF5 file with lossless LZF compression. A
 | `timestamp` | One float64 capture time in seconds per row, strictly increasing |
 | `state`, `action` | Two float32 arrays with six joint positions per row |
 | `side_rgb`, `overhead_rgb`, `wrist_rgb` | Three uint8 images per row in height, width, RGB order |
-| `side_depth`, `overhead_depth` | Two float32 depth maps per row in metres, in height, width order. Zero indicates a missing return. |
-| `side_mask`, `overhead_mask`, `wrist_mask` | Optional uint8 class IDs, one height × width array per RGB camera per row |
+| `side_depth`, `overhead_depth` | Physical and older simulated recordings contain two float32 depth maps per row in metres, in height, width order. Zero indicates a missing return. |
+| `side_mask`, `overhead_mask`, `wrist_mask` | Older simulations can contain uint8 class IDs, one height × width array per RGB camera per row |
 | `truth/<row>/<field>` | Optional simulation values or arrays for that row |
 
 Both joint arrays use the workshop order of shoulder pan, shoulder lift, elbow flex, wrist flex, wrist roll, and gripper. The five arm joints use the workshop scale from −100 to 100. The gripper uses 0 to 100. The recorder keeps the supplied joint values.
@@ -51,7 +51,7 @@ Set the paths to the raw recordings and a new export directory. The two stages m
 HF_HUB_OFFLINE=1 "$EXPORT_ENV/bin/python" src/data-collect/export_lerobot.py recordings exported
 ```
 
-The command creates `exported/pick` and `exported/place`. Each raw file contributes one episode to each dataset. The datasets contain the same three RGB streams and two depth streams under `observation.images.<stream>`. LeRobot embeds lossless PNG and float32 TIFF images in Parquet. Allow free disk space for the raw files, the exported datasets, and temporary images. The capture process holds one step at a time. The LeRobot export also uses memory to assemble each stage.
+The command creates `exported/pick` and `exported/place`. Each raw file contributes one episode to each dataset. The datasets contain the three RGB streams and any recorded depth streams under `observation.images.<stream>`. LeRobot embeds lossless PNG and float32 TIFF images in Parquet. Allow free disk space for the raw files, the exported datasets, and temporary images. The capture process holds one step at a time. The LeRobot export also uses memory to assemble each stage.
 
 Read a depth map in metres with the tested LeRobot revision.
 
@@ -67,7 +67,7 @@ print(row["task"], row["observation.images.overhead_depth"].shape)
 
 ## Export simulation masks
 
-The default export uses the five RGB and depth streams. It accepts a mix of physical recordings, earlier simulations, and simulations with masks. To include masks, select a directory in which every raw file contains all three mask streams.
+The default export uses the RGB and depth streams present in the input. Export RGB-only and RGB-plus-depth recordings in separate directories. To include masks, select a directory in which every raw file contains all three mask streams.
 
 ```bash
 HF_HUB_OFFLINE=1 "$EXPORT_ENV/bin/python" src/data-collect/export_lerobot.py --include-masks sim-recordings exported-masks

@@ -48,6 +48,9 @@
       ]
     },
     "overview": {
+      "simulation": {
+        "rotation_vector_deg": [-3.582, -1.048, 4.975]
+      },
       "parent": "base",
       "parent_from_camera": [
         [
@@ -162,6 +165,10 @@
       }
     },
     "inspection": {
+      "simulation": {
+        "rotation_vector_deg": [1.211, 3.346, 1.938],
+        "horizontal_focal_scale": 0.79
+      },
       "parent": "base",
       "parent_from_camera": [
         [

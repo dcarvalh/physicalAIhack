@@ -79,7 +79,7 @@ def test_random_counts_shapes_colors_and_clear_drop_sites():
         arena = scene["bricks"]
         counts["arena"].add(len(arena))
         target = arena[0]
-        shapes.add(target["shape"])
+        shapes.update(b["shape"] for b in arena + scene["plate_bricks"])
         assert all(b["color"] != target["color"] for b in arena[1:] + scene["plate_bricks"])
         for plate in scene["plates"]:
             items = [b for b in scene["plate_bricks"] if b["plate_color"] == plate["color"]]
@@ -91,7 +91,10 @@ def test_random_counts_shapes_colors_and_clear_drop_sites():
                 separation = np.linalg.norm(np.subtract(b["xy"], other["xy"]))
                 assert separation > (np.linalg.norm(b["size"][:2]) + np.linalg.norm(other["size"][:2])) / 2
     assert counts == {"arena": set(range(1, 7)), "green": set(range(6)), "blue": set(range(6))}
-    assert shapes == {"2-2-2", "4-2-1", "2-2-4"}
+    assert shapes == {"2-2-2"}
+    for shape in ("4-2-1", "2-2-4"):
+        scene = layout(0, SCENE_ASSETS, shape)
+        assert {b["shape"] for b in scene["bricks"] + scene["plate_bricks"]} == {shape}
 
 
 def test_spawn_rotations_cover_all_faces_and_clear_other_bricks():

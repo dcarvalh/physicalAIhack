@@ -10,7 +10,6 @@ TAPE_BOUNDS = ((0.148, -0.090), (0.355, 0.165))
 PLATE_SLOTS = {"green": (0.070, -0.189), "blue": (0.280, -0.178)}
 
 
-SHAPES = ("2-2-2", "4-2-1", "2-2-4")
 # Linear RGB for the plastic surface. Keep neutral colors for explicit requests.
 PALETTE = {
     "red": (0.72, 0.012, 0.016), "orange": (0.95, 0.14, 0.008),
@@ -39,10 +38,9 @@ def asset_info(path):
     }
 
 
-def layout(seed, assets, shape=None, brick_color=None, plate_color=None):
+def layout(seed, assets, shape="2-2-2", brick_color=None, plate_color=None):
     rng = np.random.default_rng(seed)
-    def brick_item(shape, color, xy):
-        shape = shape or str(rng.choice(SHAPES))
+    def brick_item(color, xy):
         asset = asset_info(assets / f"duplo-brick-{shape}.usd")
         if color not in asset["colors"]:
             raise ValueError(f"Select a brick color from {asset['colors']}.")
@@ -64,7 +62,7 @@ def layout(seed, assets, shape=None, brick_color=None, plate_color=None):
     for index in order[:rng.integers(1, 7)]:
         xy = np.array(cells[index]) + rng.uniform(-0.002, 0.002, 2)
         color = str(rng.choice(other_colors)) if bricks else target
-        bricks.append(brick_item(None if bricks else shape, color, xy))
+        bricks.append(brick_item(color, xy))
 
     # Use a separate random stream so the requested colors cannot move a plate.
     plate_rng = np.random.default_rng([seed, 2])
@@ -96,8 +94,7 @@ def layout(seed, assets, shape=None, brick_color=None, plate_color=None):
         for slot in plate_rng.permutation(len(slots))[:count]:
             x, y = slots[slot] if count > 1 else (-0.028, 0)
             xy = center + rotation @ (forward * x + across * y)
-            shape_on_plate = str(rng.choice(SHAPES if count == 1 else SHAPES[:2]))
-            obj = brick_item(shape_on_plate, str(rng.choice(other_colors)), xy)
+            obj = brick_item(str(rng.choice(other_colors)), xy)
             obj.update(plate_color=item["color"], support_z=0.010)
             plate_bricks.append(obj)
     orientation_rng = np.random.default_rng([seed, 3])

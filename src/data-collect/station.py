@@ -1,228 +1,267 @@
-"""Build the workshop arm, contact objects, and cameras in Isaac Lab."""
+"""Run the station with the Isaac Sim 6.2 pip packages and PhysX."""
 
-import isaaclab.sim as lab
+import cv2
 import numpy as np
+import omni.physics.tensors as tensors
+import omni.replicator.core as rep
+import omni.timeline
+import omni.usd
 import torch
-from actuator_profile import configure_actuators, verify_actuators
+from isaacsim.sensors.experimental.rtx import TiledCameraSensor
+from isaacsim.core.simulation_manager import SimulationManager
+from pxr import Gf, PhysxSchema, UsdGeom, UsdPhysics, UsdShade
+
+from actuator_profile import joint_overrides
 from asset_paths import HDRI_DIR, SCENE_ASSETS, STATION_ARM_USD
-from isaaclab.assets import Articulation
-from isaaclab.sensors import TiledCamera, TiledCameraCfg
-from isaaclab.sim import SimulationContext
-from isaacsim.core.utils.semantics import add_labels
-from isaacsim.core.utils.stage import get_current_stage
 from layout import layout
 from lighting import Lighting
 from planner import HOME
-from pxr import UsdGeom, UsdShade
-from record import MASK_IDS
-from so101 import SO101_CFG
 from so101_joints import JOINT_NAMES, normalized
 from station_geometry import StationGeometry, tape_strips
 from station_pool import ObjectPool, spawn_pool
 
-def spawn_tape(stage, path, origin, bounds):
-    root = UsdGeom.Xform.Define(stage, path)
-    add_labels(root.GetPrim(), ["table"])
-    strip = lab.CuboidCfg(
-        size=(1, 1, 0.0004),
-        visual_material=lab.PreviewSurfaceCfg(diffuse_color=(0.018, 0.017, 0.017)),
+
+def box(stage, path, center, size, color):
+    shape = UsdGeom.Cube.Define(stage, path)
+    shape.CreateSizeAttr(1)
+    shape.AddTranslateOp().Set(Gf.Vec3d(*center))
+    shape.AddScaleOp().Set(Gf.Vec3d(*size))
+    shape.CreateDisplayColorAttr([color])
+    return shape.GetPrim()
+
+
+def table(stage, path, origin, bounds):
+    surface = box(
+        stage,
+        path + "/Table",
+        origin + [0.15, 0, -0.02],
+        (1.1, 1.1, 0.04),
+        (0.66, 0.63, 0.57),
     )
-    for index, (x, y, w, h) in enumerate(tape_strips(bounds)):
-        edge = strip.replace(size=(w, h, strip.size[2]))
-        edge.func(f"{path}/edge{index}", edge,
-                  translation=tuple(origin + [x, y, 0.0002 + index * 0.00002]))
+    UsdPhysics.CollisionAPI.Apply(surface)
+    contact = PhysxSchema.PhysxCollisionAPI.Apply(surface)
+    contact.CreateContactOffsetAttr(0.001)
+    contact.CreateRestOffsetAttr(0)
+    UsdGeom.Xform.Define(stage, path + "/Tape")
+    for i, (x, y, w, h) in enumerate(tape_strips(bounds)):
+        box(
+            stage,
+            path + f"/Tape/edge{i}",
+            origin + [x, y, 0.0002 + i * 0.00002],
+            (w, h, 0.0004),
+            (0.018,) * 3,
+        )
+
+
+def pose_wxyz(transform, origin):
+    # PhysX tensors store quaternion components in x, y, z, w order.
+    result = transform.cpu().numpy()[[0, 1, 2, 6, 3, 4, 5]].copy()
+    result[:3] -= origin
+    return result
 
 
 class Station(StationGeometry):
     def __init__(self, args):
+        self.n, self.fps = args.envs, args.fps
         self.physics_hz = args.physics_hz
         self.frame_index = self.elapsed_ticks = 0
-        self.fps = args.fps
-        self.n = args.envs
         self.device = args.device
         self._prepare_cameras(args)
-        self.physics = SimulationContext(
-            lab.SimulationCfg(
-                # Isaac Sim truncates the reciprocal to get an integer rate.
-                dt=float(np.nextafter(1 / args.physics_hz, 0.0)),
-                device=args.device,
-                render_interval=args.physics_hz // args.fps,
-            )
-        )
-        self.physics.set_camera_view([0.62, -0.52, 0.40], [0.20, 0, 0.07])
-        self.stage = stage = get_current_stage()
+        self.stage = stage = omni.usd.get_context().get_stage()
+        UsdGeom.SetStageMetersPerUnit(stage, 1)
+        UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
+        UsdGeom.Xform.Define(stage, "/World")
+        scene = UsdPhysics.Scene.Define(stage, "/World/Physics")
+        scene.CreateGravityDirectionAttr((0, 0, -1))
+        scene.CreateGravityMagnitudeAttr(9.81)
+        px = PhysxSchema.PhysxSceneAPI.Apply(scene.GetPrim())
+        px.CreateSolverTypeAttr("TGS")
+        SimulationManager.setup_simulation(dt=1 / args.physics_hz, device=args.device)
+        # Isaac Sim converts the step duration to an integer rate. Restore the exact rate.
+        px.CreateTimeStepsPerSecondAttr().Set(args.physics_hz)
+        SimulationManager.enable_fabric(True)
+        self.origins = np.zeros((self.n, 3))
+        self.origins[:, 1] = 3 * np.arange(self.n)
         lighting = Lighting(args.lighting, HDRI_DIR, args.seed)
         sky = lighting.spawn_global(stage)
-        # Give each task object one label across all its meshes and all camera views.
-        mask_colors = {
-            f"class:{label}": (pixel, 0, 0, 255)
-            for label, pixel in MASK_IDS.items()
-            if pixel
-        }
-        mask_colors.update(
-            {"class:UNLABELLED": (0, 0, 0, 255), "class:BACKGROUND": (0, 0, 0, 255)}
-        )
+        material = UsdShade.Material.Define(stage, "/World/PlasticContact")
+        friction = UsdPhysics.MaterialAPI.Apply(material.GetPrim())
+        friction.CreateStaticFrictionAttr(1.2)
+        friction.CreateDynamicFrictionAttr(1.0)
+        friction.CreateRestitutionAttr(0.0)
         self.layouts = []
-        self.origins = np.zeros((self.n, 3))
-        self.origins[:, 1] = 3.0 * np.arange(self.n)
-        cfg = SO101_CFG.copy()
-        cfg.spawn.usd_path = str(STATION_ARM_USD)
-        overrides = configure_actuators(cfg, args.actuator_profile)
-        self.actuator_profile = {**args.actuator_profile, "actuators": overrides}
-        # Spawn each scene once. All arms and cameras use batched tensor views.
-        friction = lab.RigidBodyMaterialCfg(
-            static_friction=1.2, dynamic_friction=1.0, restitution=0.0
-        )
-        friction.func("/World/PlasticContact", friction)
-        material = UsdShade.Material.Get(stage, "/World/PlasticContact")
+        self.camera_paths = {}
         for i, origin in enumerate(self.origins):
             info = layout(
-                args.seed + i, SCENE_ASSETS, args.shape, args.brick_color, args.plate_color
+                args.seed + i,
+                SCENE_ASSETS,
+                args.shape,
+                args.brick_color,
+                args.plate_color,
             )
             self.layouts.append(info)
             path = f"/World/env_{i:06d}"
             UsdGeom.Xform.Define(stage, path)
-            cfg.spawn.func(path + "/Robot", cfg.spawn, translation=tuple(origin))
-            surface = lab.CuboidCfg(
-                size=(1.1, 1.1, 0.04),
-                collision_props=lab.CollisionPropertiesCfg(
-                    contact_offset=0.001, rest_offset=0
-                ),
-                visual_material=lab.PreviewSurfaceCfg(diffuse_color=(0.66, 0.63, 0.57)),
-            )
-            surface.func(
-                path + "/Table", surface, translation=tuple(origin + [0.15, 0, -0.02])
-            )
-            spawn_tape(stage, path + "/Tape", origin, info["tape_bounds"])
-            spawn_pool(stage, path, origin, info["plates"], material, add_labels)
-            for name in ("Robot", "Table"):
-                add_labels(stage.GetPrimAtPath(f"{path}/{name}"), [name.lower()])
+            robot = UsdGeom.Xform.Define(stage, path + "/Robot")
+            robot.GetPrim().GetReferences().AddReference(str(STATION_ARM_USD))
+            robot.GetPrim().GetAttribute("xformOp:translate").Set(Gf.Vec3d(*origin))
+            anchor = UsdPhysics.FixedJoint.Get(stage, path + "/Robot/root_joint")
+            anchor.CreateLocalPos0Attr().Set(Gf.Vec3f(*origin))
+            base = stage.GetPrimAtPath(path + "/Robot/base")
+            # The articulation root must contain both the base link and the world joint.
+            base.RemoveAPI(UsdPhysics.ArticulationRootAPI)
+            base.RemoveAPI(PhysxSchema.PhysxArticulationAPI)
+            UsdPhysics.ArticulationRootAPI.Apply(robot.GetPrim())
+            articulation = PhysxSchema.PhysxArticulationAPI.Apply(robot.GetPrim())
+            articulation.CreateEnabledSelfCollisionsAttr(False)
+            articulation.CreateSolverPositionIterationCountAttr(32)
+            articulation.CreateSolverVelocityIterationCountAttr(1)
+            for link in robot.GetPrim().GetChildren():
+                if link.HasAPI(UsdPhysics.RigidBodyAPI):
+                    PhysxSchema.PhysxRigidBodyAPI.Apply(
+                        link
+                    ).CreateMaxDepenetrationVelocityAttr(5.0)
+            table(stage, path, origin, info["tape_bounds"])
+            spawn_pool(stage, path, origin, info["plates"], material, args.shape)
             self._configure_station(args, info, path, origin, lighting, sky)
 
-        env = "/World/env_.*"
-        cfg.prim_path, cfg.spawn = env + "/Robot", None
-        self.robot = Articulation(cfg)
-        self.cams = {}
-        for name, (width, height) in self.camera_render_sizes.items():
-            parent = "/Robot/gripper" if name == "wrist" else ""
-            streams = ["rgb", "semantic_segmentation"]
-            if name != "wrist":
-                streams.append("distance_to_image_plane")
-            self.cams[name] = TiledCamera(
-                TiledCameraCfg(
-                    prim_path=f"{env}{parent}/{name}",
-                    width=width,
-                    height=height,
-                    spawn=None,
-                    data_types=streams,
-                    colorize_semantic_segmentation=True,
-                    semantic_segmentation_mapping=mask_colors,
-                    depth_clipping_behavior="zero",
-                )
-            )
-        self.physics.reset()
-        if not np.isclose(self.physics.get_physics_dt(), 1 / args.physics_hz):
+        self.sensors = {}
+        self.camera_indices = {}
+        # A tiled render product shares its projection. Batch each view across stations.
+        for name, size in self.camera_render_sizes.items():
+            paths = [path for path, view in self.camera_paths.items() if view == name]
+            sensor = TiledCameraSensor(paths, resolution=size[::-1], annotators=["rgb"])
+            self.sensors[name] = sensor
+            for index, path in enumerate(sensor.camera.paths):
+                self.camera_indices[path] = index
+
+        omni.timeline.get_timeline_interface().play()
+        SimulationManager.initialize_physics()
+        if not np.isclose(SimulationManager.get_physics_dt(), 1 / args.physics_hz):
             raise RuntimeError("The physics step does not match the capture settings.")
-        self.ids = self.robot.find_joints(list(JOINT_NAMES), preserve_order=True)[0]
-        verify_actuators(self.robot, self.ids, JOINT_NAMES, overrides)
-        self.hand = self.robot.find_bodies("gripper")[0][0]
-        self.pool = ObjectPool(self.physics.physics_sim_view, stage, self.origins)
+        self.sim_view = tensors.create_simulation_view(
+            "torch", stage_id=omni.usd.get_context().get_stage_id()
+        )
+        self.sim_view.set_subspace_roots("/")
+        self.arm = self.sim_view.create_articulation_view("/World/env_*/Robot")
+        self.pool = ObjectPool(self.sim_view, stage, self.origins)
+        if self.arm.count != self.n:
+            raise RuntimeError("PhysX did not load each arm.")
+        self.rows = torch.arange(self.n, device=self.device, dtype=torch.int32)
+        meta = self.arm.shared_metatype
+        if not meta.fixed_base:
+            raise RuntimeError("PhysX must load the station arm with a fixed base.")
+        self.ids = [meta.dof_names.index(name) for name in JOINT_NAMES]
+        self.hand = meta.link_names.index("gripper")
+        np.testing.assert_allclose(
+            self.arm.get_root_transforms()[:, :3].cpu().numpy(), self.origins, atol=1e-4
+        )
+        self._configure_drives(args.actuator_profile)
         self._settle(args)
 
     def _settle(self, args):
         self.pool.reset(self.layouts)
-        self.robot.reset()
-        q = self.robot.data.default_joint_pos.clone()
+        q = self.arm.get_dof_positions().clone()
         q[:, self.ids] = torch.as_tensor(HOME, device=self.device, dtype=q.dtype)
-        self.robot.write_joint_state_to_sim(q, torch.zeros_like(q))
-        self.robot.set_joint_position_target(q)
-        self.robot.write_data_to_sim()
-        # Keep the arm at home while gravity and contact determine the initial poses.
-        self._advance_physics(2 * self.physics_hz)
+        self.arm.set_dof_positions(q, self.rows)
+        self.arm.set_dof_velocities(torch.zeros_like(q), self.rows)
+        self.arm.set_dof_position_targets(q, self.rows)
+        # Start the render products before PhysX publishes the final gripper pose.
+        if not hasattr(self, "frames"):
+            for _ in range(30):
+                self.render()
+                if all(frame is not None for frame in self.frames.values()):
+                    break
+            else:
+                raise RuntimeError("The station cameras did not return pixels.")
+        SimulationManager.step(steps=2 * self.physics_hz, update_fabric=True)
+        self.render()
         self._record_settled_poses(args)
         self.frame_index = self.elapsed_ticks = 0
-        for _ in range(4):
-            self.physics.render()
-        for camera in self.cams.values():
-            camera.update(1 / self.fps, force_recompute=True)
+
+    def _configure_drives(self, profile):
+        stiffnesses = (55.0, 30.0, 25.0, 12.0, 7.0, 4.0)
+        dampings = (0.7, 0.8, 0.7, 0.5, 0.5, 0.3)
+        overrides = {}
+        fields = {
+            "stiffness": "stiffnesses",
+            "damping": "dampings",
+            "effort_limit_sim": "max_forces",
+            "velocity_limit_sim": "max_velocities",
+        }
+        for field, attr in fields.items():
+            getter = getattr(self.arm, "get_dof_" + attr)
+            values = getter().clone()
+            for j, (name, col) in enumerate(zip(JOINT_NAMES, self.ids, strict=True)):
+                settings = joint_overrides(name, stiffnesses[j], profile)
+                if settings:
+                    overrides[name] = settings
+                baseline = {
+                    "stiffness": stiffnesses[j],
+                    "damping": dampings[j],
+                    "effort_limit_sim": 30.0,
+                }
+                if field in settings or field in baseline:
+                    values[:, col] = (
+                        settings[field] if field in settings else baseline[field]
+                    )
+            getattr(self.arm, "set_dof_" + attr)(values, self.rows.to(values.device))
+            torch.testing.assert_close(getter(), values)
+        self.actuator_profile = {**profile, "actuators": overrides}
 
     def _create_camera(self, path, location, quat, aperture, vertical_aperture, focal):
-        cam = lab.PinholeCameraCfg(
-            horizontal_aperture=aperture,
-            vertical_aperture=vertical_aperture,
-            focal_length=float(focal),
-            clipping_range=(0.015, 2.0),
-        )
-        cam.func(
-            path,
-            cam,
-            translation=tuple(location),
-            orientation=tuple(quat),
-        )
+        name = path.rsplit("/", 1)[1]
+        width, height = self.camera_render_sizes[name]
+        cam = UsdGeom.Camera.Define(self.stage, path)
+        cam.AddTranslateOp().Set(Gf.Vec3d(*location))
+        cam.AddOrientOp().Set(Gf.Quatf(*quat))
+        cam.CreateHorizontalApertureAttr(aperture)
+        cam.CreateVerticalApertureAttr(vertical_aperture or aperture * height / width)
+        cam.CreateFocalLengthAttr(float(focal))
+        cam.CreateClippingRangeAttr((0.015, 2.0))
+        self.camera_paths[path] = name
+
+    def render(self):
+        rep.orchestrator.step(rt_subframes=1, delta_time=0.0, pause_timeline=False)
+        self.frames = {}
+        for name, sensor in self.sensors.items():
+            batch, _ = sensor.get_data("rgb")
+            self.frames[name] = None if batch is None else batch.numpy()
 
     def joints(self):
-        return self.robot.data.joint_pos[:, self.ids].detach().cpu().numpy().copy()
+        return self.arm.get_dof_positions()[:, self.ids].cpu().numpy().copy()
 
     def truth(self, i):
-        local = self.origins[i]
-        poses = self.pool.poses(i)
-        pose, others = poses[0], poses[1:]
-        hand = self.robot.data.body_state_w[i, self.hand, :7].cpu().numpy().copy()
-        hand[:3] -= local
+        origin = self.origins[i]
         plate = self.layouts[i]["plates"][0]
+        poses = self.pool.poses(i)
+        others = poses[1:]
         return {
-            "brick_xyz_wxyz": pose,
+            "brick_xyz_wxyz": poses[0],
             "other_bricks_xyz_wxyz": others,
             **({"other_brick_xyz_wxyz": others[0]} if len(others) else {}),
-            "gripper_xyz_wxyz": hand,
+            "gripper_xyz_wxyz": pose_wxyz(
+                self.arm.get_link_transforms()[i, self.hand], origin
+            ),
             "plate_xyz_yaw": np.array(
-                [*plate["xy"], 0.0, plate["yaw"]], dtype="float32"
+                [*plate["xy"], 0.0, plate["yaw"]], dtype=np.float32
             ),
         }
 
+    def step(self, targets):
+        q = self.arm.get_dof_positions().clone()
+        q[:, self.ids] = torch.as_tensor(targets, device=self.device, dtype=q.dtype)
+        self.arm.set_dof_position_targets(q, self.rows)
+        SimulationManager.step(steps=self.next_physics_steps(), update_fabric=True)
+        self.render()
+
     def read(self, i=0):
         images = {}
-        for name, camera in self.cams.items():
-            output = camera.data.output
-            images[name + "_rgb"] = (
-                output["rgb"][i, :, :, :3].contiguous().cpu().numpy()
-            )
-            images[name + "_mask"] = (
-                output["semantic_segmentation"][i, :, :, 0].contiguous().cpu().numpy()
-            )
-            if name != "wrist":
-                images[name + "_depth"] = (
-                    output["distance_to_image_plane"][i, :, :, 0]
-                    .contiguous()
-                    .cpu()
-                    .numpy()
-                )
+        for name in self.camera_render_sizes:
+            parent = "/Robot/gripper" if name == "wrist" else ""
+            index = self.camera_indices[f"/World/env_{i:06d}{parent}/{name}"]
+            pixels = self.frames[name][index]
             if name in self.camera_maps:
-                import cv2
-
-                pixel_map = self.camera_maps[name]
-                for stream in ("rgb", "mask", "depth"):
-                    key = f"{name}_{stream}"
-                    if key in images:
-                        interpolation = cv2.INTER_LINEAR if stream == "rgb" else cv2.INTER_NEAREST
-                        images[key] = cv2.remap(images[key], pixel_map, None, interpolation)
+                pixels = cv2.remap(pixels, self.camera_maps[name], None, cv2.INTER_LINEAR)
+            images[name + "_rgb"] = np.ascontiguousarray(pixels)
         return normalized(self.joints()[i]), images, self.truth(i)
-
-    def step(self, targets):
-        q = torch.as_tensor(
-            np.asarray(targets), dtype=torch.float32, device=self.device
-        )
-        self.robot.set_joint_position_target(q, joint_ids=self.ids)
-        # Select the physics tick nearest to the next policy update.
-        steps = self.next_physics_steps()
-        self._advance_physics(steps)
-        self.physics.render()
-        for camera in self.cams.values():
-            camera.update(steps / self.physics_hz)
-
-    def _advance_physics(self, steps):
-        dt = self.physics.get_physics_dt()
-        for _ in range(steps):
-            self.robot.write_data_to_sim()
-            self.physics.step(render=False)
-            self.robot.update(dt)

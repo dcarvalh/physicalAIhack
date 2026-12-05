@@ -60,13 +60,13 @@ class Episode:
         timestamp = float(timestamp)
         if not np.isfinite(timestamp) or timestamp <= self._last_time:
             raise ValueError("Capture times must be finite and increase.")
-        streams = RGB + DEPTH
+        streams = RGB + (DEPTH if any(name in images for name in DEPTH) else ())
         if set(images).intersection(MASKS):
             streams += MASKS
         if set(images) != set(streams):
             raise ValueError(f"Supply these camera streams: {streams}")
-        if self._size and (MASKS[0] in images) != (MASKS[0] in self._columns):
-            raise ValueError("Keep the same mask streams for the whole episode.")
+        if self._size and set(images) != self._columns.keys() - {"action", "state", "timestamp"}:
+            raise ValueError("Keep the same camera streams for the whole episode.")
         values = {"timestamp": np.float64(timestamp)}
         for name, vector in (("state", state), ("action", action)):
             vector = np.asarray(vector, dtype=np.float32)

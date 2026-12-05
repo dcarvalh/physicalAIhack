@@ -10,6 +10,10 @@ The real station's camera and arm calibration for the `classic` pipeline (`src/c
 | `local-station.toml` | Station config with the real hardware values: port, robot id, camera serials, wrist device, and the **fitted joint zero offsets**. |
 | `tools/` | The scripts that produced the calibration and the 36 raw wrist views (joint angles + detected board corners). |
 
+## Simulated camera views
+
+The `simulation` entries in `local-cameras.json` fit the fixed views to the station photo from 2026-12-05. The Isaac collector applies each rotation vector in degrees in the camera's local right/down/forward frame. The inspection entry also scales the horizontal focal length to match the framing of the wide recording. These values are visual estimates from the tape and plates. The real robot uses the measured poses and intrinsics.
+
 ## Results
 
 Camera positions in the robot base frame (metres):

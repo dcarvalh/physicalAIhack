@@ -274,3 +274,15 @@ def test_default_export_accepts_masked_sim_legacy_sim_and_real(tmp_path, monkeyp
     with pytest.raises(ValueError, match="mask"):
         export(raw, tmp_path / "incomplete", include_masks=True)
     assert not (tmp_path / "incomplete").exists()
+
+
+def test_rgb_only_capture_and_export_schema(tmp_path):
+    from export_lerobot import features
+    from record import RGB
+
+    writer = episode(tmp_path)
+    for i, stage in enumerate(("pick", "place")):
+        add(writer, stage, i, images={k: v for k, v in images_for(i).items() if k in RGB})
+    with h5py.File(writer.finish()) as data:
+        assert set(data) == {"action", "state", "timestamp", *RGB}
+        assert {k.split(".")[-1] for k in features(data) if k.startswith("observation.images.")} == set(RGB)

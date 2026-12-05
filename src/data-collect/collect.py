@@ -15,18 +15,31 @@ def options(argv=None):
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--profile", choices=["local", "cloud"], default="local")
     p.add_argument("--envs", type=int)
-    p.add_argument("--episodes", type=int, help="Number of successful planner episodes to save in this run.")
+    p.add_argument("--episodes", "--count", type=int, help="Number of successful planner episodes to save in this run.")
     p.add_argument("--width", type=int)
     p.add_argument("--height", type=int)
     p.add_argument("--wrist-width", type=int)
     p.add_argument("--wrist-height", type=int)
-    p.add_argument("--calibration", type=Path, help="Camera JSON from classic.calibrate.")
+    calibration = p.add_mutually_exclusive_group()
+    calibration.add_argument(
+        "--calibration",
+        type=Path,
+        default=Path(__file__).resolve().parents[2] / "calibrations/station/local-cameras.json",
+        help="Camera JSON from classic.calibrate.",
+    )
+    calibration.add_argument(
+        "--no-calibration", dest="calibration", action="store_const", const=None,
+        help="Use the nominal camera poses and fields of view.",
+    )
     p.add_argument("--actuators", type=Path, default=DEFAULT_PROFILE,
                    help="Compact actuator TOML or SAGE per-joint JSON overrides.")
-    p.add_argument("--physics-hz", type=int, default=120)
-    p.add_argument("--fps", type=int, default=15)
+    p.add_argument("--physics-hz", type=int, default=210)
+    p.add_argument("--fps", type=int, default=30)
     p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--shape", choices=["2-2-2", "4-2-1", "2-2-4"], help="Fix the target shape. The default samples all three shapes.")
+    p.add_argument(
+        "--shape", choices=["2-2-2", "4-2-1", "2-2-4"], default="2-2-2",
+        help="Set the shape of all arena and plate bricks.",
+    )
     p.add_argument("--brick-color")
     p.add_argument("--plate-color")
     p.add_argument(
@@ -78,10 +91,9 @@ def options(argv=None):
             args.camera_calibration = load_camera_calibration(args.calibration)
         except (OSError, ValueError) as exc:
             p.error(f"--calibration {args.calibration}: {exc}")
-    profile_size = (640, 480) if cloud else (160, 120)
     args.camera_sizes = {}
     for name in CLASSIC_NAMES:
-        width, height = args.camera_calibration.get(name, {}).get("size", profile_size)
+        width, height = 1280, 720
         if name == "wrist":
             width = args.wrist_width or args.width or width
             height = args.wrist_height or args.height or height
@@ -232,38 +244,24 @@ def collect_planner_episodes(args, station_type):
 
 def main():
     args = options()
-    from importlib.metadata import PackageNotFoundError, version
+    from isaacsim import SimulationApp
 
+    app = SimulationApp({"headless": args.mode == "planner"})
     try:
-        use_native = int(version("isaacsim").split(".")[0]) == 6
-    except PackageNotFoundError:
-        use_native = False
-    if use_native:
-        from isaacsim import SimulationApp
+        from isaacsim.core.version import get_version
 
-        app = SimulationApp({"headless": args.mode == "planner"})
-    else:
-        from isaaclab.app import AppLauncher
+        version = get_version()
+        if version[2:4] != ("6", "2"):
+            raise RuntimeError(f"Use Isaac Sim 6.2. Found {version[0]}.")
+        from station import Station
 
-        app = AppLauncher(
-            headless=args.mode == "planner",
-            enable_cameras=True,
-            device=args.device,
-            fast_shutdown=True,
-        ).app
-    try:
-        if use_native:
-            from station62 import Station
-        else:
-            from station import Station
         if args.mode == "planner":
             collect_planner_episodes(args, Station)
         else:
             from teleop import run_sim_teleop
 
             sim = Station(args)
-            idle = sim.render if use_native else sim.physics.render
-            run_sim_teleop(sim, args, metadata(sim, args, 0), idle=idle)
+            run_sim_teleop(sim, args, metadata(sim, args, 0), idle=sim.render)
     except BaseException:
         import traceback
 
