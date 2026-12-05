@@ -361,3 +361,9 @@
 ## 2026-12-05 ~23:05 CET: Efficiency page on the dashboard
 - New http://localhost:8765/efficiency (src/dashboard/efficiency.html + /api/efficiency in server.py; header link "Efficiency →"): 6 KPIs (policy ms iGPU, PatchCore ms+mJ NPU, J/brick + Wh per 1,000, bricks/h, thermal headroom, inference share), engine-per-workload table with reasons + concurrent line, SmolVLA FP16/INT8 per device, PatchCore ms/mJ bars, time budget per brick, sync vs async runs, 10-min soak chart, product cost table.
 - Data: runs/bench/models-*.json, runs/sort/*/cycles.jsonl, telemetry CSV; MOCK badge until they exist. Checked with Playwright in mock and live (partial data), no JS errors. Screenshot: /mnt/project-files/dashboard/efficiency_page_mock_2026-12-05.png.
+
+## 2026-12-05 ~23:55 CET: Rubric-optimized pitch plan (thread "Plan a rubric-optimized pitch")
+- Doc https://claude.ai/artifact/G9vDzyNemkRh1iZBWUKB6V: stack review, Intel's 7-step ERH2026 guide vs what we did, design decisions with reasons, rubric map, 5 pitch layouts scored, layout-E deck + 4-min run of show, Canva fixes, additions before 14:00, Q&A prep, open questions.
+- Layout scores (est., if tonight's bench lands): A story deck 56, B protocol walkthrough 63, C rubric scorecard 62, D demo-only 66, E live run on Intel's protocol 72 (recommended).
+- Top additions: bench + soak overnight (+6-9 eff), 10-brick robustness run with --end-on-event (+2-3 task), backup video, deck with real photos (current Canva draft uses generated images and says ACT), terminal PatchCore CPU/GPU/NPU bench as the live device proof.
+- Open: Robotics AI Suite claim unverified (repo calibration = own ChArUco + MuJoCo scripts); demo inside 4 min or not; YOLO in loop or not.
