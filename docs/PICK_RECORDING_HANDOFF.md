@@ -2,7 +2,7 @@
 
 Read this one file to continue where Peter and Claude stopped. Copies: `~/RESUME_PICK_RECORDING.md` (home folder)
 and `docs/PICK_RECORDING_HANDOFF.md` on git branch `worktree-sort-data-diagnosis` (repo `~/physicalAIhack`,
-remote dcarvalh/physicalAIhack; not merged into `main`). Wider plan: `docs/SORT_PLAN.md` on the same branch.
+remote dcarvalh/physicalAIhack; merged into `main` at 4c96970, so `main` has everything). Wider plan: `docs/SORT_PLAN.md` on the same branch.
 
 **To a new Claude session:** read this file, then do "First actions" below. Work with Peter as described in
 "How Peter wants to work".
@@ -120,7 +120,7 @@ gripper should point across the camera view, not into it.
 5. Record ~100 episodes (vary brick and position, same start pose, one decisive ~10 s pass). Keep 2-3 aside.
 6. Import into Studio (EWBN #3). Then `prepare_dataset.py` → train ACT (Modal) → test with `run_policy.py`.
 7. Then the scripted part (`sort_cycle.py`): lifted → glide to `inspect` → roll sweep + PatchCore → place.
-8. Merge the branch into main when Peter agrees (this session's push to main was blocked by the permission system):
+8. (Done: branch merged into main at 4c96970.)
    `git checkout main && git pull && git merge worktree-sort-data-diagnosis && git push`.
 
 ## 8. Background: why the first policies failed (diagnosis, ~12:00)
