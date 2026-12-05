@@ -10,10 +10,13 @@ Each cycle (default; --pick-only gives the old pick + put-back loop):
   3. GO, recorded: teleoperate. Pick the brick, lift it ~5 cm, hold still. Ends and is kept by itself (PickJudge),
      or space/Enter = keep, d/Backspace = discard, q = quit (discards the open episode).
      After --max-seconds the episode stops and waits for keep/discard.
-  4. Kept -> scripted, not recorded (let go of the leader: it holds its pose):
-     raise, glide to `inspect`, full wrist-roll sweep saving the inspection camera views to <name>_inspect/,
-     glide over the plate (green = good; press b during the sweep = defect -> blue), open, back to 1.
-     Discarded -> teleop on, fix the scene, open the gripper, space = reset.
+  4. Kept -> scripted, not recorded (let go of the leader: it holds its pose): raise, glide to `inspect`,
+     full wrist-roll sweep saving the inspection camera views to <name>_inspect/ (b = mark defect), back to `inspect`.
+  5. The leader glides onto the follower. Hold it, press space (its torque goes off). Recorded into the second
+     dataset <place-name>: put the brick on the plate shown on screen (green and blue alternate, so both tasks
+     "place the brick on the green plate" / "... blue plate" get the same number of demos), open the gripper,
+     hold still: kept by itself (PlaceJudge). Then back to 1.
+  Discarded -> teleop on, fix the scene, space = reset.
 Home pose: "home" in poses.json (the leader's folded rest pose, so it does not drop when its torque goes off).
 Data: LeRobot v3 dataset, Studio camera names, 1280x720 like Studio's own recordings (importable into Studio).
 Train-ready via prepare_dataset.py --src ~/vla-recordings/<name>. Close any Studio session first.
@@ -32,7 +35,8 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import DEFAULT_SIZE, STUDIO_CAMERA_MAP, resize_frame  # noqa: E402
+from common import (DEFAULT_SIZE, STUDIO_CAMERA_MAP, TASK_PLACE_BLUE, TASK_PLACE_GREEN,  # noqa: E402
+                    resize_frame)
 from move_to_start import JOINTS, read_state  # noqa: E402
 from run_policy import find_one, make_robot  # noqa: E402
 
@@ -44,13 +48,10 @@ STORE_SIZE = (1280, 720)   # same as Studio recordings
 POSES = json.loads((Path(__file__).resolve().parent / "poses.json").read_text())
 HOME = [POSES["home"][j] for j in JOINTS]
 INSPECT = np.array([POSES["inspect"][j] for j in JOINTS])
-PLACE = {"good": np.array([POSES["place_good"][j] for j in JOINTS]),
-         "defect": np.array([POSES["place_defect"][j] for j in JOINTS])}
 ROLL_LO, ROLL_HI = POSES["inspect_roll_sweep"]
 N_VIEWS = int(POSES.get("inspect_views", 12))
 CROP_X, CROP_Y, CROP_S = POSES["inspection_crop_xywh_1280x720"][:3]
-RAISE = 12.0          # shoulder_lift units: lift the brick clear of the table / plate rim before gliding
-GRIP_OPEN = 45.0      # drop: wider than the ~30 used in the demos
+RAISE = 12.0          # shoulder_lift units: lift the brick clear of the table before gliding
 GRIP_SQUEEZE = 5.0    # carry: command this much below where the gripper stopped on the brick
 MAX_SPEED = 60.0      # normalized units per second for scripted glides
 
@@ -114,6 +115,32 @@ class PickJudge:
         return "lifted: hold still", False
 
 
+class PlaceJudge:
+    """Ends a place episode by itself: the arm moves away from the inspection pose, the gripper opens (brick
+    released), then everything is still for `still_s`."""
+
+    def __init__(self, move_min=10.0, open_at=27.0, still_s=1.0, fps=FPS):
+        self.move_min, self.open_at, self.n_still = move_min, open_at, int(still_s * fps)
+        self.hist: list[np.ndarray] = []
+        self.start = None
+        self.moved = False
+
+    def update(self, state: np.ndarray) -> tuple[str, bool]:
+        if self.start is None:
+            self.start = state[:5].copy()
+        self.hist = (self.hist + [state])[-self.n_still:]
+        if np.abs(state[:5] - self.start).max() > self.move_min:
+            self.moved = True
+        if not self.moved:
+            return "move over the plate", False
+        if state[5] < self.open_at:
+            return "over the plate? open the gripper", False
+        still = len(self.hist) == self.n_still and np.ptp(np.stack(self.hist), axis=0).max() < 1.0
+        if still:
+            return "GOOD: released", True
+        return "released: hold still", False
+
+
 def to_dict(pose):
     return {f"{j}.pos": float(v) for j, v in zip(JOINTS, pose)}
 
@@ -171,7 +198,7 @@ class Abort(Exception):
 
 class Script:
     """Scripted follower moves with the preview window kept alive. q aborts (follower holds where it is),
-    b marks the brick as a defect (goes to the blue plate)."""
+    b marks the brick as a defect (its place episode then goes to the blue plate)."""
 
     def __init__(self, robot, show):
         self.robot, self.show = robot, show
@@ -209,8 +236,9 @@ class Script:
             time.sleep(max(0.0, 1 / FPS - (time.perf_counter() - tick)))
 
 
-def inspect_and_place(robot, show, out: Path, episode: int, grip_cmd: float) -> str:
-    """Raise, glide to INSPECT, full roll sweep saving side-camera views, place on the plate for the label."""
+def inspect(robot, show, out: Path, episode: int, grip_cmd: float) -> tuple[np.ndarray, str]:
+    """Raise, glide to INSPECT, full roll sweep saving side-camera views, back to INSPECT (the place start pose).
+    Returns the pose the follower now holds and the brick label (b during the sweep = defect)."""
     from inspect_pose import find_brick
 
     sc = Script(robot, show)
@@ -233,42 +261,97 @@ def inspect_and_place(robot, show, out: Path, episode: int, grip_cmd: float) -> 
         img = cv2.cvtColor(sc.obs["side"], cv2.COLOR_RGB2BGR)
         name = f"view_{v:02d}"
         cv2.imwrite(str(ep_dir / f"{name}.jpg"), img, [cv2.IMWRITE_JPEG_QUALITY, 95])
-        cv2.imwrite(str(ep_dir / f"{name}_crop.png"),
-                    img[CROP_Y:CROP_Y + CROP_S, CROP_X:CROP_X + CROP_S])
+        cv2.imwrite(str(ep_dir / f"{name}_crop.png"), img[CROP_Y:CROP_Y + CROP_S, CROP_X:CROP_X + CROP_S])
         views.append({"file": f"{name}.jpg", "roll": round(float(read_state(robot)[4]), 1),
                       "brick": find_brick(img, 913.0)})
-    label = sc.label
-    place = PLACE[label].copy()
-    place[5] = grip
-    above = place.copy()
-    above[1] -= RAISE
-    sc.glide(above, f"to {label} plate", min_s=2.0)
-    sc.glide(place, "lower")
-    opened = place.copy()
-    opened[5] = GRIP_OPEN
-    sc.glide(opened, "drop", min_s=0.5)
-    sc.wait(0.4, "drop")
-    above[5] = GRIP_OPEN
-    sc.glide(above, "up")
+    sc.glide(insp, "back to inspect pose")
     (ep_dir / "meta.json").write_text(json.dumps(
-        {"episode": episode, "label": sc.label, "label_at_place": label, "t": time.time(),
-         "crop_xywh": [CROP_X, CROP_Y, CROP_S], "views": views}, indent=1))
+        {"pick_episode": episode, "label": sc.label, "t": time.time(), "crop_xywh": [CROP_X, CROP_Y, CROP_S],
+         "views": views}, indent=1))
     in_crop = sum(1 for v in views if v["brick"] and v["brick"]["in_crop"])
-    print(f"inspected ep {episode}: {len(views)} views ({in_crop} with the brick in the crop), "
-          f"placed {label} -> {ep_dir}", flush=True)
-    return label
+    print(f"inspected pick ep {episode}: {len(views)} views ({in_crop} with the brick in the crop), "
+          f"label {sc.label} -> {ep_dir}", flush=True)
+    return sc.cmd.copy(), sc.label
+
+
+def hand_over(robot, leader, pose: np.ndarray, show, seconds: float = 3.0) -> bool:
+    """Glide the locked leader onto the follower's pose, then wait until Peter holds it and presses space;
+    only then release its torque (released in the air, it would fall). False if q was pressed."""
+    start = leader_pose(leader)
+    n = int(seconds * FPS)
+    for i in range(1, n + 1):
+        u = i / n
+        u = 3 * u**2 - 2 * u**3
+        leader.bus.sync_write("Goal_Position", {j: float(v) for j, v in zip(JOINTS, start + (pose - start) * u)})
+        robot.send_action(to_dict(pose))
+        show("leader moving to the arm - hands off", robot.get_observation())
+        time.sleep(1 / FPS)
+    print("hold the leader, then space = release it and start the place episode", flush=True)
+    while True:
+        tick = time.perf_counter()
+        robot.send_action(to_dict(pose))
+        k = show("HOLD THE LEADER, then space", robot.get_observation())
+        if k in (ord(" "), 13):
+            break
+        if k == ord("q"):
+            return False
+        time.sleep(max(0.0, 1 / FPS - (time.perf_counter() - tick)))
+    leader.bus.disable_torque()
+    return True
+
+
+def record_episode(robot, leader, ds, task: str, judge, show, max_seconds: float, label: str):
+    """Teleop and record one episode into ds until the judge, a key, or the time limit ends it.
+    Returns (decision, last leader action, frames, Hz); decision is keep / discard / quit."""
+    print(f"GO: {label} episode {ds.num_episodes} ({task})", flush=True)
+    t0 = time.perf_counter()
+    n, t_rec, decision, act = 0, 1e-3, None, None
+    while decision is None:
+        tick = time.perf_counter()
+        act = leader_pose(leader)
+        robot.send_action(to_dict(act))
+        obs = robot.get_observation()
+        state = np.array([obs[f"{j}.pos"] for j in JOINTS], dtype=np.float32)
+        frame = {"observation.state": state, "action": act.astype(np.float32), "task": task}
+        for short, studio in SHORT_TO_STUDIO.items():
+            frame[f"observation.images.{studio}"] = resize_frame(obs[short], STORE_SIZE)
+        ds.add_frame(frame)
+        n += 1
+        el = time.perf_counter() - t0
+        verdict, good = judge.update(state)
+        k = show(f"REC {label} {el:4.1f}s  {verdict}   (d=discard)", obs)
+        if good:
+            decision = "keep"
+            print(f"auto: GOOD {label}", flush=True)
+        elif k in (ord(" "), 13):
+            decision = "keep"
+        elif k in (ord("d"), 8):
+            decision = "discard"
+        elif k == ord("q"):
+            decision = "quit"
+        elif el > max_seconds:
+            print("max time: keep (space) or discard (d)?", flush=True)
+            while decision is None:
+                k = show("TIME UP  space=keep  d=discard  q=quit", obs)
+                decision = {ord(" "): "keep", 13: "keep", ord("d"): "discard", 8: "discard",
+                            ord("q"): "quit"}.get(k)
+        if decision is None:
+            t_rec = time.perf_counter() - t0
+        time.sleep(max(0.0, 1 / FPS - (time.perf_counter() - tick)))
+    return decision, act, n, n / max(t_rec, 1e-3)
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--name", default="pick")
+    ap.add_argument("--place-name", default="place")
     ap.add_argument("--root", default=str(Path.home() / "vla-recordings"))
     ap.add_argument("--home", default=",".join(f"{v:g}" for v in HOME),
                     help="home pose, 6 normalized values (pan,lift,elbow,wflex,roll,gripper)")
     ap.add_argument("--reset-seconds", type=float, default=3.0)
     ap.add_argument("--max-seconds", type=float, default=45.0)
     ap.add_argument("--pick-only", action="store_true",
-                    help="old loop: no scripted inspect/place, put the brick back by teleop after each episode")
+                    help="old loop: no inspect/place, put the brick back by teleop after each episode")
     args = ap.parse_args()
 
     from lerobot.teleoperators.so_leader import SOLeaderTeleopConfig
@@ -276,8 +359,10 @@ def main():
 
     home = np.array([float(v) for v in args.home.split(",")])
     assert home.shape == (6,), "--home needs 6 values"
-    ds = open_dataset(Path(args.root).expanduser() / args.name, STORE_SIZE)
-    insp_out = Path(args.root).expanduser() / f"{args.name}_inspect"
+    root = Path(args.root).expanduser()
+    ds = open_dataset(root / args.name, STORE_SIZE)
+    ds_place = None if args.pick_only else open_dataset(root / args.place_name, STORE_SIZE)
+    insp_out = root / f"{args.name}_inspect"
 
     robot = make_robot(("overhead", "wrist", "side"), None, max_rel=25.0, release_torque=False)
     leader = make_teleoperator_from_config(SOLeaderTeleopConfig(
@@ -295,11 +380,25 @@ def main():
         else:
             img = np.zeros((DEFAULT_SIZE[1] * 3, DEFAULT_SIZE[0], 3), np.uint8)
         bar = np.zeros((70, img.shape[1], 3), np.uint8)
-        cv2.putText(bar, f"ep {ds.num_episodes}", (12, 28), 0, 0.9, (0, 255, 255), 2)
+        counts = f"pick {ds.num_episodes}" + (f"  place {ds_place.num_episodes}" if ds_place else "")
+        cv2.putText(bar, counts, (12, 28), 0, 0.9, (0, 255, 255), 2)
         cv2.putText(bar, status, (12, 60), 0, 0.75, (0, 255, 255), 2)
         img = np.vstack([bar, img])
         cv2.imshow("record", img)
         return cv2.waitKey(1) & 0xFF
+
+    def not_recorded(msg):
+        """Teleop without recording (fix the scene); space = go on, q = quit. Returns False on q."""
+        print(f"{msg}, then space", flush=True)
+        while True:
+            tick = time.perf_counter()
+            robot.send_action(to_dict(leader_pose(leader)))
+            k = show(f"NOT REC: {msg}, space", robot.get_observation())
+            if k in (ord(" "), 13):
+                return True
+            if k == ord("q"):
+                return False
+            time.sleep(max(0.0, 1 / FPS - (time.perf_counter() - tick)))
 
     leader_locked = False
     try:
@@ -315,83 +414,65 @@ def main():
                     time.sleep(max(0.0, 1 / FPS - (time.perf_counter() - tick)))
                 if k == ord("q"):
                     break
-            print(f"GO: episode {ds.num_episodes}", flush=True)
-            t0 = time.perf_counter()
-            n = 0
-            decision = None
-            judge = PickJudge()
-            while decision is None:
-                tick = time.perf_counter()
-                act = leader_pose(leader)
-                robot.send_action(to_dict(act))
-                obs = robot.get_observation()
-                state = np.array([obs[f"{j}.pos"] for j in JOINTS], dtype=np.float32)
-                frame = {"observation.state": state, "action": act.astype(np.float32), "task": TASK_PICK}
-                for short, studio in SHORT_TO_STUDIO.items():
-                    frame[f"observation.images.{studio}"] = resize_frame(obs[short], STORE_SIZE)
-                ds.add_frame(frame)
-                n += 1
-                el = time.perf_counter() - t0
-                verdict, good = judge.update(state)
-                k = show(f"REC {el:4.1f}s  {verdict}   (d=discard)", obs)
-                if good:
-                    decision = "keep"
-                    print("auto: GOOD (closed on brick, lifted, still)", flush=True)
-                elif k in (ord(" "), 13):
-                    decision = "keep"
-                elif k in (ord("d"), 8):
-                    decision = "discard"
-                elif k == ord("q"):
-                    decision = "quit"
-                elif el > args.max_seconds and decision is None:
-                    print("max time: keep (space) or discard (d)?", flush=True)
-                    while decision is None:
-                        k = show("TIME UP  space=keep  d=discard  q=quit", obs)
-                        decision = {ord(" "): "keep", 13: "keep", ord("d"): "discard", 8: "discard",
-                                    ord("q"): "quit"}.get(k)
-                if decision is None:
-                    t_rec = time.perf_counter() - t0
-                time.sleep(max(0.0, 1 / FPS - (time.perf_counter() - tick)))
-            rate = n / max(t_rec, 1e-3)
+
+            # 1) pick (recorded)
+            decision, act, n, rate = record_episode(robot, leader, ds, TASK_PICK, PickJudge(), show,
+                                                    args.max_seconds, "pick")
             if decision == "keep":
                 if not args.pick_only:
-                    lock_leader(leader)   # Peter can let go; the leader holds its pose until the next reset
+                    lock_leader(leader)   # Peter can let go; the leader holds its pose
                     leader_locked = True
                 ds.save_episode()
-                print(f"kept episode {ds.num_episodes - 1}: {n} frames, {rate:.1f} Hz", flush=True)
+                print(f"kept pick episode {ds.num_episodes - 1}: {n} frames, {rate:.1f} Hz", flush=True)
             else:
                 ds.clear_episode_buffer()
-                print(f"discarded ({n} frames, {rate:.1f} Hz)", flush=True)
+                print(f"discarded pick ({n} frames, {rate:.1f} Hz)", flush=True)
             if decision == "quit":
                 break
-            if decision == "keep" and not args.pick_only:
-                try:
-                    inspect_and_place(robot, show, insp_out, ds.num_episodes - 1, float(act[5]))
-                except Abort:
-                    print("stopped during the scripted part: follower holds where it is", flush=True)
+            if decision != "keep" or args.pick_only:
+                if not not_recorded("brick back, open gripper" if args.pick_only else "fix the scene"):
                     break
-                continue   # the reset at the top of the loop releases the leader again
-            # Not recorded: put the brick back somewhere new, then space starts the reset.
-            print("put the brick back, open the gripper, then space = reset", flush=True)
-            while True:
-                tick = time.perf_counter()
-                robot.send_action(to_dict(leader_pose(leader)))
-                obs = robot.get_observation()
-                k = show("NOT REC: brick back, open gripper, space=reset", obs)
-                if k in (ord(" "), 13, ord("q")):
-                    break
-                time.sleep(max(0.0, 1 / FPS - (time.perf_counter() - tick)))
-            if k == ord("q"):
+                continue
+
+            # 2) inspect (scripted, not recorded)
+            try:
+                pose, label = inspect(robot, show, insp_out, ds.num_episodes - 1, float(act[5]))
+            except Abort:
+                print("stopped during the inspection: follower holds where it is", flush=True)
                 break
+
+            # 3) place (recorded): plates alternate so both tasks get the same number of demos; defect -> blue
+            plate = "blue" if label == "defect" or ds_place.num_episodes % 2 else "green"
+            task = TASK_PLACE_BLUE if plate == "blue" else TASK_PLACE_GREEN
+            print(f"next: place on the {plate.upper()} plate", flush=True)
+            if not hand_over(robot, leader, pose, show):
+                break
+            leader_locked = False
+            decision, act, n, rate = record_episode(robot, leader, ds_place, task, PlaceJudge(), show,
+                                                    args.max_seconds, f"place {plate.upper()}")
+            if decision == "keep":
+                lock_leader(leader)
+                leader_locked = True
+                ds_place.save_episode()
+                print(f"kept place episode {ds_place.num_episodes - 1} ({plate}): {n} frames, {rate:.1f} Hz",
+                      flush=True)
+            else:
+                ds_place.clear_episode_buffer()
+                print(f"discarded place ({n} frames, {rate:.1f} Hz)", flush=True)
+                if decision == "quit" or not not_recorded("fix the scene"):
+                    break
     finally:
         ds.finalize()
+        if ds_place is not None:
+            ds_place.finalize()
         if leader_locked:
             print("parking the leader at home before its torque goes off", flush=True)
             park_leader(leader, home)
         leader.disconnect()
         robot.disconnect()   # follower torque stays on
         cv2.destroyAllWindows()
-        print(f"{ds.num_episodes} episodes in {ds.root}", flush=True)
+        print(f"{ds.num_episodes} pick episodes in {ds.root}"
+              + (f", {ds_place.num_episodes} place episodes in {ds_place.root}" if ds_place else ""), flush=True)
 
 
 if __name__ == "__main__":
