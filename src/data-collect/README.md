@@ -40,7 +40,7 @@ Inside the container, run one small test. The default local profile uses one env
 
 Both simulation modes load the two-parameter SAGE fit from [actuators.toml](actuators.toml). The shared damping-to-stiffness ratio is 0.147 s. The jaw speed limit is 1.23666667 rad/s. The collector checks the settings in PhysX and saves the applied overrides in each episode's `actuator_profile` metadata. Use `--actuators PATH` for a different compact TOML file or a SAGE per-joint JSON file. The JSON accepts `stiffness`, `damping`, `effort_limit_sim`, and `velocity_limit_sim`. Omitted JSON fields use workshop values.
 
-Use `--physics-hz 200 --fps 50` to match the fit's physics and command rates. Each command produces one recorded frame. The existing collection defaults are 120 Hz physics and 15 frames per second.
+Use `--physics-hz 200 --fps 50` to match the fit's physics and command rates. For a 30 Hz policy, use `--physics-hz 200 --fps 30`. Each command produces one recorded frame. The timestamp gives the actual physics tick. The existing collection defaults are 120 Hz physics and 15 frames per second.
 
 For sim teleop, start the workshop's interactive container with its display, USB, and calibration mounts. Add the three mounts shown above. Use a terminal in the container. Set the leader port and calibration ID for your station. [Workshop container setup](https://github.com/isaac-sim/Sim-to-Real-SO-101-Workshop/blob/ce807d99724cb65671abec01f908a2fcb4a6eab7/docker/README.md)
 
@@ -84,22 +84,22 @@ Omit color arguments to sample the target colors. A rejected attempt leaves the 
 
 | Setting | Default |
 | --- | --- |
-| Inspection position | The brick center is 50–70 mm in front of the selected lens, with up to 4 mm of offset left, right, up, or down. Use `--inspection X Y Z` to set the position in metres in the table frame. |
+| Inspection position | The brick center is 75–95 mm in front of the selected lens, with up to 4 mm of offset left, right, up, or down. Use `--inspection X Y Z` to set the position in metres in the table frame. |
 | Inspection view | `--inspection-camera side`. Both D415 cameras record in either role. |
 | Side D415 | The default pose approximates the calibrated inspection camera. Use the station calibration for its measured pose. |
 | Overhead D415 | Optical center 0.30 m above the table, looking down at an angle. |
 | Camera optics | Ideal pinhole cameras. Initial vertical fields of view are 43° for the D415 views and 60° for the wrist. Set `--d415-vfov` and `--wrist-vfov` from measurements for cloud runs. |
-| Brick shape | `--shape 2-2-2` or `--shape 4-2-1`. Both bricks in a scene use that shape. |
-| Colors | Brick colors are yellow, light_yellow, orange, red, pink, green, lime, blue, light_blue, purple, white, black, and brown. Plate colors are green and blue. The old `--plate-color light_blue` option selects the blue plate. |
+| Brick shape | Each brick can be 2-2-2, 4-2-1, or 2-2-4. Use `--shape` to fix the target shape. |
+| Colors | Random brick colors are red, orange, yellow, green, lime, blue, purple, and pink. An explicit target color can use any asset variant. Plate colors are green and blue. The old `--plate-color light_blue` option selects the blue plate. |
 | Contact | PhysX uses a convex hull for each loose brick and a static triangle mesh for each plate. The assumed brick mass is 18 g. |
 
-Each scene starts with two different-colored bricks inside the taped rectangle. The green plate stays nearer the robot than the blue plate. Each plate moves by up to 4 mm and rotates by up to 2° between scenes. The tape dimensions and nominal plate poses are estimates from the station photo. The seed also selects an indoor sky dome and changes the overhead lamps and window sunlight. Set the lighting ranges in `lighting.toml`, or supply a second file with `--lighting PATH`. [Lighting settings](LIGHTING.md) Without a calibration file, the wrist mount varies by ±2 mm and ±2° per axis. The side and overhead cameras stay fixed. The raw file contains the sampled settings and simulator poses. The planner reads the poses directly from PhysX. The D415 depth images are ideal optical-axis distances. For real data the D415 supplies the measured depth.
+Each scene starts with 1–6 bricks inside the tape. Each plate starts with 0–5 bricks. The planner reserves a clear drop site on both plates. Only the target brick has the requested pick color. The green plate stays nearer the robot than the blue plate. Each plate moves by up to 4 mm and rotates by up to 2° between scenes. The tape dimensions and nominal plate poses are estimates from the station photo. The seed also selects an indoor sky dome and changes the overhead lamps and window sunlight. Set the lighting ranges in `lighting.toml`, or supply a second file with `--lighting PATH`. [Lighting settings](LIGHTING.md) Without a calibration file, the wrist mount varies by ±2 mm and ±2° per axis. The side and overhead cameras stay fixed. The raw file contains the sampled settings and simulator poses. The planner reads the poses directly from PhysX. The D415 depth images are ideal optical-axis distances. For real data the D415 supplies the measured depth.
 
 The planner assumes a level table and upright bricks. It uses a vertical grasp, lifts the brick, holds it at inspection, moves it to the plate, opens the jaw, and withdraws. It uses the near side of the blue plate. Inspection decisions are external to this project. The scripts collect demonstrations. Policy training is a later step.
 
 ## Simulated masks
 
-New planner and simulated teleop recordings include `side_mask`, `overhead_mask`, and `wrist_mask` in the raw HDF5 file. Each pixel identifies one visible object. The two bricks have different IDs, as do the two plates. Export with `--include-masks` when you need the masks alongside the RGB frames. Existing recordings without masks still work with the default policy export. [ID table and export command](RECORDING.md#export-simulation-masks)
+New planner and simulated teleop recordings include `side_mask`, `overhead_mask`, and `wrist_mask` in the raw HDF5 file. Each pixel identifies one visible object. Each brick and plate has its own ID. Export with `--include-masks` when you need the masks alongside the RGB frames. Existing recordings without masks still work with the default policy export. [ID table and export command](RECORDING.md#export-simulation-masks)
 
 ![Simulated RGB images and color-coded object masks at inspection](mask-preview.png)
 

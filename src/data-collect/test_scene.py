@@ -69,3 +69,26 @@ class LayoutTest(unittest.TestCase):
                     )
         self.assertNotEqual(layout(1, SCENE_ASSETS), layout(2, SCENE_ASSETS))
         self.assertEqual(asset_info(SCENE_ASSETS / "plate.usd")["unit"], 1.0)
+
+
+def test_random_counts_shapes_colors_and_clear_drop_sites():
+    counts = {name: set() for name in ("arena", "green", "blue")}
+    shapes = set()
+    for seed in range(160):
+        scene = layout(seed, SCENE_ASSETS)
+        arena = scene["bricks"]
+        counts["arena"].add(len(arena))
+        target = arena[0]
+        shapes.add(target["shape"])
+        assert all(b["color"] != target["color"] for b in arena[1:] + scene["plate_bricks"])
+        for plate in scene["plates"]:
+            items = [b for b in scene["plate_bricks"] if b["plate_color"] == plate["color"]]
+            counts[plate["color"]].add(len(items))
+            for b in items:
+                assert np.linalg.norm(np.subtract(b["xy"], plate["drop_xy"])) >= 0.058 - 1e-8
+        for j, b in enumerate(arena):
+            for other in arena[:j]:
+                separation = np.linalg.norm(np.subtract(b["xy"], other["xy"]))
+                assert separation > (np.linalg.norm(b["size"][:2]) + np.linalg.norm(other["size"][:2])) / 2
+    assert counts == {"arena": set(range(1, 7)), "green": set(range(6)), "blue": set(range(6))}
+    assert shapes == {"2-2-2", "4-2-1", "2-2-4"}

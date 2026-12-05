@@ -42,6 +42,8 @@ The simulated station uses `src/data-collect/assets/so101/station-arm.usda` for 
 
 The simulator's planner and teleoperation collector load `src/data-collect/actuators.toml` by default. To collect with the SAGE fit's timing, use `collect.py` with `--physics-hz 200 --fps 50`. See the [collector guide](src/data-collect/README.md#simulation-setup).
 
+The collector samples 1–6 arena bricks and 0–5 bricks on each plate. Use `--physics-hz 200 --fps 30` for local policy data. See the [station settings](src/data-collect/README.md#station-settings).
+
 ## Git
 
 - Everyone works on `main`. Pull with `git pull --rebase --autostash`. If it stops on a conflict, stop and ask your human.

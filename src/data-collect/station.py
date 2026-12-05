@@ -16,7 +16,7 @@ from isaaclab.sensors import TiledCamera, TiledCameraCfg
 from isaaclab.sim import SimulationContext
 from isaacsim.core.utils.semantics import add_labels
 from isaacsim.core.utils.stage import get_current_stage
-from layout import layout
+from layout import PALETTE, layout
 from lighting import Lighting
 from planner import HOME
 from pxr import Gf, PhysxSchema, UsdGeom, UsdPhysics, UsdShade
@@ -70,13 +70,16 @@ def object_prim(stage, path, item, origin, dynamic, material):
     body = UsdGeom.Xform.Define(stage, path)
     center = np.array(item["center"])
     size = item["size"]
-    z = size[2] / 2 + 0.001 if dynamic else 0
+    z = item.get("support_z", 0) + size[2] / 2 + 0.001 if dynamic else 0
     body.AddTranslateOp().Set(Gf.Vec3d(*(origin + [*item["xy"], z])))
     body.AddRotateZOp().Set(float(np.rad2deg(item["yaw"])))
     model = UsdGeom.Xform.Define(stage, path + "/Model")
     p = model.GetPrim()
     p.GetReferences().AddReference(str(SCENE_ASSETS / item["file"]))
     p.GetVariantSet("color").SetVariantSelection(item["color"])
+    if item["color"] in PALETTE:
+        shader = UsdShade.Shader.Get(stage, path + "/Model/Plastic/Surface")
+        shader.GetInput("diffuseColor").Set(Gf.Vec3f(*PALETTE[item["color"]]))
     if dynamic:
         model.AddTranslateOp().Set(Gf.Vec3d(*(-center)))
         UsdPhysics.RigidBodyAPI.Apply(body.GetPrim())
@@ -95,6 +98,8 @@ def object_prim(stage, path, item, origin, dynamic, material):
 
 class Station:
     def __init__(self, args):
+        self.physics_hz = args.physics_hz
+        self.frame_index = self.elapsed_ticks = 0
         self.fps = args.fps
         self.n = args.envs
         self.device = args.device
@@ -159,8 +164,9 @@ class Station:
                 path + "/Table", surface, translation=tuple(origin + [0.15, 0, -0.02])
             )
             spawn_tape(stage, path + "/Tape", origin, info["tape_bounds"])
-            for kind in ("bricks", "plates"):
-                for j, item in enumerate(info[kind]):
+            objects = {"bricks": info["bricks"] + info["plate_bricks"], "plates": info["plates"]}
+            for kind, items in objects.items():
+                for j, item in enumerate(items):
                     object_prim(
                         stage,
                         f"{path}/{kind}{j}",
@@ -169,17 +175,9 @@ class Station:
                         kind == "bricks",
                         material,
                     )
-            for prim_name in (
-                "Robot",
-                "Table",
-                "bricks0",
-                "bricks1",
-                "plates0",
-                "plates1",
-            ):
-                add_labels(
-                    stage.GetPrimAtPath(f"{path}/{prim_name}"), [prim_name.lower()]
-                )
+                    add_labels(stage.GetPrimAtPath(f"{path}/{kind}{j}"), [f"{kind}{j}"])
+            for name in ("Robot", "Table"):
+                add_labels(stage.GetPrimAtPath(f"{path}/{name}"), [name.lower()])
             info["lighting"] = {
                 "global": sky,
                 "station": lighting.spawn_station(stage, path, origin, args.seed + i),
@@ -194,10 +192,16 @@ class Station:
         env = "/World/env_.*"
         cfg.prim_path, cfg.spawn = env + "/Robot", None
         self.robot = Articulation(cfg)
-        self.bricks = [
-            RigidObject(RigidObjectCfg(prim_path=f"{env}/bricks{j}", spawn=None))
-            for j in (0, 1)
-        ]
+        self.bricks = [RigidObject(RigidObjectCfg(prim_path=f"{env}/bricks0", spawn=None))]
+        self.distractors = []
+        for i, info in enumerate(self.layouts):
+            count = len(info["bricks"]) + len(info["plate_bricks"])
+            others = [
+                RigidObject(RigidObjectCfg(prim_path=f"/World/env_{i:06d}/bricks{j}", spawn=None))
+                for j in range(1, count)
+            ]
+            self.distractors.append(others)
+            self.bricks.extend(others)
         self.cams = {}
         for name, (width, height) in self.camera_render_sizes.items():
             parent = "/Robot/gripper" if name == "wrist" else ""
@@ -227,6 +231,7 @@ class Station:
         self.robot.write_data_to_sim()
         for _ in range(5):
             self.step(self.joints())
+        self.frame_index = self.elapsed_ticks = 0
         for _ in range(4):
             self.physics.render()
         print(
@@ -317,14 +322,17 @@ class Station:
         local = self.origins[i]
         pose = self.bricks[0].data.root_state_w[i, :7].cpu().numpy().copy()
         pose[:3] -= local
-        distractor = self.bricks[1].data.root_state_w[i, :7].cpu().numpy().copy()
-        distractor[:3] -= local
+        others = np.empty((len(self.distractors[i]), 7), dtype=np.float32)
+        for j, brick in enumerate(self.distractors[i]):
+            others[j] = brick.data.root_state_w[0, :7].cpu().numpy()
+        others[:, :3] -= local
         hand = self.robot.data.body_state_w[i, self.hand, :7].cpu().numpy().copy()
         hand[:3] -= local
         plate = self.layouts[i]["plates"][0]
         return {
             "brick_xyz_wxyz": pose,
-            "other_brick_xyz_wxyz": distractor,
+            "other_bricks_xyz_wxyz": others,
+            **({"other_brick_xyz_wxyz": others[0]} if len(others) else {}),
             "gripper_xyz_wxyz": hand,
             "plate_xyz_yaw": np.array(
                 [*plate["xy"], 0.0, plate["yaw"]], dtype="float32"
@@ -376,7 +384,12 @@ class Station:
         )
         self.robot.set_joint_position_target(q, joint_ids=self.ids)
         dt = self.physics.get_physics_dt()
-        for _ in range(round(1 / (dt * self.fps))):
+        # Select the physics tick nearest to the next policy update.
+        self.frame_index += 1
+        next_tick = (self.frame_index * self.physics_hz + self.fps // 2) // self.fps
+        steps = next_tick - self.elapsed_ticks
+        self.elapsed_ticks = next_tick
+        for _ in range(steps):
             self.robot.write_data_to_sim()
             self.physics.step(render=False)
             self.robot.update(dt)
@@ -384,4 +397,4 @@ class Station:
                 brick.update(dt)
         self.physics.render()
         for camera in self.cams.values():
-            camera.update(1 / self.fps)
+            camera.update(steps * dt)

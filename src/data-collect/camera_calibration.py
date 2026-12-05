@@ -15,7 +15,7 @@ def inspection_point(seed, camera_pos, camera_quat_wxyz):
     """Sample a brick center near the camera axis in the table frame."""
     rng = np.random.default_rng([seed, 1])
     right, up = rng.uniform(-0.004, 0.004, 2)
-    depth = rng.uniform(0.050, 0.070)
+    depth = rng.uniform(0.075, 0.095)
     rotation = Rotation.from_quat(np.roll(camera_quat_wxyz, -1))
     return camera_pos + rotation.apply([right, up, -depth])
 

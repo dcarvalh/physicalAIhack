@@ -19,6 +19,7 @@ MASK_IDS = {
     "bricks1": 4,
     "plates0": 5,
     "plates1": 6,
+    **{f"bricks{i}": i + 5 for i in range(2, 16)},
 }
 LABELS = ("source", "brick_color", "plate_color")
 
@@ -89,7 +90,7 @@ class Episode:
                         f"Supply a uint8 array with the RGB image size for {name}."
                     )
                 if image.max(initial=0) > max(MASK_IDS.values()):
-                    raise ValueError(f"Use mask IDs 0 through 6 for {name}.")
+                    raise ValueError(f"Use mask IDs 0 through {max(MASK_IDS.values())} for {name}.")
             if 0 in image.shape or (
                 self._size and image.shape != self._columns[name].shape[1:]
             ):
