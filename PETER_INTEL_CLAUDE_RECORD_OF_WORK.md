@@ -315,3 +315,10 @@
 - Run on the laptop: `PYTHONPATH=src ~/physical-ai-studio/application/backend/.venv/bin/python -m vision.from_recordings`.
 - Tested end to end on a fake pick_inspect + LeRobot 0.7.0 place dataset (blurry, empty and blue-plate cases rejected; vision.prepare reads the output). Not yet run on the real recordings.
 - Verdict: first test only. All recorded views are at one wrist roll (-52.6, ~34 deg from the nearest of sort_cycle's 4 views at -98/-33/33/98), ~1 view per pick (~53, plus near-duplicate place frames), one face per brick; place frames are decoded video (softer). Final model needs collect_sweep at the 4 run angles; frames sort_cycle saves in its run folder `frames/` also match exactly.
+
+## 2026-12-05 ~21:45 CET: Photo quality check for PatchCore data
+- Peter: collect lots of inspection photos and check their quality. Decided: keep `vision.collect_sweep` (same pose, sag fix, camera lock, crop as sort_cycle) and run it with `--views 4` so photos sit exactly on sort_cycle's 4 angles (-98/-33/33/98). Its default 12 is the old sweep setting; the 12-view photos stay fine for the shared model.
+- New `src/vision/qc_photos.py` (read only; `--move-bad` moves flagged to data/raw_rejected/, reversible): flags no brick / brick cut by crop, brick in an empty photo, blurry (edge steepness / contrast < 0.7x median per angle), lighting (wall colour > 12 grey levels from the median), brick hidden (area < 0.5x median per angle), pose off (> 3 units, from collect_sweep.jsonl), byte duplicates. Writes data/raw/qc/report.md (pass counts per colour x angle) + contact sheet per angle.
+- Same blur metric now in from_recordings.py (the earlier detail ratio scored blur higher than sharp on noisy frames).
+- Tested on 40 fake photos with one planted fault of each kind: all 7 caught, no false flags. Not yet run on real photos.
+- Run: `PYTHONPATH=src python3 -m vision.qc_photos` on the laptop after collecting.

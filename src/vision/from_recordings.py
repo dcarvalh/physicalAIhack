@@ -62,12 +62,14 @@ def brick_stats(crop_bgr: np.ndarray) -> dict | None:
         return None
     ys, xs = np.nonzero(m)
     edge = min(xs.min(), ys.min(), m.shape[1] - 1 - xs.max(), m.shape[0] - 1 - ys.max())
-    # sharpness = fine detail / coarse detail around the brick: blur removes the first, and the ratio does not
-    # depend on the brick's colour contrast the way a raw Laplacian variance does (red on grey scores low)
-    gray = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2GRAY).astype(np.float32)
+    # sharpness = steepest edges around the brick / its contrast: blur flattens the edges, and dividing by the
+    # contrast keeps it independent of the brick's colour (a raw Laplacian variance scores red on grey low, and
+    # sensor noise inflates it)
+    gray = cv2.GaussianBlur(cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2GRAY).astype(np.float32), (3, 3), 0)
     region = cv2.dilate(m.astype(np.uint8), np.ones((15, 15), np.uint8)).astype(bool)   # brick + its outline
-    fine = np.abs(gray - cv2.GaussianBlur(gray, (0, 0), 1.0))[region].mean()
-    coarse = np.abs(gray - cv2.GaussianBlur(gray, (0, 0), 4.0))[region].mean()
+    grad = cv2.magnitude(cv2.Sobel(gray, cv2.CV_32F, 1, 0), cv2.Sobel(gray, cv2.CV_32F, 0, 1))[region]
+    lo_, hi_ = np.percentile(gray[region], [5, 95])
+    fine, coarse = float(np.percentile(grad, 99)), float(hi_ - lo_)
     hue = float(np.median(cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2HSV)[..., 0][m]))
     return {"area": round(float(m.mean()), 3), "sharp": round(float(fine / max(coarse, 1e-6)), 3),
             "colour": colour_name(hue), "touches_edge": bool(edge <= 2)}
@@ -198,7 +200,7 @@ def main() -> None:
     ap.add_argument("--still-frames", type=int, default=4, help="place: still for +-this many frames")
     ap.add_argument("--still-tol", type=float, default=0.4, help="place: max joint change per frame (units)")
     ap.add_argument("--min-sharp", type=float, default=0.0,
-                    help="fine/coarse detail ratio around the brick (blur lowers it); 0 = auto: 0.7 x the median per source")
+                    help="edge steepness / contrast around the brick (blur lowers it); 0 = auto: 0.7 x the median per source")
     ap.add_argument("--blue-as-good", action="store_true", help="place: also use blue-plate demos (only if no defects were recorded)")
     ap.add_argument("--views", type=int, default=4, help="sort_cycle --views, to report which angle each photo matches")
     ap.add_argument("--report-only", action="store_true")
