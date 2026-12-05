@@ -30,17 +30,17 @@ A slow supervisor (the state machine, ~10 Hz, CPU) steers a fast robot loop (`ph
 
 | # | State | Who moves | Technology | Done when | If it fails |
 |---|---|---|---|---|---|
-| 0 | HOME | script (CPU) | physicalai robot driver; interpolated move, stop if a joint lags 30% of the move (collision) | at start pose | abort, hold pose |
+| 1 | HOME | script (CPU) | physicalai robot driver; interpolated move, stop if a joint lags 30% of the move (collision) | at start pose | abort, hold pose |
 | 2 | PRESENT | policy (iGPU) | `set_task("pick up a brick and present it to the camera")`, stop on presence watch | brick in inspection region 1–3 s and gripper closed | 30 s timeout → overhead brick check: no bricks → finish; bricks → home, retry once, then stop |
 | 3 | FREEZE | script | send measured joint positions as target | arm still | – |
 | 4 | ROTATE + INSPECT | script + PatchCore (NPU) | wrist roll through N angles, PatchCore per view, verdict = highest score | GOOD or DEFECTIVE | EMPTY → back to PRESENT once; unsure → one more view, then blue plate |
-| 4b | UNROTATE | script | wrist roll back to its angle at step 3 | pose matches place-demo start | – |
-| 5 | PLACE | policy (iGPU) | `"place the brick on the green plate"` / `"place the brick on the blue plate"`, gripper release watch | gripper closed then open ≥0.5 s; inspection region empty | 15–20 s timeout: stop and flag |
-| 6 | RETURN | script | same move as HOME; one JSONL line per brick | at home | – |
+| 5 | UNROTATE | script | wrist roll back to its angle at FREEZE | pose matches place-demo start | – |
+| 6 | PLACE | policy (iGPU) | `"place the brick on the green plate"` / `"place the brick on the blue plate"`, gripper release watch | gripper closed then open ≥0.5 s; inspection region empty | 15–20 s timeout: stop and flag |
+| 7 | RETURN | script | same move as HOME; one JSONL line per brick | at home | – |
 
 - "stop" in any state: SIGKILL, no cleanup motion. Every state has a timeout.
 - Task texts must match the training data word for word.
-- The former step 1 (CHECK for bricks) is folded into PRESENT's timeout path: it only tells "table empty" from "policy missed". Count only inside the tape rectangle; the plates hold sorted bricks of the same colours.
+- There is no separate CHECK state: the brick check is folded into PRESENT's timeout path: it only tells "table empty" from "policy missed". Count only inside the tape rectangle; the plates hold sorted bricks of the same colours.
 - Record PLACE demos starting from the pose where UNROTATE leaves the arm.
 
 ### Devices
