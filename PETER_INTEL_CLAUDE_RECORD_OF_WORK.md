@@ -240,3 +240,6 @@
 - Doc: https://claude.ai/artifact/WfZ359ZmfMznoEZwbHiiFP (private to Peter). 5-minute run of show built around two judge-driven moments: judge marks a brick (PatchCore trained on good bricks only catches it) and judge pulls the brick from the gripper (EMPTY path retries). Dashboard shows heatmap, verdict, ms per step per device, mJ per brick.
 - Build list with cut-offs before the Sat 23:59 freeze: defect-kit test, EMPTY path, dashboard, per-brick report, optional digital twin, recorded backup run. Skip voice/LLM agents.
 - Based on the organisers' rubric (docs/ERH2026_SETUP.md: "beyond the baseline", "evidence, not claims") and two hackathon-judge write-ups; no public creativity scoring from Junction exists.
+
+## 2026-12-05 ~13:50: Demo protocol tuned for the Intel engineer judges
+- Doc https://claude.ai/artifact/WfZ359ZmfMznoEZwbHiiFP: new section "Made for Intel engineers" (their tools named on screen, model-to-engine reasons, RAPL-measured p50/p99 + mJ, correct OpenVINO use, before/after PyTorch vs OpenVINO, Studio bugs filed as GitHub issues); new live moment: one key moves PatchCore NPU <-> CPU while sorting and the power numbers jump/drop. Keep NVIDIA-side tools (Isaac Sim, Modal) to one line; say plainly Robotics AI Suite isn't used yet.
