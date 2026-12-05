@@ -66,3 +66,10 @@ curl -s -X POST localhost:7860/api/jobs:train -H 'Content-Type: application/json
 2. Pi0.5 place + pick are queued (see above). ACT on `pick_2cam` is still an option for a fast, small pick model. Pi0.5 speed on Modal is not measured yet: check steps/s when it starts and update the ETA.
 3. Before running on the arm, run `src/vla/lock_cameras.sh`. Start from the `start` pose in `src/vla/poses.json` (the same as in recording).
 4. Check that Studio's runtime accepts a 2-camera model in the 3-camera environment. It should match cameras by name, but this is untested.
+
+## Update ~17:55
+
+- `smolvla_place_2cam_v1` **done** (model `cee317ce`, torch + openvino), val loss ~0.07.
+- `pi05_place_2cam_v1` running at 0.47 steps/s (8x slower than SmolVLA), ETA ~19:10.
+- **Studio runs 2 Modal jobs at once** on the same trainer (correction to the note above). Started `smolvla_pick_2cam_v1` (job `a0b7e6b8-bb53-4702-93d3-d721f2082023`): `pick_2cam`, H100, batch 32, 30 epochs ≈ 9,200 steps, torch + openvino.
+- `pi05_pick_2cam_v1` still queued; it starts when one of the two running jobs ends (~2.2 h at Pi0.5 speed).
