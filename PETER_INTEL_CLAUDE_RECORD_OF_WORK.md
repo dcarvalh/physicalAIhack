@@ -202,3 +202,10 @@
 - `src/vla/record_pick.py`: both arms glide to the leader's folded rest pose before each episode (a raised home made the leader drop), teleop, automatic keep when the gripper closes on a brick + lift + 1 s still (checked offline on the test episodes), unrecorded put-back phase, 1280x720 storage like Studio.
 - Leader torque was found ON at ~11:30 (cause unknown) and switched off.
 - Stopped at Peter's request before the first real episode. Full handoff: `docs/PICK_RECORDING_HANDOFF.md`.
+
+## 2026-12-05 ~13:10: Success prediction for the pick pipeline (OpenCV box + ACT/SmolVLA on real + Isaac Sim data)
+- Read main (SORT_PLAN, PICK_RECORDING_HANDOFF, src/vla, src/vision, src/data-collect) and scored the plan on the 4 x 25 rubric. Rough forecast: task success 8-14, Intel integration 12-18, efficiency 10-17, creativity/presentation 14-19 (about 45-65 of 100); scripted place + OpenVINO export lift the low end most.
+- Sim/real mismatches found in code, to fix before mixing data: (1) sim actions use nominal workshop joint ranges (`so101_joints.normalized`), real uses the follower calibration (spans differ 2-20 %, e.g. gripper 110 vs 131.5 deg, and different zero points), so the same pose gets different numbers; (2) sim pick episodes end at the inspection point ("Bring the X brick to the inspection point."), real pick ends lifted ("pick up a brick"); (3) sim RGB 640x480 (4:3) vs real 640x360 (16:9); (4) sim camera names side_rgb/overhead_rgb/wrist_rgb vs real overhead/wrist/side.
+- Nothing in the VLA path uses an OpenCV bounding box today; colour+depth detection lives in src/classic (hue fix parked on peter/hue-colour-mask).
+- Recommendation: ACT-only for the pick (SmolVLA 1.9 s/chunk and never closed the gripper), real-only baseline first, sim mix only as an A/B after a unit check; scripted place; OpenCV box for the empty-table check and a scripted fallback; OpenVINO-export ACT.
+- Open: clarifying questions sent to Peter (what the box feeds, policy vs scripted place, episode counts real/sim).
