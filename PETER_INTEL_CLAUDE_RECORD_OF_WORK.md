@@ -115,3 +115,6 @@
 - Follower misbehaved in teleop at 5.4 V. Peter swapped power bricks; for a while the follower's motors didn't answer at all (no servo power: no reply on any ID or baud; USB board present, port free).
 - Now on a 7.5 V brick: all 6 follower motors read 7.7 V, 27-28 C. Leader stays on 5 V (5.3-5.4 V). Studio wants >= 7 V for the follower.
 - Ports unchanged (follower ACM0, leader ACM1), so no Studio restart needed; reload the environment in the UI.
+
+## 2026-12-05 — Stable arm calibrations committed
+- Added calibrations/stable/so101_follower.json and so101_leader.json (from Studio exports in ~/Downloads; leader = the "(new)" re-calibration) plus a README with restore commands. Follower file matches the one installed in the LeRobot cache.
