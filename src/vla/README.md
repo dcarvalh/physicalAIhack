@@ -84,9 +84,11 @@ $PY src/vla/run_policy.py --model $M --duration 40                              
   chunk is computed. `--n-action-steps 25` re-plans more often.
 - Task: the first task of the training set by default; `--task "place the brick on the green plate"`.
 
-Checked 2026-12-05: the whole chain was run on a 2-episode subset with ACT (4 CPU steps), from the exact Modal
-train command to replay on XPU, then a dry run on the real arm and cameras. The live resized frames match
-the training frames.
+Checked 2026-12-05: the whole chain was run on a 2-episode subset with ACT (4 CPU steps) and SmolVLA (2 CPU
+steps), from the exact Modal train command to replay on XPU, then a dry run on the real arm and cameras.
+The live resized frames match the training frames.
+iGPU (XPU) latency per new action chunk: ACT ~0.45 s (chunk 100), SmolVLA ~0.46 s (chunk 50); queued steps
+~14 ms. First call ~3–11 s (warm-up is done before the clock starts).
 
 ## Known gaps / next steps
 - Pi0.5 on the iGPU in PyTorch is slow (Ricotta Pi: 8 s/chunk on CPU, 105 ms only after an OpenVINO export).
