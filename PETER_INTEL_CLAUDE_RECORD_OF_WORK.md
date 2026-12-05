@@ -106,3 +106,7 @@
 - Cause (Studio bug): RobotConnectionManager caches serial number -> /dev/ttyACM* at first scan and only rescans on a cache miss. The arms were replugged (ports swapped), so Studio opened the follower board 5B8E115559 as role=leader and drove the leader board as the follower (torque on).
 - Fix: restart the Studio backend after any USB replug (kill the `bin/physicalai-studio serve` process, then `~/start_studio.sh` or just the backend part). After restart the log shows 5C93149332 role=leader; torque check: leader 0, follower 1.
 - Also: environment must list only the follower, with the leader as its tele_operator (a session drives exactly one robot).
+
+## 2026-12-05 03:55 — Studio bug log for the team
+- New docs/STUDIO_BUGS.md: stale port cache swaps arms after replug; environment with the leader as a robot loads nothing; UI freezes on "Writing Calibration".
+- CLAUDE.md (at Peter's request): short section pointing all agents to docs/STUDIO_BUGS.md and asking them to add new Studio bugs there.

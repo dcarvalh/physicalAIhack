@@ -30,6 +30,10 @@ How the parts talk to each other (ports, topics, message formats, function signa
 
 Only humans edit this file (`CLAUDE.md`).
 
+## Physical AI Studio bugs
+
+Known Studio bugs and workarounds live in `docs/STUDIO_BUGS.md`. Read it before debugging Studio, and when you find a new Studio bug, add it there (symptom, cause, workaround, who and when) and push.
+
 ## Git
 
 - Everyone works on `main`. Pull with `git pull --rebase --autostash`. If it stops on a conflict, stop and ask your human.

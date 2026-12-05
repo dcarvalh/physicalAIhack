@@ -1,0 +1,25 @@
+# Physical AI Studio: known bugs and workarounds
+
+Bugs found in Physical AI Studio (organizers' `erh2026` branch) during the hackathon. Add new ones at the bottom, newest last: what you see, the cause if known, and the workaround. Say who found it and when.
+
+## 1. Arms swapped after a USB replug (stale port cache)
+
+- **Found:** Peter, 5 Dec 2026, 03:45.
+- **Symptom:** in the recording/teleop view the leader arm is under torque and won't move; the real follower is read as the leader. The arms are effectively swapped.
+- **Cause:** `RobotConnectionManager` (`application/backend/src/utils/serial_robot_tools.py`) caches serial number → `/dev/ttyACM*` at its first scan and only rescans on a cache miss. If the arms are replugged, the `ttyACM` numbers swap, but Studio keeps the old mapping and opens each arm in the wrong role. Matching by serial number doesn't protect you here.
+- **Check:** `~/.local/share/physicalai/logs/app.log` has lines `SO-101 connected on /dev/serial/by-id/usb-1a86_USB_Single_Serial_<SERIAL>-if00 (role=leader ...)`. The serial with `role=leader` must be your leader's.
+- **Workaround:** after any USB replug, restart the Studio backend (stop the `bin/physicalai-studio serve` process, start it again). Don't use `pkill -f "physicalai-studio serve"` from a shell whose own command line contains that text, because it kills the shell too.
+
+## 2. Environment with the leader listed as a robot loads nothing
+
+- **Found:** Peter, 5 Dec 2026, 03:40.
+- **Symptom:** the environment shows no cameras or robots in the UI. The log says `Environment ... has 2 robots; a session drives exactly one robot for now`, and `/runtime-config` returns `Runtime export requires exactly one follower robot`.
+- **Cause:** `POST /api/projects/{id}/environments` accepts the leader as a second robot (its OpenAPI example even shows that), but a session drives exactly one robot.
+- **Workaround:** list only the follower in `robots`, with the leader as its `tele_operator`: `{"robot_id": <follower>, "tele_operator": {"type": "robot", "robot_id": <leader>}}`. The UI's environment form does this for you.
+
+## 3. UI freezes on "Writing Calibration"
+
+- **Found:** Peter, 4 Dec 2026.
+- **Symptom:** calibration hangs on "Writing Calibration" with no error in the UI.
+- **Cause:** the backend fails with `... does not fit min_position_limit` (a homing offset overflow, often wrist_flex sitting at raw 0 or 4095 in the middle pose), but the UI never shows the error.
+- **Workaround:** check the backend log. Redo homing with the joint halfway between its stops (or tilted 10 to 15 degrees). Power-cycle the arm if a servo reports a strange multi-turn position.
