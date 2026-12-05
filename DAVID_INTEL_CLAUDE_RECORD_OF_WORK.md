@@ -170,3 +170,8 @@ The judges no longer keep episodes silently. When a pick or place ends by itself
 - bench_models.py: `--int8 pick=<dir>` / `place=<dir>`. Smoke test OK; RAPL readable.
 - Dashboard server restarted (/efficiency route). Studio stopped 23:06 and restarted 23:08 (no running jobs; port rescan matches by-id).
 - Bench + soak aborted at the human's request (laptop needed). Still to do: steps 4-5, arm A/B with --end-on-event / --async-chunks, robustness run, backup video.
+
+## 2026-12-06 ~00:30: pi0.5 pick + pi0.5 place in the full sort loop (new test, MVP untouched)
+- pi05_pick_2cam_v1 (Studio job 3fb946d1): Studio said "failed: Disk quota exceeded", but Modal had finished it (12/12 epochs, step 3683, val action_error 5.18). Only Studio's download failed (STUDIO_BUGS #4). Fetched artifact.zip (45.8 GB) from the Modal volume to ~/vla-models/pi05_pick_2cam_v1/, exports unpacked, CRC OK. Both pi0.5 exports: ~185 ms per 50-action chunk on the iGPU (SmolVLA ~105 ms).
+- Run: `sort_master.py --real --bricks 3 -- --pick-model ~/vla-models/pi05_pick_2cam_v1/exports/openvino --place-model ~/vla-models/pi05_place_2cam_v1/exports/openvino --out runs/sort_pi05/1206-0033`. Paths as CLI options only; MVP code, config, inspector (PatchCore, 0.635) and models unchanged. First arm run of both pi0.5 models.
+- Result: 3/3 picked, inspected, placed; all 3 called good (max brick score 0.50 / 0.31 / 0.39) -> green. Brick 1 needed a pick retry (40 s timeout, "closed past a brick"), then 7.5 s. Picks 7.5 / 11.2 / 10.0 s, places 6.5 / 6.8 / 5.5 s (SmolVLA MVP: places 13.6 / 14.5 / 7.5 s), cycles 84 / 44 / 42 s (MVP 71 / 50 / 93). Chunks 230-240 ms in the loop; the arm waits for each (sync).
