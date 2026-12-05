@@ -532,7 +532,7 @@ function renderEfficiency(s){
   const bits = [];
   if(E.compute) bits.push(`Inference is <b>${(E.compute.share*100).toFixed(0)}%</b> of a ${fmt(E.compute.cycle_s,0)} s cycle (${fmt(E.compute.compute_s,1)} s per brick)`);
   if(E.concurrent) bits.push(`policy (iGPU) and PatchCore (NPU) together: ${fmt(E.concurrent.policy_p50_ms,0)} / ${fmt(E.concurrent.patchcore_p50_ms,0)} ms`);
-  if(E.soak) bits.push(`${Math.round((E.soak.seconds||0)/60)} min soak: max ${fmt(E.soak.max_temp_c,0)} °C, ${E.soak.throttles} throttle events`);
+  if(E.soak) bits.push(`${Math.round((E.soak.seconds||0)/60)} min soak: max ${fmt(E.soak.max_temp_c,0)} °C${E.soak.headroom_c!=null?` (${fmt(E.soak.headroom_c,0)} °C headroom)`:''}, ${E.soak.throttles} throttle events`);
   $('effNote').innerHTML = bits.length ? bits.join(' · ') + (s.source==='mock'?' (simulated numbers)':'') : `Earlier PyTorch on the iGPU: ~1–2 s per chunk (not re-measured)`;
 }
 

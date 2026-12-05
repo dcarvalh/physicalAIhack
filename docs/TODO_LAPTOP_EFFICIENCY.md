@@ -1,7 +1,7 @@
 # TO DO on the robot laptop: efficiency numbers (System efficiency, 25 pts)
 
-Requested by Peter, 5 Dec 2026 ~22:30. For the agent and human at the robot laptop. About 45 min. **The arm does
-not move.** Why: the rubric scores latency per inference step, thermal headroom and power on Core Ultra, and so
+Requested by Peter, 5 Dec 2026 ~22:30. For the agent and human at the robot laptop. About 45 min for steps 0–6. **The arm does
+not move** in steps 0–6 (7 and 8 are optional real runs). Why: the rubric scores latency per inference step, thermal headroom and power on Core Ultra, and so
 far we only have ms for our own models, no energy, no temperature, no FP16 vs INT8 comparison
 (`docs/RUBRIC_AUDIT_20261205.md`).
 
@@ -16,6 +16,26 @@ Code: `src/metrics/` (README there). Nothing here changes the sort loop; `sort_m
 cd ~/physicalAIhack && git pull --rebase --autostash
 PY=~/physical-ai-studio/application/backend/.venv/bin/python
 ```
+
+## What each step proves (rubric, 25 pts each)
+
+| Rubric line | Step | Number we get |
+|---|---|---|
+| Efficiency: latency per inference step | 4, 7 | SmolVLA ms/chunk and PatchCore ms/view per device (p50/p99); arm wait per chunk sync vs async |
+| Efficiency: power on Core Ultra | 1, 4, 6 | idle W, net mJ per chunk/view per device, J per sorted brick from a real run |
+| Efficiency: thermal headroom | 5 | max °C vs critical °C over 10 min, throttle events, latency drift minute by minute |
+| Intel integration: NPU/iGPU offload, OpenVINO | 4 | CPU vs iGPU vs NPU table, policy-iGPU + PatchCore-NPU together |
+| Intel integration: optimisation (NNCF) | 2, 3, 4 | INT8 vs FP16: ms, mJ, MB, accuracy on recorded demos |
+| Task success: cycle time, robustness | 7, 8 | cycle_s with/without async; success on moved bricks and clutter |
+
+## 0. Smoke test first (1 min): don't spend 25 min on a broken run
+
+```bash
+PYTHONPATH=src $PY -m metrics.bench_models --only patchcore --n-patchcore 20 --idle-s 2 --cool-s 0
+```
+
+It should print 3 PatchCore rows (CPU, GPU, NPU) with p50_ms, and no RAPL warning after step 1. Then
+`rm runs/bench/*` so the smoke numbers don't end up on the dashboard.
 
 ## 1. Let us read the power counters (human, once per boot)
 
@@ -94,5 +114,12 @@ python3 src/vla/sort_master.py --real --bricks 3 -- --async-chunks     # B: no p
 Compare `stall_ms` (arm waiting for the iGPU, per chunk), `late_ticks`, pick/place `s` and `cycle_s` in each run's
 `runs/sort/<time>/cycles.jsonl`, and watch whether the motion looks smoother or worse. Copy both cycles.jsonl into
 `docs/efficiency_20261205/`. Keep A if B misbehaves.
+
+## 8. Optional, robustness run (arm moves; team's call, ~15 min)
+
+Judges score "robustness to shifted objects and clutter" and will likely move bricks themselves. Before they do:
+6 bricks one at a time, each at a spot the pick demos covered less (`src/vla/brick_heatmap.py`), 2 of them with
+another object (a spare brick, a cable) nearby, using `sort_master.py --real --bricks 1`. Note per brick in
+NOTES.md: position, picked y/n, retries, correct plate y/n, cycle_s. 4/6 or better is a fair live-demo claim.
 
 If anything errors, paste the error into NOTES.md, push, and tell Peter; don't debug for more than 10 minutes.

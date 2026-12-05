@@ -85,6 +85,22 @@ def temp_c():
     return max(temps) / 1000 if temps else None
 
 
+def crit_c():
+    """CPU critical temperature (Tjmax), for thermal headroom = crit - max measured."""
+    for h in glob.glob("/sys/class/hwmon/hwmon*"):
+        if _rd(f"{h}/name", str) == "coretemp":
+            v = _rd(f"{h}/temp1_crit")
+            if v:
+                return v / 1000
+    for z in glob.glob("/sys/class/thermal/thermal_zone*"):
+        if _rd(f"{z}/type", str) == "x86_pkg_temp":
+            for t in glob.glob(f"{z}/trip_point_*_type"):
+                if _rd(t, str) == "critical":
+                    v = _rd(t.replace("_type", "_temp"))
+                    return v / 1000 if v else None
+    return None
+
+
 def throttles():
     return sum(int(_rd(p) or 0) for p in glob.glob("/sys/devices/system/cpu/cpu*/thermal_throttle/package_throttle_count"))
 
@@ -325,7 +341,9 @@ def bench_soak(a, rapl, idle_w) -> list[dict]:
     row = {"part": "soak", "device": f"{a.loop_policy_device}+{a.loop_patchcore_device}", "seconds": round(secs), "csv": str(csv_path.relative_to(ROOT)),
            "avg_watts": None if j is None else round(j / secs, 1), "idle_watts": None if idle_w is None else round(idle_w, 1),
            "max_temp_c": max((m["temp_c"] for m in minutes if m["temp_c"] is not None), default=temp_c()),
-           "throttles": throttles() - th0, "minutes": minutes}
+           "throttles": throttles() - th0, "crit_c": crit_c(), "minutes": minutes}
+    if row["max_temp_c"] is not None and row["crit_c"]:
+        row["headroom_c"] = round(row["crit_c"] - row["max_temp_c"], 1)
     print(json.dumps({k: v for k, v in row.items() if k != "minutes"}), flush=True)
     return [row]
 
@@ -374,7 +392,8 @@ def markdown(rows: list[dict], meta: dict) -> str:
         if r["part"] == "soak":
             L += [f"## Thermal soak, {r['seconds']} s of policy chunk + 4 PatchCore views back to back", "",
                   f"Average package {fmt(r['avg_watts'], ' W')} (idle {fmt(r['idle_watts'], ' W')}), "
-                  f"max {fmt(r['max_temp_c'], ' °C')}, {r['throttles']} throttle events. CSV: `{r['csv']}`.", "",
+                  f"max {fmt(r['max_temp_c'], ' °C')} (critical {fmt(r.get('crit_c'), ' °C')}, headroom "
+                  f"{fmt(r.get('headroom_c'), ' °C')}), {r['throttles']} throttle events. CSV: `{r['csv']}`.", "",
                   "| Minute | policy p50 | policy p99 | PatchCore p50 | PatchCore p99 | °C | throttles |",
                   "|---|---|---|---|---|---|---|"]
             L += [f"| {m['minute']} | {m['policy_p50_ms']} | {m['policy_p99_ms']} | {m['patchcore_p50_ms']} | "

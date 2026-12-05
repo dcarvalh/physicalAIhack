@@ -352,3 +352,8 @@
 - Changed: SmolVLA "× faster" now compares with our own measured CPU FP16 run instead of the unmeasured ~1.5 s PyTorch figure (that one is shown only as text, marked not re-measured). Honest numbers for Intel judges.
 - Audit doc: compute share corrected to the 3-brick average (5%, 3.9 s of 71 s).
 - Reviewed and kept: async alignment (obs taken after the send, lead actions skipped, main thread owns the bus), sync path unchanged, bench idle subtraction, telemetry start/stop in sort_master.
+
+## 2026-12-05 ~22:55 CET: Test kit complete + rubric re-review
+- bench_models soak now reports critical temperature (coretemp temp1_crit / x86_pkg_temp critical trip) and thermal headroom; dashboard soak line shows it.
+- TODO_LAPTOP_EFFICIENCY.md: rubric → step → number table, step 0 smoke test (1 min), step 8 optional robustness run (6 bricks, 2 with clutter).
+- RUBRIC_AUDIT re-review: after the laptop run efficiency ~17–19, integration ~20; task success (12) becomes the weakest: SORT_PLAN 3 + robustness run next.

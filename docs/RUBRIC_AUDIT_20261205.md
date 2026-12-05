@@ -41,3 +41,19 @@ Peter asked for an honest audit of the four 25-point categories against what `ma
 - Policy on the NPU: SmolVLA's dynamic text/VLM parts won't compile static on the NPU in time; iGPU is the right answer, say why.
 - Full INT8 (activations) on the policy: known joint drift (CheckurAI, 27–38°).
 - INT8 PatchCore: shifts thresholds, ~no NPU gain.
+
+## Re-review, 5 Dec 22:50 (after tonight's code)
+
+Code for efficiency items 1–7 is on main (src/metrics, dashboard panel, PatchCore warm-up, `--async-chunks`); the
+numbers only exist once the robot laptop runs `docs/TODO_LAPTOP_EFFICIENCY.md` (steps 0–6, ~45 min, arm idle).
+
+| Category | Now | If the laptop run lands | Still missing after that |
+|---|---|---|---|
+| Task success | 12 | 12–13 (async: smoother, ~0.4 s per phase) | **Now the weakest.** Judge stillness timeouts (SORT_PLAN 3), empty-table search (SORT_PLAN 2), pick misses, robustness never measured (TODO step 8). |
+| Intel integration | 18 | 20 | Robotics AI Suite not used: say so in one line, don't build for it. |
+| System efficiency | 8 | 17–19 | A real-run J per brick (next `sort_master --real` logs it automatically). |
+| Creativity & presentation | 17 | 18–19 | Efficiency slide with real numbers; product-thinking numbers (bricks per hour, Wh per 1,000 bricks, from cycle_s and J per brick). |
+
+**Recommendation:** once the laptop run is queued, the next points are in task success. Mike/David: SORT_PLAN 3
+(end pick/place on "lifted"/"released" instead of 1 s stillness) cuts the cycle and removes the timeouts the
+judges would see; then TODO step 8 so we know our robustness before the judges move bricks.

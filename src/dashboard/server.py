@@ -403,7 +403,7 @@ class Mock:
                                                                       ("fp16", "GPU", 64.0, 81.0, 880.0),
                                                                       ("int8", "GPU", 49.0, 63.0, 640.0))],
                            "concurrent": {"policy_p50_ms": 66.0, "patchcore_p50_ms": 31.0},
-                           "soak": {"seconds": 600, "max_temp_c": 71.0, "throttles": 0},
+                           "soak": {"seconds": 600, "max_temp_c": 71.0, "headroom_c": 29.0, "throttles": 0},
                            "compute": {"bricks": 3, "compute_s": 5.1, "cycle_s": 62.0, "share": 0.082}},
             "telemetry": {"watts": self.watts[-1], "temp_c": self.temps[-1], "npu_pct": round(npu, 1),
                           "gpu_pct": round(min(99, gpu + self.rng.uniform(-3, 3)), 1), "gpu_mhz": 2050.0,
