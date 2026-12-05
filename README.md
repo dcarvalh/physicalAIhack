@@ -12,3 +12,4 @@ uv pip install -e .
 - [src/data-collect](src/data-collect/README.md) contains the Isaac Sim demonstration collector. Use the Docker image and Python interpreter in its setup guide.
 - [assets](assets/) contains additional STL and USD scene assets for use in other tools.
 - [Hackathon setup guide](docs/ERH2026_SETUP.md) covers the wider Physical AI Studio workflow.
+- [Sort cycle control-loop plan](https://claude.ai/artifact/EwiEoJZmpY2aDD7ZwajE3E) explains how one program runs pick, inspect and place on the physicalai `RobotRuntime` (source: [docs/control-loop-plan.html](docs/control-loop-plan.html)). How the place model was run on the arm: [docs/PLACE_RUN_HANDOFF.md](docs/PLACE_RUN_HANDOFF.md).
