@@ -41,7 +41,7 @@ For each wrist candidate, forward kinematics gives the table clearance of the mo
 
 Both simulation modes check each proposed joint path and monitor contacts during playback. The terminal names the parts when a candidate path is skipped or a move stops. The checks include the wrist camera housing and bracket against the arm and station. They use MuJoCo's convex mesh geometry and standard arm contact filters. The bracket and wrist pitch shell are exempt as a pair because their convex hulls overlap at the mount. Physical calibration uses hand positioning with motor torque disabled.
 
-The simulation uses a 640 × 480 aligned D415 color and depth view. Its default pinhole model uses square pixels, a centered principal point, and the nominal 42.5° vertical color field of view. Each physical D415 supplies its own factory intrinsics. [D415 color sensor specifications, table 3-18](https://www.realsenseai.com/wp-content/uploads/2026/03/RealSense-D400-Series-Datasheet-Mar-2026.pdf#page=43)
+The simulation defaults to a 640 × 480 aligned D415 color and depth view. Simulated calibration reports matching pinhole intrinsics for both streams, using square pixels, a centered principal point, and the configured vertical field of view (42.5° by default). It saves an identity depth-to-color transform. Loading a calibration gives each stream its saved pinhole geometry and aligns simulated depth to color with the saved transform. Simulation produces ideal rectified images. [D415 color sensor specifications, table 3-18](https://www.realsenseai.com/wp-content/uploads/2026/03/RealSense-D400-Series-Datasheet-Mar-2026.pdf#page=43)
 
 ## Change the station
 
@@ -100,7 +100,7 @@ The last command creates or replaces the local station file. If you already have
 .venv/bin/python -m classic --config src/classic/local-station.toml --backend real --calibration src/classic/local-cameras.json
 ```
 
-The JSON file stores each image size, the four pinhole parameters (`fx, fy, cx, cy`), distortion coefficients, and a 4 × 4 pose. The wrist pose uses the gripper frame. Each tripod pose uses the robot base frame. A tripod entry describes the rectified color stream with aligned depth. The wrist entry describes the USB camera lens. The pipeline corrects wrist lens distortion before inspection. Repeat calibration if you change a camera mount, lens setting, or capture resolution.
+The JSON file stores each image size, the four pinhole parameters (`fx, fy, cx, cy`), distortion coefficients, and a 4 × 4 pose. The wrist pose uses the gripper frame. Each tripod pose uses the robot base frame. A tripod entry describes the rectified color stream with aligned depth. Its `realsense` field records the native `color` and `depth` stream sizes, intrinsics, distortion models and coefficients, and the 4 × 4 `color_from_depth` transform. That transform maps points from the depth optical frame to the color optical frame, with translation in metres. The wrist entry describes the USB camera lens. The pipeline corrects wrist lens distortion before inspection. Repeat calibration if you change a camera mount, lens setting, or capture resolution.
 
 ## Test and limits
 

@@ -140,7 +140,10 @@ def collect(station, sim):
         if sim:
             inspect_sim_pose(station)
         if len(samples) == 18:
-            return solve(samples, frame.rgb.shape[1::-1], tripods, sim)
+            entries = solve(samples, frame.rgb.shape[1::-1], tripods, sim)
+            for name in tripods:
+                entries[name]["realsense"] = station.realsense_calibration(name)
+            return entries
     raise ValueError("Too few valid simulated wrist views.")
 
 

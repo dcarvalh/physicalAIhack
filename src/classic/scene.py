@@ -119,7 +119,11 @@ def wrist_camera(asset: ET.Element, hand: ET.Element, cam: Camera) -> None:
     ET.SubElement(module, "camera", name="wrist", fovy=str(cam.fovy))
 
 
-def build(cfg: Config, board_png: bytes | None = None) -> mujoco.MjModel:
+def depth_camera_name(name: str) -> str:
+    return f"__realsense_depth_{name}"
+
+
+def build(cfg: Config, board_png: bytes | None = None, *, simulate_depth: bool = False) -> mujoco.MjModel:
     root = ET.parse(ROBOT / "so101_new_calib.xml").getroot()
     root.find("compiler").set("meshdir", str(ROBOT / "assets"))
     ET.SubElement(
@@ -215,4 +219,10 @@ def build(cfg: Config, board_png: bytes | None = None) -> mujoco.MjModel:
             xyaxes=numbers(np.r_[axes[:, 0], -axes[:, 1]]),
             fovy=str(cam.fovy),
         )
+        if simulate_depth and (streams := cfg.calibration.get(name, {}).get("realsense")):
+            color_from_depth = np.asarray(streams["color_from_depth"])
+            depth_axes = axes @ color_from_depth[:3, :3]
+            depth_xyz = cam.xyz + axes @ color_from_depth[:3, 3]
+            ET.SubElement(world, "camera", name=depth_camera_name(name), pos=numbers(depth_xyz),
+                          xyaxes=numbers(np.r_[depth_axes[:, 0], -depth_axes[:, 1]]))
     return mujoco.MjModel.from_xml_string(ET.tostring(root, encoding="unicode"), assets)

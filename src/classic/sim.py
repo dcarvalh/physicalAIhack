@@ -5,31 +5,65 @@ from collections.abc import Callable
 from types import TracebackType
 from typing import Self
 
+import cv2
 import mujoco
 import numpy as np
 
 from .calibration import body_pose
 from .config import Config
 from .perception import Frame
-from .scene import HOME, JAW_BODIES, build
+from .scene import HOME, JAW_BODIES, build, depth_camera_name
+
+RENDER_SIZE = (640, 480)
+
+
+def same_pinhole(a, b):
+    return a["size"] == b["size"] and a["intrinsics"] == b["intrinsics"]
+
+
+def resample(image, source_intrinsics, lens, interpolation):
+    src_fx, src_fy, x0, y0 = source_intrinsics
+    fx, fy, cx, cy = lens["intrinsics"]
+    sx, sy = fx / src_fx, fy / src_fy
+    warp = np.array([[sx, 0, cx - sx * x0], [0, sy, cy - sy * y0]])
+    return cv2.warpAffine(image, warp, tuple(lens["size"]), flags=interpolation)
+
+
+def align_depth(depth, depth_intrinsics, color_lens, color_from_depth):
+    """Project metric depth into the rectified color image, keeping the nearest sample."""
+    fx, fy, cx, cy = depth_intrinsics
+    row, col = np.nonzero(np.isfinite(depth) & (depth > 0))
+    z = depth[row, col]
+    points = np.column_stack(((col - cx) * z / fx, (row - cy) * z / fy, z))
+    x, y, z = (points @ color_from_depth[:3, :3].T + color_from_depth[:3, 3]).T
+    front = z > 0
+    x, y, z = x[front], y[front], z[front]
+    fx, fy, cx, cy = color_lens["intrinsics"]
+    col = np.rint(fx * x / z + cx)
+    row = np.rint(fy * y / z + cy)
+    w, h = color_lens["size"]
+    inside = (col >= 0) & (col < w) & (row >= 0) & (row < h)
+    aligned = np.full((h, w), np.inf, dtype=depth.dtype)
+    np.minimum.at(aligned, (row[inside].astype(int), col[inside].astype(int)), z[inside])
+    aligned[np.isinf(aligned)] = 0
+    return aligned
 
 
 class Sim:
     def __init__(self, cfg: Config, view: bool = False, board_png: bytes | None = None) -> None:
         self.cfg = cfg
-        self.model = build(cfg, board_png)
+        self.model = build(cfg, board_png, simulate_depth=True)
         for name, entry in cfg.calibration.items():
-            # Cover all output rays before the affine resampling in capture().
-            w, h = entry["size"]
-            fx, fy, cx, cy = entry["intrinsics"]
-            half_height = max((cx + .5) / fx * .75, (w - cx - .5) / fx * .75,
-                              (cy + .5) / fy, (h - cy - .5) / fy)
-            self.model.camera(name).fovy[:] = np.rad2deg(2 * np.arctan(half_height))
+            if streams := entry.get("realsense"):
+                self.fit_render_fov(name, streams["color"])
+                self.fit_render_fov(depth_camera_name(name), streams["depth"])
+            else:
+                self.fit_render_fov(name, entry)
         self.data = mujoco.MjData(self.model)
         self.data.qpos[:6] = HOME
         self.data.ctrl[:] = HOME
         mujoco.mj_forward(self.model, self.data)
-        self.renderer = mujoco.Renderer(self.model, height=480, width=640)
+        self.renderer = mujoco.Renderer(self.model, width=RENDER_SIZE[0], height=RENDER_SIZE[1])
         self.viewer = None
         if view:
             from mujoco import viewer
@@ -73,31 +107,58 @@ class Sim:
             self.viewer.sync()
             time.sleep(duration)
 
-    def capture(self, name: str) -> Frame:
-        self.renderer.disable_depth_rendering()
-        self.renderer.update_scene(self.data, camera=name)
-        rgb = self.renderer.render().copy()
-        depth = None
-        if name != "wrist":
+    def fit_render_fov(self, name: str, lens: dict) -> None:
+        # Cover all output rays before the affine resampling in render().
+        w, h = lens["size"]
+        fx, fy, cx, cy = lens["intrinsics"]
+        aspect = RENDER_SIZE[0] / RENDER_SIZE[1]
+        half_height = max((cx + .5) / (fx * aspect), (w - cx - .5) / (fx * aspect),
+                          (cy + .5) / fy, (h - cy - .5) / fy)
+        self.model.camera(name).fovy[:] = np.rad2deg(2 * np.arctan(half_height))
+
+    def render_intrinsics(self, name: str) -> tuple[float, float, float, float]:
+        w, h = RENDER_SIZE
+        f = h / (2 * np.tan(np.deg2rad(self.model.camera(name).fovy.item()) / 2))
+        return f, f, (w - 1) / 2, (h - 1) / 2
+
+    def realsense_calibration(self, name: str) -> dict:
+        entry = self.cfg.calibration.get(name)
+        size = entry["size"] if entry else list(RENDER_SIZE)
+        intrinsics = entry["intrinsics"] if entry else self.render_intrinsics(name)
+        return {key: dict(size=list(size), intrinsics=list(intrinsics), distortion=[0.0] * 5,
+                          distortion_model="none") for key in ("color", "depth")} | {
+            "color_from_depth": np.eye(4).tolist(),
+        }
+
+    def render(self, name: str, lens: dict | None, *, depth: bool = False) -> np.ndarray:
+        if depth:
             self.renderer.enable_depth_rendering()
-            self.renderer.update_scene(self.data, camera=name)
-            depth = self.renderer.render().copy()
+        else:
+            self.renderer.disable_depth_rendering()
+        self.renderer.update_scene(self.data, camera=name)
+        image = self.renderer.render()
+        if lens is None:
+            return image
+        return resample(image, self.render_intrinsics(name), lens,
+                        cv2.INTER_NEAREST if depth else cv2.INTER_LINEAR)
+
+    def capture(self, name: str) -> Frame:
+        entry = self.cfg.calibration.get(name)
+        if entry and (streams := entry.get("realsense")):
+            color_lens, depth_lens = streams["color"], streams["depth"]
+            rgb = self.render(name, color_lens)
+            if not same_pinhole(color_lens, entry):
+                rgb = resample(rgb, color_lens["intrinsics"], entry, cv2.INTER_LINEAR)
+            depth = self.render(depth_camera_name(name), depth_lens, depth=True)
+            color_from_depth = np.asarray(streams["color_from_depth"])
+            if not same_pinhole(depth_lens, entry) or not np.array_equal(color_from_depth, np.eye(4)):
+                depth = align_depth(depth, depth_lens["intrinsics"], entry, color_from_depth)
+        else:
+            rgb = self.render(name, entry)
+            depth = None if name == "wrist" else self.render(name, entry, depth=True)
         cam = self.data.camera(name)
         axes = cam.xmat.reshape(3, 3) @ np.diag([1.0, -1.0, -1.0])
-        h, w = rgb.shape[:2]
-        f = h / (2 * np.tan(np.deg2rad(self.model.camera(name).fovy.item()) / 2))
-        intrinsics = (f, f, (w - 1) / 2, (h - 1) / 2)
-        if entry := self.cfg.calibration.get(name):
-            import cv2
-
-            fx, fy, cx, cy = intrinsics = tuple(entry["intrinsics"])
-            # Render the rectified pinhole image used by perception.
-            warp = np.array([[fx / f, 0, cx - fx / f * (w - 1) / 2],
-                             [0, fy / f, cy - fy / f * (h - 1) / 2]])
-            size = tuple(entry["size"])
-            rgb = cv2.warpAffine(rgb, warp, size)
-            if depth is not None:
-                depth = cv2.warpAffine(depth, warp, size, flags=cv2.INTER_NEAREST)
+        intrinsics = tuple(entry["intrinsics"]) if entry else self.render_intrinsics(name)
         return Frame(rgb, depth, intrinsics, cam.xpos.copy(), axes)
 
     def contacts(self, brick: str) -> set[str]:

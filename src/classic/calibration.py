@@ -24,6 +24,26 @@ def matrix(intrinsics):
     return np.array([[fx, 0, cx], [0, fy, cy], [0, 0, 1.0]])
 
 
+def valid_transform(pose):
+    if pose.shape != (4, 4) or not np.isfinite(pose).all():
+        return False
+    r = pose[:3, :3]
+    return (np.allclose(pose[3], [0, 0, 0, 1])
+            and np.allclose(r.T @ r, np.eye(3), atol=1e-5) and np.linalg.det(r) > 0)
+
+
+def valid_lens(entry):
+    if not isinstance(entry, dict):
+        return False
+    k = np.asarray(entry.get("intrinsics"), dtype=float)
+    size = entry.get("size")
+    distortion = np.asarray(entry.get("distortion"), dtype=float)
+    return (k.shape == (4,) and np.isfinite(k).all() and min(k[:2]) > 0
+            and isinstance(size, list) and len(size) == 2
+            and all(type(x) is int and x > 0 for x in size)
+            and distortion.shape == (5,) and np.isfinite(distortion).all())
+
+
 def load_calibration(cfg, path):
     doc = json.loads(path.read_text())
     entries = doc["cameras"]
@@ -35,19 +55,17 @@ def load_calibration(cfg, path):
     for name, entry in entries.items():
         wrist = name == "wrist"
         pose = np.array(entry["parent_from_camera"], dtype=float)
-        if pose.shape != (4, 4):
-            raise ValueError(f"Expected a 4 × 4 pose for {name}.")
-        r = pose[:3, :3]
-        k = np.asarray(entry["intrinsics"])
-        size = entry["size"]
         if (entry["parent"] != ("gripper" if wrist else "base")
-                or not np.isfinite(pose).all()
-                or not np.allclose(pose[3], [0, 0, 0, 1])
-                or not np.allclose(r.T @ r, np.eye(3), atol=1e-5) or np.linalg.det(r) < 0
-                or k.shape != (4,) or not np.isfinite(k).all() or min(k[:2]) <= 0
-                or len(size) != 2 or not all(isinstance(x, int) and x > 0 for x in size)
-                or len(entry["distortion"]) != 5 or not np.isfinite(entry["distortion"]).all()):
+                or not valid_transform(pose) or not valid_lens(entry)):
             raise ValueError(f"Invalid calibration for {name}.")
+        if "realsense" in entry:
+            streams = entry["realsense"]
+            if (wrist or not isinstance(streams, dict)
+                    or not valid_transform(np.asarray(streams.get("color_from_depth"), dtype=float))
+                    or not all(valid_lens(streams.get(key))
+                               and isinstance(streams[key].get("distortion_model"), str)
+                               for key in ("color", "depth"))):
+                raise ValueError(f"Invalid RealSense calibration for {name}.")
         if not wrist:
             pose = world_base @ pose
         xyz = pose[:3, 3]

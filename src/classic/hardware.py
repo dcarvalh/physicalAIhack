@@ -10,7 +10,7 @@ from typing import Self
 import mujoco
 import numpy as np
 
-from .calibration import body_pose, matrix
+from .calibration import body_pose, matrix, transform
 from .config import Camera, Config
 from .motion import CLOSE, OPEN
 from .perception import Frame
@@ -113,6 +113,25 @@ class Hardware:
 
     def joints(self) -> np.ndarray:
         return self.units.from_driver(self.arm.get_observation())
+
+    def realsense_calibration(self, name: str) -> dict:
+        import pyrealsense2 as rs
+
+        pipe, _, _ = self.streams[name]
+        profile = pipe.get_active_profile()
+        color = profile.get_stream(rs.stream.color).as_video_stream_profile()
+        depth = profile.get_stream(rs.stream.depth).as_video_stream_profile()
+        result = {}
+        for key, stream in (("color", color), ("depth", depth)):
+            intr = stream.get_intrinsics()
+            result[key] = dict(size=[intr.width, intr.height],
+                               intrinsics=[intr.fx, intr.fy, intr.ppx, intr.ppy],
+                               distortion=list(intr.coeffs), distortion_model=str(intr.model))
+        extr = depth.get_extrinsics_to(color)
+        # librealsense returns the rotation in column-major order.
+        rotation = np.array(extr.rotation).reshape((3, 3), order="F")
+        result["color_from_depth"] = transform(rotation, extr.translation).tolist()
+        return result
 
     def gripper_in_base(self):
         self.probe.qpos[:6] = self.joints()
