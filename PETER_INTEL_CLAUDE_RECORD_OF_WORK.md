@@ -235,3 +235,8 @@
 
 ## 2026-12-05 ~13:50: handoff saved, starting the first real cycle
 - Rewrote `docs/PICK_RECORDING_HANDOFF.md` (copy `~/RESUME_PICK_RECORDING.md`) for the full cycle: decisions, tools, poses, data, Studio import API, state, next actions. Starting `record_pick.py` on the arms.
+
+## 2026-12-05 ~13:45: Demo protocol for creativity points (doc)
+- Doc: https://claude.ai/artifact/WfZ359ZmfMznoEZwbHiiFP (private to Peter). 5-minute run of show built around two judge-driven moments: judge marks a brick (PatchCore trained on good bricks only catches it) and judge pulls the brick from the gripper (EMPTY path retries). Dashboard shows heatmap, verdict, ms per step per device, mJ per brick.
+- Build list with cut-offs before the Sat 23:59 freeze: defect-kit test, EMPTY path, dashboard, per-brick report, optional digital twin, recorded backup run. Skip voice/LLM agents.
+- Based on the organisers' rubric (docs/ERH2026_SETUP.md: "beyond the baseline", "evidence, not claims") and two hackathon-judge write-ups; no public creativity scoring from Junction exists.
