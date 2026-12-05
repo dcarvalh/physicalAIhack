@@ -76,6 +76,13 @@ def _checkpoints(run_name: str) -> list[str]:
     return sorted((n for n in names if n.isdigit()), key=int)
 
 
+def _exists_file(path: str) -> bool:
+    try:
+        return any(e.type == modal.volume.FileEntryType.FILE for e in runs_vol.listdir(path))
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _exists(vol: modal.Volume, path: str) -> bool:
     try:
         return len(vol.listdir(path)) > 0
@@ -163,8 +170,15 @@ def fetch(run_name: str, step: str = "", out_root: str = "~/vla-runs"):
         sys.exit(f"no checkpoints in {base}")
     step = step or ckpts[-1]
     src = f"{base}/checkpoints/{step}/pretrained_model"
-    files = [f"{base}/vla_meta.json"] + [x.path for x in runs_vol.listdir(src, recursive=True)
-                                         if x.type == modal.volume.FileEntryType.FILE]
+    files = [x.path for x in runs_vol.listdir(src, recursive=True) if x.type == modal.volume.FileEntryType.FILE]
+    # vla_meta.json is written into the run dir only when training ends; a stopped run only has
+    # the copy written at launch, /<run>.vla_meta.json.
+    meta_src = f"{base}/vla_meta.json" if _exists_file(f"{base}/vla_meta.json") else f"{base}.vla_meta.json"
+    out.mkdir(parents=True, exist_ok=True)
+    with open(out / "vla_meta.json", "wb") as fh:
+        for chunk in runs_vol.read_file(meta_src.lstrip("/")):
+            fh.write(chunk)
+    print(f"{out / 'vla_meta.json'} (from {meta_src})")
     for f in files:
         rel = f.lstrip("/")[len(run_name) + 1:]
         dst = out / rel
