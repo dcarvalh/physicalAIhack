@@ -92,7 +92,10 @@ class Arm:
     def state(self, fresh: bool = True) -> np.ndarray:
         if fresh:
             self.obs = self.robot.get_observation()
-        return np.array([self.obs[f"{j}.pos"] for j in JOINTS], dtype=float)
+        q = np.array([self.obs[f"{j}.pos"] for j in JOINTS], dtype=float)
+        if fresh:
+            emit("joints", dict(zip(JOINTS, q.tolist())))  # 3D twin on the dashboard (throttled to 10 Hz)
+        return q
 
     def send(self, pose) -> None:
         if STOP_FILE.exists():

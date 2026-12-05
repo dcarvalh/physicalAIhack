@@ -57,21 +57,32 @@ footer .chip{color:var(--ink3);font-size:12px}
 
 .cam{position:relative;flex:1;border-radius:4px;overflow:hidden;background:#111;min-height:300px}
 .cam img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.cam.mock img{transform:scale(1.22);transform-origin:52% 46%}
-.cam .hud{position:absolute;left:12px;top:12px;display:flex;gap:6px}
+.cam .hud{position:absolute;left:12px;top:12px;display:flex;gap:6px;z-index:4}
 .cam .hud .pill{background:#fff;color:var(--ink);border-radius:3px}
 .cam .rec .dot{background:var(--bad)}
 .cam .corner{display:none}
-.cam .bottom{position:absolute;left:12px;bottom:12px;right:12px;display:flex;align-items:flex-end;gap:10px}
+.cam .bottom{position:absolute;left:12px;bottom:12px;display:flex;align-items:flex-end;gap:10px;z-index:4}
 .cam .now{background:#fff;padding:8px 12px;border-radius:3px;font-size:18px;font-weight:600;color:var(--blue-dk);border-left:4px solid var(--blue)}
 .cam .now small{display:block;font-size:12px;color:var(--ink2);font-weight:400}
 .cam .bottom .eng{background:#fff}
 .cam .bottom .eng.NPU{background:var(--blue)}
-.pip{position:absolute;right:12px;bottom:12px;width:30%;aspect-ratio:4/3;background:#222;border:2px solid #fff;border-radius:3px;overflow:hidden;cursor:zoom-in;transition:width .25s ease;box-shadow:0 2px 10px rgba(0,0,0,.25)}
-.pip.big{width:62%;cursor:zoom-out}
-.pip img,.pip video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.piplbl{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;gap:8px;padding:4px 7px;background:rgba(255,255,255,.94);font-size:11.5px;color:var(--ink);font-weight:500}
-.piplbl span:last-child{color:var(--ink3);font-weight:400}
+.layer{position:absolute;overflow:hidden;background:#111;transition:all .3s ease}
+.layer img,.layer video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.layer .twin3d{position:absolute;inset:0}.layer .twin3d canvas{width:100%;height:100%;display:block}
+#Ltwin{background:#eef1f5}
+.L-main{inset:0;z-index:1}
+.L-pip{right:12px;bottom:12px;width:27%;aspect-ratio:4/3;z-index:3;border:2px solid #fff;border-radius:3px;box-shadow:0 2px 12px rgba(0,0,0,.25);cursor:pointer}
+.L-off{display:none}
+.tag2{position:absolute;left:0;top:0;z-index:2;background:rgba(255,255,255,.94);color:var(--ink);font-size:11.5px;font-weight:500;padding:4px 8px;border-bottom-right-radius:3px;pointer-events:none}
+.L-main .tag2{left:auto;right:0;border-radius:0 0 0 3px}
+.twinhint{position:absolute;right:8px;bottom:6px;font-size:11px;color:var(--ink3);pointer-events:none}
+.L-pip .twinhint{display:none}
+.L-main.cammain img{}
+.cam.mock #Lcam img{transform:scale(1.22);transform-origin:52% 46%}
+.seg{margin-left:auto;display:flex;border:1px solid var(--line2);border-radius:4px;overflow:hidden}
+.seg button{background:#fff;border:0;border-left:1px solid var(--line2);padding:4px 11px;font:500 12px var(--font);color:var(--ink2);cursor:pointer}
+.seg button:first-child{border-left:0}
+.seg button.on{background:var(--blue);color:#fff}
 .cam .bottom{right:auto}
 .cam .empty{position:absolute;inset:0;display:grid;place-items:center;color:#aab4c0;font-size:13px}
 
@@ -193,15 +204,16 @@ footer .stackline{display:flex;gap:14px}
 
   <section class="grid">
     <div class="panel">
-      <div class="ph"><h2>Live camera</h2><span class="tag" id="camTag">Inspection camera, RealSense D415</span></div>
+      <div class="ph"><h2 id="viewTitle">Live camera</h2>
+        <div class="seg" id="seg"><button data-m="camera" class="on">Camera</button><button data-m="twin">3D twin</button><button data-m="isaac">Isaac Sim</button></div></div>
       <div class="cam" id="cam">
-        <img id="camImg" alt="">
-        <div class="empty" id="camEmpty">No frame yet: call dashboard.emit.frame() from the sort loop</div>
+        <div class="layer L-main" id="Lcam"><img id="camImg" alt=""><div class="empty" id="camEmpty">No frame yet: the sort loop sends frames with dashboard.emit.frame()</div>
+          <div class="tag2">Inspection camera · RealSense D415</div></div>
+        <div class="layer L-pip" id="Ltwin"><div class="tag2">3D twin · <span id="twinSrc">loading</span></div><div class="twinhint">drag to orbit</div></div>
+        <div class="layer L-off" id="Lsim"><img id="simImg" alt=""><video id="simVid" muted loop autoplay playsinline></video>
+          <div class="tag2">Isaac Sim 6.2 · <span id="simKind"></span></div></div>
         <div class="hud"><span class="pill rec"><span class="dot"></span>Live</span><span class="pill" id="camBrick">brick –</span></div>
-        <div class="pip" id="pip" title="Click to enlarge"><img id="simImg" alt=""><video id="simVid" muted loop autoplay playsinline></video>
-          <div class="piplbl"><span>Isaac Sim twin</span><span id="simKind"></span></div></div>
-        <span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span>
-        <div class="bottom"><div class="now" id="camState">–<small id="camStateTxt">&nbsp;</small></div><div class="spacer"></div><span id="camEng" class="eng CPU">CPU</span></div>
+        <div class="bottom"><div class="now" id="camState">–<small id="camStateTxt">&nbsp;</small></div><span id="camEng" class="eng CPU">CPU</span></div>
       </div>
     </div>
 
@@ -275,6 +287,8 @@ footer .stackline{display:flex;gap:14px}
 </div>
 <div class="tip" id="tip"></div>
 
+<script type="importmap">{"imports":{"three":"./assets/vendor/three.module.min.js"}}</script>
+<script type="module" src="assets/twin.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const ICON = {
@@ -514,20 +528,18 @@ function render(s){
   src.className = 'pill' + (s.source==='mock' ? ' mock' : '');
   $('srcTxt').textContent = s.source==='mock' ? 'Mock data' : 'Live from robot';
   const d = new Date(s.now*1000); $('clock').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-  renderSM(s); renderCam(s); renderSim(s); renderInspection(s); renderKPIs(s); renderDevices(s); renderTelemetry(s);
+  renderSM(s); renderCam(s); renderSim(s); if(window.twin) window.twin.update(s); renderInspection(s); renderKPIs(s); renderDevices(s); renderTelemetry(s);
   scoreChart($('scores'), s.scores||[]); renderPlates(s);
 }
 
 
 /* ---------- Isaac Sim twin (picture in picture) ---------- */
-$('pip').onclick = () => $('pip').classList.toggle('big');
 let simShown = '', simFailed = new Set();
 function renderSim(s){
   let url = s.sim_url, kind = s.sim_kind || 'placeholder';
   if(url && simFailed.has(url)){ url = 'assets/isaac_overhead_mock.jpg'; kind = 'placeholder'; }
-  $('pip').style.display = url ? '' : 'none';
   if(!url) return;
-  $('simKind').textContent = {frame:'live', video:'recorded episode', placeholder:'reference render'}[kind] || '';
+  $('simKind').textContent = {frame:'live render', video:'recorded episode', placeholder:'reference render (older sim look)'}[kind] || '';
   const vid = $('simVid'), img = $('simImg');
   if(kind === 'video'){
     img.style.display='none'; vid.style.display='';
@@ -538,6 +550,26 @@ function renderSim(s){
     else if(simShown !== url){ simShown = url; img.src = url; }
   }
 }
+
+
+/* ---------- view modes: camera / 3D twin / Isaac Sim, the other one picture-in-picture ---------- */
+let viewMode = 'camera';
+const LAYOUT = {camera:{main:'Lcam', pip:'Ltwin'}, twin:{main:'Ltwin', pip:'Lcam'}, isaac:{main:'Lsim', pip:'Ltwin'}};
+const TITLE = {camera:'Live camera', twin:'3D digital twin', isaac:'Isaac Sim'};
+function setView(m){
+  viewMode = m; const L = LAYOUT[m];
+  for(const id of ['Lcam','Ltwin','Lsim']) $(id).className = 'layer ' + (id===L.main?'L-main':id===L.pip?'L-pip':'L-off');
+  document.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on', b.dataset.m===m));
+  $('viewTitle').textContent = TITLE[m];
+}
+document.querySelectorAll('#seg button').forEach(b=>b.onclick=()=>setView(b.dataset.m));
+for(const id of ['Lcam','Ltwin','Lsim']) $(id).addEventListener('click', e => {
+  if(!$(id).classList.contains('L-pip')) return;
+  e.stopPropagation();
+  setView(id==='Ltwin' ? 'twin' : id==='Lsim' ? 'isaac' : (viewMode==='twin' ? 'camera' : 'camera'));
+});
+function mountTwin(){ if(window.twin && !$('Ltwin').contains(window.twin.el)) $('Ltwin').prepend(window.twin.el); }
+window.addEventListener('twin-ready', mountTwin); mountTwin();
 
 /* ---------- static mode: the same mock session, in the browser (GitHub Pages, file://) ---------- */
 function rng(seed){ return () => { seed = (seed*1664525 + 1013904223) % 4294967296; return seed/4294967296; }; }

@@ -21,6 +21,16 @@ changing the page: `python src/dashboard/build_static.py`, then commit `docs/das
 GitHub Pages (repo owner, once): Settings → Pages → Deploy from a branch → `main`, `/docs`.
 Then it lives at https://dcarvalh.github.io/physicalAIhack/dashboard/.
 
+## 3D twin
+
+The camera panel switches between **Camera**, **3D twin** and **Isaac Sim**; the other view sits picture-in-picture
+(click it to swap). The 3D twin is the SO-101 MuJoCo model (`src/classic/assets/so101`, packed by `build_twin.py`
+into `assets/so101/`, 1.7 MB) drawn with three.js (vendored in `assets/vendor/`, MIT), so it works offline.
+It mirrors `runs/dashboard/joints.json`, written by `emit.joints(robot.get_observation())` (sort_cycle.py does this
+in `Arm.state()`). Without a joint feed it animates the poses in `src/vla/poses.json` from the current state
+("pose from state" / "mock poses"). Plates sit where the real place poses put the gripper.
+Joint angles map LeRobot normalized units onto the model's joint ranges: close, not calibrated per arm.
+
 ## Isaac Sim twin
 
 The camera panel has a picture-in-picture of the Isaac Sim station (click it to enlarge). It shows, in order:
@@ -35,6 +45,7 @@ The camera panel has a picture-in-picture of the Isaac Sim station (click it to 
 |---|---|---|
 | Control loop, cycle time, recoveries, plates, accuracy | `runs/dashboard/events.jsonl` | `dashboard.emit.state()` / `brick()` from the sort loop |
 | Live camera | `runs/dashboard/live.jpg` | `dashboard.emit.frame(jpeg_bytes)` |
+| 3D twin | `runs/dashboard/joints.json` | `dashboard.emit.joints()` |
 | Isaac Sim twin | `runs/dashboard/sim.jpg`, else `docs/videos/isaac*.mp4` | `dashboard.emit.sim_frame()`, `sim_video.py` |
 | Inspection verdict, heatmap, score chart, latency | `runs/inspect/decisions.jsonl` + heatmap JPEGs | `vision.inspector` (already logs every decision) |
 | Package power, temperature, NPU / iGPU busy, energy per brick | newest `runs/telemetry-*.csv` | OpenVINO `telemetry.py` |

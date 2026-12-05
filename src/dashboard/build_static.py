@@ -14,6 +14,5 @@ OUT = HERE.parents[1] / "docs" / "dashboard"
 if __name__ == "__main__":
     (OUT / "assets").mkdir(parents=True, exist_ok=True)
     shutil.copy2(HERE / "index.html", OUT / "index.html")
-    for f in (HERE / "assets").iterdir():
-        shutil.copy2(f, OUT / "assets" / f.name)
+    shutil.copytree(HERE / "assets", OUT / "assets", dirs_exist_ok=True)
     print(f"-> {OUT}")

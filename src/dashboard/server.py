@@ -61,6 +61,13 @@ def jsonl(path: Path, limit: int = 2000) -> list[dict]:
     return out
 
 
+def read_json(path: Path):
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+
+
 def newest(pattern: str) -> Path | None:
     files = glob.glob(str(RUNS / pattern))
     return Path(max(files, key=lambda f: Path(f).stat().st_mtime)) if files else None
@@ -183,6 +190,7 @@ class Live:
             "bricks": bricks[-200:],
             "log": [e.get("text") for e in events if e.get("type") == "log"][-8:],
             "camera_url": "/runs/dashboard/live.jpg" if live_jpg.exists() else None,
+            "joints": read_json(RUNS / "dashboard/joints.json"),
             **sim_source(),
         }
 

@@ -288,3 +288,9 @@
 - Policies need no Mac work: Studio's Modal jobs export OpenVINO to the laptop; sort_cycle.py loads the export folder directly.
 - New docs/OPENVINO_MAC_TO_LAPTOP.md (Mac PatchCore/YOLO steps, version pinning, laptop NPU check + recalibrate + bench) and src/vision/check_ir.py (static 1x3x256x256, FP16, IR version vs laptop, one inference; tested on a stand-in IR with OpenVINO 2026.5 only).
 - Open: laptop OpenVINO/Anomalib versions not known yet; nothing run on a real PatchCore IR.
+
+## 2026-12-05 ~19:45 CET: 3D digital twin in the dashboard
+- Camera panel now switches Camera / 3D twin / Isaac Sim (other view picture-in-picture). 3D twin = SO-101 MuJoCo model (so101_new_calib.xml) decimated and packed by new `src/dashboard/build_twin.py` (1.7 MB), drawn with vendored three.js r170 (offline), white arm, plates placed by FK of poses.json place poses, inspection camera, brick in gripper while carrying.
+- Live joints: new `emit.joints()` → runs/dashboard/joints.json; added one call in `src/vla/sort_cycle.py` Arm.state() (Mike's file, told him). Without a feed it animates poses.json by state. Mapping normalized → model joint range is approximate.
+- Static GitHub copy (docs/dashboard) includes it. Checked headless (SwiftShader WebGL): no errors, renders in mock, Pages-style static and live-joint modes.
+- Review notes: sort_cycle's emit.brick has no truth → accuracy tile stays empty unless truth is passed; Isaac view still the old reference render; energy per brick needs telemetry.py running.
