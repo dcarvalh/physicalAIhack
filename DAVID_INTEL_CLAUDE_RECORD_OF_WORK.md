@@ -130,3 +130,10 @@ The judges no longer keep episodes silently. When a pick or place ends by itself
 - `studio_run_model.py` takes the model id from env `MODEL` (default still place cee317ce).
 - Arm run 19:05 (10 s, 30 Hz, openvino iGPU, guard passed: follower 5B8E in owner process, leader 5C93 in main): **grasped and lifted a brick** (observed at the arm). End joints pan -30.7, lift -21.3, elbow 18.8, wrist_flex 53.6, roll -53.9, gripper 18.2 (holding range 14-26). Session closed with STOP; Studio's follower keeps torque on disconnect, so the arm held the brick.
 - 19:10: brick released with `gripper.py 50` (gripper 18.2 → 49.3, arm joints held at the pick end pose). Pick work merged to main at the user's request.
+
+## 2026-12-05 ~19:21: FIRST FULL SORT CYCLE on the arm (sort_master.py → sort_cycle.py), 1 brick
+- Run: `python3 src/vla/sort_master.py --real --bricks 1` from the main checkout. Checks 12/12, cameras locked, side D415 PICK_LOCK (exp 200 / gain 48 / WB 3800). Models loaded on the iGPU: place 7.2 s, pick 7.5 s.
+- PICK (SmolVLA 8a4d0568, "pick up a brick"): done in 9.74 s, PickJudge "lifted and still", 11 chunks, 101 ms per prediction.
+- INSPECT (4 views, crop [470,75,440,440], PatchCore NPU, per-view threshold 0.96): roll -98 good 0.000, -33 good 0.000, **+33 bad 1.000**, +98 good 0.185; brick in the crop in all 4. Worst view decides → BAD → blue plate.
+- PLACE (SmolVLA cee317ce, "place the brick on the blue plate"): released in 5.07 s, 6 chunks, 102.5 ms. Whole cycle 41.0 s. Arm back at start, torque on.
+- **The BAD verdict was a false defect**: the view-3 heatmap's hot spot is on the gripper finger / background at the top right, not on the brick (runs/sort/1205-1921/b001_v02_bad_1.000.jpg). Scores are clipped to 0/1, so one off view flips the verdict. Next: check training views near roll +33, mask the gripper out of the crop or tighten the crop, or need 2 bad views.
