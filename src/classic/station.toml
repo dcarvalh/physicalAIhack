@@ -34,10 +34,10 @@ target = [0.25, -0.015, 0.084]
 up = [0, 0, 1]
 fovy = 42.5
 
-# Wrist coordinates use the SO-101 gripper body frame.
+# Lens front and optical axis from the upstream wrist camera mesh and URDF, in gripper coordinates.
 [cameras.wrist]
-xyz = [0.03, 0, -0.05]
-target = [0, 0, -0.14]
+xyz = [0.0025001, 0.0622953, -0.0172314]
+target = [0.0024992, 0.0199183, -0.1078084]
 up = [0, 1, 0]
 fovy = 60
 

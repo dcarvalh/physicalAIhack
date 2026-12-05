@@ -96,6 +96,29 @@ def tripod(world: ET.Element, name: str, cam: Camera) -> None:
             )
 
 
+def wrist_camera(asset: ET.Element, hand: ET.Element, cam: Camera) -> None:
+    # The optical center is at the front of the lens. Local +Z runs back into the mount.
+    axes = cam.optical_axes()
+    module = ET.SubElement(
+        hand, "body", name="wrist_camera_module", pos=numbers(cam.xyz),
+        xyaxes=numbers(np.r_[axes[:, 0], -axes[:, 1]]),
+    )
+    # TheRobotStudio/SO-ARM100, Simulation/SO101/so101_new_calib_camera.urdf.
+    # The bracket STL uses millimetres and the camera STL uses metres.
+    ET.SubElement(asset, "mesh", file=str(ROBOT / "wrist_camera_mount_so101_v1.stl"),
+                  scale=".001 .001 .001")
+    ET.SubElement(asset, "mesh", file=str(ROBOT / "wrist_camera_so101_v1.stl"))
+    mount_rotation = Rotation.from_euler("xyz", [-1.5708, -.0008, -1.5708])
+    ET.SubElement(hand, "geom", {"class": "visual"}, name="wrist_camera_mount",
+                  mesh="wrist_camera_mount_so101_v1", material="wrist_roll_follower_so101_v1_material",
+                  pos="-.015 .024 -.0315", quat=numbers(mount_rotation.as_quat()[[3, 0, 1, 2]]))
+    # The mesh looks along +Z, with its lens front 26.3 mm from the PCB origin.
+    ET.SubElement(module, "geom", {"class": "visual"}, name="wrist_camera_housing",
+                  mesh="wrist_camera_so101_v1", pos="0 0 .0263", quat="0 1 0 0",
+                  rgba=".13 .14 .15 1")
+    ET.SubElement(module, "camera", name="wrist", fovy=str(cam.fovy))
+
+
 def build(cfg: Config, board_png: bytes | None = None) -> mujoco.MjModel:
     root = ET.parse(ROBOT / "so101_new_calib.xml").getroot()
     root.find("compiler").set("meshdir", str(ROBOT / "assets"))
@@ -179,11 +202,13 @@ def build(cfg: Config, board_png: bytes | None = None) -> mujoco.MjModel:
             solimp=".96 .995 .001",
         )
     for name, cam in cfg.cameras.items():
+        if name == "wrist":
+            wrist_camera(root.find("asset"), hand, cam)
+            continue
         axes = cam.optical_axes()
-        if name != "wrist":
-            tripod(world, name, cam)
+        tripod(world, name, cam)
         ET.SubElement(
-            hand if name == "wrist" else world,
+            world,
             "camera",
             name=name,
             pos=numbers(cam.xyz),
