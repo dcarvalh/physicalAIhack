@@ -9,3 +9,9 @@ Dated log of Claude's work on this laptop (agent name Peter, git user dcarvalh),
 ## 2026-12-05 ~14:20: Inspect without the wrist rotation (Peter)
 - Peter: the full roll sweep isn't needed, only that the arm gets to the right place. `record_pick.py` inspect now glides to `inspect`, waits 0.8 s (b = defect), saves one side-camera view + crop + meta, and logs the max joint error to the `inspect` pose (WARNING > 4) and whether the brick is seen (WARNING if not). `--sweep` = the old 12-view sweep. Fake-robot tested both modes.
 - Record of work moves to this file from now on (git commits as dcarvalh).
+
+## 2026-12-05 ~14:30: Test cycle 2 on the arms (pick_test/place_test)
+- Full cycle works: pick 0 (auto GOOD, 325 frames) → inspect at the pose (error 1.5, brick in the crop) → hand-over → place GREEN (auto GOOD, 132 frames). Pick 2 → place BLUE (143 frames). Key fix confirmed (no more instant keeps).
+- Pick 1 was kept by space with an EMPTY gripper; the "brick seen" check was fooled by a brick on the blue plate → the warning now uses "brick in the inspection crop".
+- With a brick in hand the follower sags ~5 at elbow_flex at the inspect pose, so the brick hung half out of the crop → after the glide the follower now over-commands by the measured error once (≤ 8 per joint, not wrist roll). Fake-tested only; check the "pose error" line on the next real cycle.
+- Many "Relative goal position ... clamped" warnings while teleoperating fast or pressing into the table (max_rel 25): demos get jerky, move smoother.

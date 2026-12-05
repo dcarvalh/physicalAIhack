@@ -58,6 +58,7 @@ CROP_X, CROP_Y, CROP_S = POSES["inspection_crop_xywh_1280x720"][:3]
 RAISE = 12.0          # shoulder_lift units: lift the brick clear of the table before gliding
 GRIP_SQUEEZE = 5.0    # carry: command this much below where the gripper stopped on the brick
 MAX_SPEED = 60.0      # normalized units per second for scripted glides
+SAG_MAX = 8.0       # max per-joint over-command to cancel gravity sag at the inspect pose
 KEY_GRACE_S = 1.0     # space/Enter ignored this long after an episode starts (a held or repeated GO key kept
                       # the first real place episode after 6 frames, 5 Dec 14:12)
 
@@ -257,6 +258,13 @@ def inspect(robot, show, out: Path, episode: int, grip_cmd: float, sweep: bool =
     insp = INSPECT.copy()
     insp[5] = grip
     sc.glide(insp, "to inspect", min_s=2.0)
+    sc.wait(0.3, "to inspect")
+    # Gravity sag (elbow ~5 under a brick, 5 Dec): command past the target by the measured error, once.
+    sag = np.clip(INSPECT[:5] - read_state(robot)[:5], -SAG_MAX, SAG_MAX)
+    sag[4] = 0.0   # wrist roll doesn't sag
+    if np.abs(sag).max() > 1.5:
+        insp[:5] = INSPECT[:5] + sag
+        sc.glide(insp, "to inspect (sag fix)")
     ep_dir = out / f"ep_{episode:06d}"
     ep_dir.mkdir(parents=True, exist_ok=True)
     views = []
@@ -284,8 +292,8 @@ def inspect(robot, show, out: Path, episode: int, grip_cmd: float, sweep: bool =
           f"pose error max {err.max():.1f} ({JOINTS[int(err.argmax())]}); label {sc.label} -> {ep_dir}", flush=True)
     if err.max() > 4.0:
         print(f"WARNING: follower {err.max():.1f} off the inspect pose at {JOINTS[int(err.argmax())]}", flush=True)
-    if not seen:
-        print("WARNING: no brick seen at the inspect pose (dropped? empty gripper?)", flush=True)
+    if not in_crop:   # a brick lying on a plate is "seen" too: only one in the crop is in the gripper
+        print("WARNING: no brick in the inspection crop: empty gripper / dropped? (d = discard the place)", flush=True)
     return sc.cmd.copy(), sc.label
 
 
