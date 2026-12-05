@@ -125,3 +125,12 @@
 - Fitted joint zero offsets (lift +7.0, elbow -5.3 deg incl. gravity sag) -> board agreement 7.1 mm, wrist 0.18 px.
 - Base-frame camera positions: overview (0.509, 0.024, 0.424), inspection (0.280, 0.279, 0.103), wrist (-0.003, 0.052, -0.060) from the gripper.
 - Files + scripts + raw views in calibrations/station/ (README explains use and re-running).
+
+## 2026-12-05 06:45 — Camera check, colour fix (parked), switch to VLAs, Studio datasets
+- Cameras: all three open (both D415s on USB 3.2, depth ~84% overhead / ~58% inspection; wrist USB2.0_CAM1 sharp, not overexposed). Studio finds cameras by serial, so changed /dev/video numbers don't matter. Overhead sees the taped brick area, the green and blue plates (the lilac plate is outside its view).
+- Real table: Duplo 2x2 bricks pink, red, orange, yellow (several per colour). Plates: green = good, blue = bad (Peter). Tape rectangle marks the brick area; keep it.
+- Classic colour matching (brightness-removed RGB) mixed up orange/red and pink/white table. Fix = hue + minimum saturation, per-item `hue_tol_deg` / `min_saturation`: on a real overhead frame 7/7 bricks and both plates found, no overlap; 18 classic tests pass. Parked on branch `peter/hue-colour-mask` (pushed, not merged) because Peter switched to VLAs.
+- Plan (Peter): VLA-based, two models. **present** (pick a brick, hold it at the inspection camera; candidate ACT, fast) and **place** (VLA, instruction picks the plate). Rotate-and-inspect between them is a script + Anomalib, no demos.
+- Created Studio datasets in project EWBN #3 / env "Brick sorting station": `present` (task `pick up a brick and present it to the camera`) and `place` (tasks `place the brick on the green plate` / `place the brick on the blue plate`, set per episode). Use these exact texts; a typo can be fixed with the episode Edit-task pencil.
+- Research (Ricotta Pi, 2nd at Junction 2026): identical prompt wording matters most; ~60/20/20 present/place split; lock camera exposure/white balance; feed 2 cameras to the policy; Pi0.5 ~105 ms/chunk on iGPU.
+- Still to do: Modal (`modal setup` as user intel, restart backend, Settings → Training Targets → Deploy and connect), HF token (Settings → General), gated licences for Pi0.5 (`lerobot/pi05_base`, `google/paligemma-3b-pt-224`). Studio's Run model offers CPU/iGPU only; NPU via OpenVINO PhysicalAI outside Studio.
