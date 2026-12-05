@@ -42,9 +42,9 @@ Preprocessing steps:
 
 ## 2. Train on Modal
 ```
-$M run --detach src/vla/modal_train.py --policy smolvla --dataset present_v1     # L40S, 10k steps, bs 64
-$M run --detach src/vla/modal_train.py --policy pi05    --dataset present_v1     # H100, 3k steps, bs 32
-$M run --detach src/vla/modal_train.py --policy act     --dataset present_v1     # L40S, 20k steps, bs 32
+$M run --detach src/vla/modal_train.py::main --policy smolvla --dataset present_v1     # L40S, 10k steps, bs 64
+$M run --detach src/vla/modal_train.py::main --policy pi05    --dataset present_v1     # H100, 3k steps, bs 32
+$M run --detach src/vla/modal_train.py::main --policy act     --dataset present_v1     # L40S, 20k steps, bs 32
 ```
 The dataset is uploaded to the Modal volume `vla-data` the first time (`--reupload` to replace it). Runs go to
 volume `vla-runs/<policy>_<dataset>_<MMDD-HHMM>`; base weights are cached in volume `vla-hf-cache`.

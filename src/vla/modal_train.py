@@ -7,9 +7,9 @@ One-time:
 
 Train (uploads ~/vla-data/<dataset> to the 'vla-data' volume on first use):
   M="uvx --from modal>=1.6.3,<2 modal"
-  $M run --detach src/vla/modal_train.py --policy smolvla --dataset present_v1
-  $M run --detach src/vla/modal_train.py --policy pi05 --dataset present_v1 --steps 3000
-  $M run --detach src/vla/modal_train.py --policy act --dataset present_v1
+  $M run --detach src/vla/modal_train.py::main --policy smolvla --dataset present_v1
+  $M run --detach src/vla/modal_train.py::main --policy pi05 --dataset present_v1 --steps 3000
+  $M run --detach src/vla/modal_train.py::main --policy act --dataset present_v1
 Options: --steps --batch-size --gpu --run-name --extra "--policy.x=y ..." --reupload --resume --no-augment
 
 Progress / results:
