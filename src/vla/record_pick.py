@@ -76,9 +76,9 @@ RAISE = 12.0          # shoulder_lift units: lift the brick clear of the table b
 GRIP_SQUEEZE = 5.0    # carry: command this much below where the gripper stopped on the brick
 MAX_SPEED = 60.0      # normalized units per second for scripted glides
 SAG_MAX = 8.0       # max per-joint over-command to cancel gravity sag at the inspect pose
-KEY_GRACE_S = 1.0
-KEEP_DELAY_S = 3.0   # after a judge GOOD: d / r within this time = bad, else kept     # space/Enter ignored this long after an episode starts (a held or repeated GO key kept
+KEY_GRACE_S = 1.0     # space/Enter ignored this long after an episode starts (a held or repeated GO key kept
                       # the first real place episode after 6 frames, 5 Dec 14:12)
+KEEP_DELAY_S = 3.0    # after a judge GOOD: d / r within this time = bad, else kept
 
 
 def features(size):
