@@ -195,3 +195,10 @@
   - Duration 7.5–27.8 s, and the gripper opens only to ~22–35 in many episodes.
   - Scenes have 3–7 bricks; the rollout tests used 1–2.
 - Recording guidance: home pose before every episode (`move_to_start.py`), one fixed present pose and roll, open the gripper wide, decisive single pass, vary only brick position/colour; also test on scenes like the training ones. Hold out 2–3 episodes for replay to measure generalization.
+
+## 2026-12-05 ~11:30–12:15: inspection pose found, pick recorder with scripted reset (branch worktree-sort-data-diagnosis)
+- Decided with Peter: the policy learns only "pick up a brick" (ends lifted, held still); the move to the inspection camera is a scripted glide to a fixed pose. Recordings must end up in Studio (import).
+- `src/vla/inspect_pose.py` (teleop probe) → inspection pose in `src/vla/poses.json`: brick ~16 cm from the inspection D415, inside a plain-wall crop (420,30,440), 190–230 px through a roll sweep −98..−4. Peter wants it a bit closer next time.
+- `src/vla/record_pick.py`: both arms glide to the leader's folded rest pose before each episode (a raised home made the leader drop), teleop, automatic keep when the gripper closes on a brick + lift + 1 s still (checked offline on the test episodes), unrecorded put-back phase, 1280x720 storage like Studio.
+- Leader torque was found ON at ~11:30 (cause unknown) and switched off.
+- Stopped at Peter's request before the first real episode. Full handoff: `docs/PICK_RECORDING_HANDOFF.md`.

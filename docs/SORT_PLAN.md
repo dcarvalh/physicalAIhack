@@ -4,7 +4,7 @@ Peter's plan, 5 Dec 2026. Visual version of the control loop: https://claude.ai/
 
 ## Status (5 Dec, ~11:30)
 
-Nothing runs end to end yet. The policies are the main blocker.
+Nothing runs end to end yet. The policies are the main blocker. Re-recording in progress: see `docs/PICK_RECORDING_HANDOFF.md`.
 
 | Part | Status |
 |---|---|
