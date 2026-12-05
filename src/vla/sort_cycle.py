@@ -181,6 +181,27 @@ class Policy:
         return a, (time.perf_counter() - t) * 1e3
 
 
+class EventEnd:
+    """--end-on-event: wraps PickJudge/PlaceJudge and ends the phase once the judge has reported the event
+    ("lifted: ..." / "released: ...") for `ticks` ticks in a row, without waiting for its 1 s of stillness.
+    The model keeps the arm moving a little after the lift/release, so the stillness rule timed out after the job
+    was already done (SORT_PLAN priority 3). Stillness still ends the phase if it comes first."""
+
+    def __init__(self, judge, prefix: str, ticks: int):
+        self.judge, self.prefix, self.ticks, self.n = judge, prefix, max(1, ticks), 0
+
+    def update(self, state: np.ndarray) -> tuple[str, bool]:
+        status, done = self.judge.update(state)
+        self.n = self.n + 1 if status.startswith(self.prefix) else 0
+        if not done and self.n >= self.ticks:
+            return f"{status} -> ended on event after {self.n} ticks", True
+        return status, done
+
+
+def judged(judge, prefix: str, args):
+    return EventEnd(judge, prefix, round(args.event_s * FPS)) if args.end_on_event else judge
+
+
 def run_model(arm: Arm, pol: Policy, task: str, judge, timeout_s: float, exec_steps: int,
               async_lead: int = 0) -> tuple[bool, dict]:
     """Predict a chunk, run its first exec_steps actions at 30 Hz, repeat until the judge says done or timeout.
@@ -344,7 +365,7 @@ def pick_or_hand(arm: Arm, pick: Policy | None, args, n: int) -> tuple[bool, dic
         return True, {"task": "hand", "s": 0.0}
     arm.glide(START, min_s=3.0)
     arm.hold(0.5)
-    return run_model(arm, pick, args.pick_task, PickJudge(), args.pick_timeout, args.exec_steps,
+    return run_model(arm, pick, args.pick_task, judged(PickJudge(), "lifted", args), args.pick_timeout, args.exec_steps,
                      args.async_lead if args.async_chunks else 0)
 
 
@@ -389,7 +410,7 @@ def cycle(arm, side, inspector, pick, place, args, n: int, out: Path, log) -> No
     rec["place_start_error"] = round(arm.settle(target), 2)
 
     emit("state", "PLACE", brick=n)
-    ok, rec["place"] = run_model(arm, place, task, PlaceJudge(), args.place_timeout, args.exec_steps,
+    ok, rec["place"] = run_model(arm, place, task, judged(PlaceJudge(), "released", args), args.place_timeout, args.exec_steps,
                                  args.async_lead if args.async_chunks else 0)
 
     emit("state", "RETURN", brick=n)
@@ -428,6 +449,10 @@ def main() -> None:
                     help="predict the next chunk while the arm moves (no pause per chunk); default off")
     ap.add_argument("--async-lead", type=int, default=5,
                     help="with --async-chunks: start the next prediction this many 30 Hz ticks early (5 = 167 ms)")
+    ap.add_argument("--end-on-event", action="store_true",
+                    help="end the pick once the judge says 'lifted' and the place once 'released' (for --event-s), "
+                         "instead of waiting for 1 s of stillness")
+    ap.add_argument("--event-s", type=float, default=0.3, help="with --end-on-event: how long the event must hold")
     ap.add_argument("--exec-steps", type=int, default=25, help="actions run from each 50-action chunk")
     ap.add_argument("--pick-timeout", type=float, default=40.0)
     ap.add_argument("--place-timeout", type=float, default=20.0)
