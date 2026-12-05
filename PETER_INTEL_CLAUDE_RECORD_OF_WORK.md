@@ -46,3 +46,18 @@
 - After the reboot OpenVINO still saw only CPU. Cause: `apt install intel-edge-base-standard` in ~/intel_setup_sudo.sh was refused. On 26.04 it pins Kobuk PPA builds (libigdgmm12 22.10.0, libze1 1.32.0, intel-gsc 1.2.0) that aren't in the Ubuntu archive.
 - Fix: `sudo bash ~/intel_edgepack_fix_sudo.sh` adds the Kobuk snapshot source exactly as Intel's Edge Pack APT page shows for Resolute (snapshot 20260830T100000Z, key 0C0E6AF955CE463C03FC51574D098D70AFBE5E1F), installs Edge Pack, and adds a tmpfiles rule so RAPL energy counters are readable each boot. Dry run (apt -s with that source) resolves: intel-opencl-icd + libze-intel-gpu1 26.27, intel-level-zero-npu/fw/compiler 1.38.0, libze1 1.32.0. Then reboot.
 - Team OpenVINO scripts (device_check, bench, bench_policy, export_patchcore, async_policy, telemetry) copied to ~/openvino-tools; tested with ~/anomalib-env on CPU: ResNet-50 p50 9.9 ms, p99 11.4 ms, cached compile 0.02 s.
+
+## 2026-12-05 01:15 — GPU and NPU working; first per-device benchmarks
+- Second gotcha: with the Kobuk source added, `apt install -y intel-edge-base-standard` still stops because Edge Pack downgrades 6 Mesa packages to Intel's pinned build. Fix: `sudo bash ~/intel_edgepack_install_sudo.sh` (`apt install -y --allow-downgrades intel-edge-base-standard` + RAPL read rule), then reboot.
+- Installed: intel-edge-base-standard 1.0~resolute13, libze-intel-gpu1 26.27.39122.14, intel-level-zero-npu 1.38.0.
+- `ov.Core().available_devices` = ['CPU', 'GPU', 'NPU']: Arc B390 iGPU, NPU "Intel AI Boost" (arch 5010). `torch.xpu.is_available()` = True in ~/anomalib-env.
+- `python ~/openvino-tools/bench.py ~/ov-models/resnet50.xml --n 200 --idle-s 15` (ResNet-50 FP16 IR, 1x3x224x224, LATENCY hint; idle 3.3 W package):
+
+| Device | p50 ms | p99 ms | package W | net mJ/inference | cached compile s |
+|---|---|---|---|---|---|
+| CPU | 11.31 | 13.40 | 39.9 | 418.5 | 0.028 |
+| GPU | 0.97 | 1.05 | 32.6 | 28.8 | 0.023 |
+| NPU | 1.29 | 2.45 | 15.2 | 16.5 | 0.013 |
+
+- Takeaway: GPU is fastest (11.7x CPU); NPU is ~9x faster than CPU and uses the least energy per inference (25x less than CPU, 1.7x less than GPU) at half the GPU's power. Raw JSON in ~/openvino-tools/runs/bench/.
+- Next: export PatchCore (export_patchcore.py) and an ACT policy, and benchmark them on each device.
