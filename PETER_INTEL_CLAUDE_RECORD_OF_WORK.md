@@ -322,3 +322,6 @@
 - Same blur metric now in from_recordings.py (the earlier detail ratio scored blur higher than sharp on noisy frames).
 - Tested on 40 fake photos with one planted fault of each kind: all 7 caught, no false flags. Not yet run on real photos.
 - Run: `PYTHONPATH=src python3 -m vision.qc_photos` on the laptop after collecting.
+
+## 2026-12-05 ~21:50 CET: To-do for the robot laptop: PatchCore photos at the 4 run angles
+- New docs/TODO_LAPTOP_PATCHCORE_PHOTOS.md: back up models/patchcore, collect_sweep --views 4 (good ~14 bricks x 4 grips, marked ~20 grips, empty 3), qc_photos (+ --move-bad), prepare, train_patchcore, calibrate, bench, dry + hand-pick test, report counts/threshold/latency to Peter. Message sent to all.
