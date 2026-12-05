@@ -72,15 +72,16 @@ def solve(samples, size, tripods, sim):
     return entries
 
 
-def sim_views(station):
-    import mujoco
-
+def sim_views(motion):
     rng = np.random.default_rng(7)
-    for _ in range(240):
-        station.data.qpos[:5] = rng.uniform([-.40, -1.25, -.35, 1.25, -1.4],
-                                            [.40, -.05, .85, 1.65, 1.4])
-        mujoco.mj_forward(station.model, station.data)
-        yield
+    for attempt in range(1, 241):
+        target = motion.station.joints()
+        target[:5] = rng.uniform([-.40, -1.25, -.35, 1.25, -1.4],
+                                 [.40, -.05, .85, 1.65, 1.4])
+        label = f"wrist candidate {attempt}"
+        raised_target = motion.raise_wrist(target, label)
+        if raised_target is not None and motion.move(raised_target, label):
+            yield
 
 
 def manual_views():
@@ -99,10 +100,13 @@ def inspect_sim_pose(station):
 
 def collect(station, sim):
     if sim:
-        import mujoco
+        from .calibration_motion import CalibrationMotion
+        from .scene import HOME
 
-        station.data.qpos[0] = 1.5
-        mujoco.mj_forward(station.model, station.data)
+        motion = CalibrationMotion(station)
+        target = HOME.copy()
+        target[0] = 1.5
+        motion.move(target, "tripod capture", required=True)
         inspect_sim_pose(station)
     else:
         input("Move the supported arm clear of the tripod views. Press Enter when still. ")
@@ -118,7 +122,7 @@ def collect(station, sim):
             input(f"Too few board corners in {name}. Clear the view and press Enter. ")
         tripods[name] = (*match, frame.rgb.shape[1::-1], frame.intrinsics)
     samples = []
-    views = sim_views(station) if sim else manual_views()
+    views = sim_views(motion) if sim else manual_views()
     for _ in views:
         before = station.gripper_in_base()
         frame = station.capture("wrist")
@@ -144,7 +148,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=DEFAULT_STATION)
     parser.add_argument("--backend", choices=["sim", "real"])
-    parser.add_argument("--view", action="store_true", help="Pause at each accepted simulation pose.")
+    parser.add_argument("--view", action="store_true",
+                        help="Play simulated moves and pause at each accepted capture pose.")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     cfg = load(args.config)

@@ -1,5 +1,6 @@
 """Plan vertical grasps for the five arm joints. The sixth motor drives the jaw."""
 
+from collections.abc import Iterator
 from typing import Protocol
 
 import mujoco
@@ -13,6 +14,15 @@ from .scene import HOME
 OPEN = 0.50
 CLOSE = -0.045
 INTERVAL = 0.02
+
+
+def joint_targets(start: np.ndarray, target: np.ndarray, speed: float) -> Iterator[np.ndarray]:
+    # Smooth start and stop. Limit the peak speed of each joint.
+    delta = target - start
+    steps = max(1, int(np.ceil(1.5 * np.max(np.abs(delta)) / (speed * INTERVAL))))
+    for i in range(1, steps + 1):
+        t = i / steps
+        yield start + delta * t * t * (3 - 2 * t)
 
 
 class Station(Protocol):
@@ -52,12 +62,8 @@ class Motion:
         return np.r_[fit.x, jaw]
 
     def move(self, target: np.ndarray, hold: float = 0.12) -> None:
-        start = self.station.joints()
-        # Smooth start and stop. Limit the peak speed of each joint.
-        steps = max(1, int(np.ceil(1.5 * np.max(np.abs(target - start)) / (self.speed * INTERVAL))))
-        for i in range(1, steps + 1):
-            t = i / steps
-            self.station.command(start + (target - start) * t * t * (3 - 2 * t), INTERVAL)
+        for q in joint_targets(self.station.joints(), target, self.speed):
+            self.station.command(q, INTERVAL)
         self.station.command(target, hold)
 
     def home(self) -> None:

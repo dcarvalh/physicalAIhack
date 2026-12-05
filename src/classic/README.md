@@ -35,7 +35,11 @@ To inspect the calibration poses on a desktop, run:
 .venv/bin/python -m classic.calibrate --backend sim --view --output /tmp/sim-cameras.json
 ```
 
-The viewer pauses at the tripod capture and at each of the 18 accepted wrist poses. Press Enter in the terminal to advance. Press Ctrl+C there to stop. The simulator sets each joint pose directly and skips the path between poses. This view shows the arm and board at each exposure. It cannot verify clearance during a move. Physical calibration uses hand positioning with motor torque disabled.
+The arm moves from home using MuJoCo's joint actuators. The viewer plays each move and pauses at the tripod capture and at each of the 18 accepted wrist poses. Press Enter in the terminal to advance or Ctrl+C to stop. To slow playback, lower `speed_rad_s` in a copy of the station config and pass it with `--config`.
+
+For each wrist candidate, forward kinematics gives the table clearance of the moving arm, jaws, camera housing, and bracket. Below 20 mm of clearance, calibration raises the camera about 20 mm in world Z and keeps its orientation within 2° of the original target. The terminal prints the before and after clearances. Calibration skips candidates that fail the lift or clearance check.
+
+Both simulation modes check each proposed joint path and monitor contacts during playback. The terminal names the parts when a candidate path is skipped or a move stops. The checks include the wrist camera housing and bracket against the arm and station. They use MuJoCo's convex mesh geometry and standard arm contact filters. The bracket and wrist pitch shell are exempt as a pair because their convex hulls overlap at the mount. Physical calibration uses hand positioning with motor torque disabled.
 
 The simulation uses a 640 × 480 aligned D415 color and depth view. Its default pinhole model uses square pixels, a centered principal point, and the nominal 42.5° vertical color field of view. Each physical D415 supplies its own factory intrinsics. [D415 color sensor specifications, table 3-18](https://www.realsenseai.com/wp-content/uploads/2026/03/RealSense-D400-Series-Datasheet-Mar-2026.pdf#page=43)
 

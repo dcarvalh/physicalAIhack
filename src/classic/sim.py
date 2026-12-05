@@ -1,6 +1,7 @@
 """Run contact physics and render live camera images."""
 
 import time
+from collections.abc import Callable
 from types import TracebackType
 from typing import Self
 
@@ -55,11 +56,17 @@ class Sim:
     def gripper_in_base(self):
         return np.linalg.inv(body_pose(self.data, "base")) @ body_pose(self.data, "gripper")
 
-    def command(self, q: np.ndarray, duration: float) -> None:
+    def command(
+        self, q: np.ndarray, duration: float, *, check: Callable[[], None] | None = None
+    ) -> None:
         self.data.ctrl[:] = q
-        mujoco.mj_step(
-            self.model, self.data, nstep=max(1, round(duration / self.model.opt.timestep))
-        )
+        steps = max(1, round(duration / self.model.opt.timestep))
+        if check is None:
+            mujoco.mj_step(self.model, self.data, nstep=steps)
+        else:
+            for _ in range(steps):
+                mujoco.mj_step(self.model, self.data)
+                check()
         if self.viewer:
             if not self.viewer.is_running():
                 raise RuntimeError("The viewer closed.")
