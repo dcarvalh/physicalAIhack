@@ -11,7 +11,12 @@ Related: `docs/STUDIO_TRAINING_HANDOFF.md` (training), `docs/STUDIO_BUGS.md` #1 
 - Inputs: state (6, normalized units), `images.overhead camera ` (trailing space!) and `images.end effector cam` (trained 640x360; the runtime gives raw 1280x720 frames and the export resizes), task string. Output: 50x6 action chunk. ~62 ms per chunk on the iGPU (OpenVINO `GPU`), 8-9 s compile at load.
 - Offline: task text steers the plate (same frame: green → chunk-end pan ~50, blue → ~27; demos 49.7 / 22-27). `src/vla/check_studio_export.py`.
 - On the arm (runs 5 and 6, 15 s each): green ended at pan 48.5, gripper open; blue ended at pan 27.6, gripper open. Peter watched the drops.
-- Pick model: not ready yet (SmolVLA pick canceled at 12% and restarted on H200; Pi0.5 pick queued). Inspection (PatchCore) works offline: `src/vision`.
+- **Pick = SmolVLA `smolvla_pick_2cam_v1`**, Studio model `8a4d0568-99a6-4d08-97e7-2f7dbe269040` (trained on `pick_2cam`, 53 eps, H200, 30 epochs; downloaded 18:38). Val action error 2.94, val loss 0.19. Task text: exactly `pick up a brick`.
+  **First arm run 19:05: grasped and lifted a brick** (10 s, guard passed; ended gripper 18.2, pan -30.7, lift -21.3). Run it:
+  `$PY -I src/vla/settle_place_start.py pick` (pick start = median first state of the demos `[-5.4,-31.2,11.9,81.7,-53.9,29.0]`, gripper open) then
+  `cd src/vla && MODEL=8a4d0568-99a6-4d08-97e7-2f7dbe269040 $PY -I studio_run_model.py "pick up a brick" 10`, then `touch STOP`.
+  Closing the session keeps follower torque on (physicalai SO101 `disconnect` holds position), so a lifted brick does not drop. Don't run the pick settle with a brick held: it opens the gripper to 29.
+- Inspection (PatchCore) works offline: `src/vision`.
 
 ## How the place was run (the procedure that works)
 
