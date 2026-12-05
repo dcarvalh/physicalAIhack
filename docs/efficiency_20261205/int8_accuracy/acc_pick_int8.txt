@@ -1,0 +1,22 @@
+2026-12-05 22:51:56.961 +01:00 | INFO     | physicalai.inference.model:__init__:136 - Loading policy from /home/intel/int8_variants/pick/openvino_int8
+2026-12-05 22:51:56.961 +01:00 | INFO     | physicalai.inference.model:__init__:163 - Loaded manifest: policy=smolvla, backend=openvino, device=GPU
+2026-12-05 22:51:56.961 +01:00 | INFO     | physicalai.inference.model:__init__:173 - Compiling openvino model on GPU...
+2026-12-05 22:52:05.654 +01:00 | INFO     | physicalai.inference.model:__init__:175 - Model compiled in 8.7s
+2026-12-05 22:52:05.732 +01:00 | INFO     | physicalai.inference.model:__init__:198 - Loaded 5 preprocessors, 1 postprocessors, 0 callbacks
+2026-12-05 22:52:05.732 +01:00 | INFO     | physicalai.inference.model:__init__:211 - InferenceModel ready (chunk_size=1, total 8.8s)
+load s 8.8
+                 task_index
+task                       
+pick up a brick           0
+ep0 'k up a brick' f0/125 360p 114ms  err/joint [ 5.5 16.3  6.6  8.7  5.7  1.4]  mean 7.4
+ep0 'k up a brick' f0/125 720p 56ms  err/joint [ 5.8 17.7  6.7  9.   4.9  1. ]  mean 7.5
+ep0 'k up a brick' f41/125 360p 52ms  err/joint [9.1 5.3 3.3 8.6 0.9 7.6]  mean 5.8
+ep0 'k up a brick' f41/125 720p 55ms  err/joint [8.8 5.6 3.9 8.7 1.  7.4]  mean 5.9
+ep0 'k up a brick' f83/125 360p 52ms  err/joint [3.4 1.8 6.9 8.8 2.3 2.1]  mean 4.2
+ep0 'k up a brick' f83/125 720p 54ms  err/joint [ 2.9  1.9  6.3 10.8  1.8  2. ]  mean 4.3
+ep20 'k up a brick' f0/224 360p 74ms  err/joint [1.4 5.3 2.1 3.2 4.5 1.8]  mean 3.1
+ep20 'k up a brick' f0/224 720p 58ms  err/joint [0.9 2.8 2.2 2.1 4.5 3. ]  mean 2.6
+ep20 'k up a brick' f74/224 360p 56ms  err/joint [0.5 2.3 2.5 1.6 1.4 3.2]  mean 1.9
+ep20 'k up a brick' f74/224 720p 59ms  err/joint [0.5 3.3 2.4 1.2 1.4 1.6]  mean 1.7
+ep20 'k up a brick' f149/224 360p 56ms  err/joint [1.2 2.2 2.7 1.2 0.9 0.8]  mean 1.5
+ep20 'k up a brick' f149/224 720p 57ms  err/joint [4.1 2.8 2.5 2.  1.3 0.9]  mean 2.2

@@ -191,7 +191,9 @@ def bench_policies(a, rapl, idle_w) -> list[dict]:
     rows = []
     for name, mid in (("pick", PICK_ID), ("place", PLACE_ID)):
         export = Path(getattr(a, f"{name}_model")).expanduser() if getattr(a, f"{name}_model") else MODELS / mid / "exports/openvino"
-        variants = policy_variants(export, a.int8 if name in a.int8_for else [])
+        extra = [e.split("=", 1)[1] for e in a.int8 if e.startswith(f"{name}=")]   # --int8 pick=<dir>
+        extra += [e for e in a.int8 if "=" not in e and name in a.int8_for]
+        variants = policy_variants(export, extra)
         if not variants:
             print(f"{name}: no export at {export}; skipped", flush=True)
             continue
@@ -407,7 +409,7 @@ def main():
     ap.add_argument("--only", default="policy,patchcore,concurrent", help="policy,patchcore,concurrent,soak")
     ap.add_argument("--pick-model", help="pick export dir (default: Studio model 8a4d0568…/exports/openvino)")
     ap.add_argument("--place-model", help="place export dir (default: Studio model cee317ce…/exports/openvino)")
-    ap.add_argument("--int8", action="append", default=[], help="extra policy dir to bench (if Studio put INT8 elsewhere)")
+    ap.add_argument("--int8", action="append", default=[], help="extra policy dir to bench (if Studio put INT8 elsewhere); pick=<dir> / place=<dir> for one policy")
     ap.add_argument("--int8-for", default="pick,place", help="which policy the --int8 dirs belong to")
     ap.add_argument("--cams", default="overhead,wrist")
     ap.add_argument("--patchcore", help="PatchCore model.xml (default: vision.toml)")

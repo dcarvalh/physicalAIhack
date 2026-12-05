@@ -1,0 +1,23 @@
+2026-12-05 22:52:19.106 +01:00 | INFO     | physicalai.inference.model:__init__:136 - Loading policy from /home/intel/int8_variants/place/openvino_int8
+2026-12-05 22:52:19.107 +01:00 | INFO     | physicalai.inference.model:__init__:163 - Loaded manifest: policy=smolvla, backend=openvino, device=GPU
+2026-12-05 22:52:19.107 +01:00 | INFO     | physicalai.inference.model:__init__:173 - Compiling openvino model on GPU...
+2026-12-05 22:52:27.296 +01:00 | INFO     | physicalai.inference.model:__init__:175 - Model compiled in 8.2s
+2026-12-05 22:52:27.377 +01:00 | INFO     | physicalai.inference.model:__init__:198 - Loaded 5 preprocessors, 1 postprocessors, 0 callbacks
+2026-12-05 22:52:27.377 +01:00 | INFO     | physicalai.inference.model:__init__:211 - InferenceModel ready (chunk_size=1, total 8.3s)
+load s 8.3
+                                    task_index
+task                                          
+place the brick on the green plate           0
+place the brick on the blue plate            1
+ep0 ' green plate' f0/133 360p 111ms  err/joint [ 7.1 13.5 23.2  3.4  0.1  3.3]  mean 8.4
+ep0 ' green plate' f0/133 720p 59ms  err/joint [ 4.  12.3 18.2  3.7  0.1  4.1]  mean 7.0
+ep0 ' green plate' f44/133 360p 53ms  err/joint [ 0.9  4.5  1.2  1.8  0.2 21. ]  mean 4.9
+ep0 ' green plate' f44/133 720p 56ms  err/joint [1.2 5.7 4.2 2.7 0.1 7.8]  mean 3.6
+ep0 ' green plate' f88/133 360p 55ms  err/joint [0.7 1.5 1.9 0.9 0.  5.5]  mean 1.8
+ep0 ' green plate' f88/133 720p 56ms  err/joint [ 0.8  1.6  2.2  1.7  0.1 12.7]  mean 3.2
+ep30 ' green plate' f0/127 360p 63ms  err/joint [3.3 6.2 6.1 3.2 0.2 2.9]  mean 3.6
+ep30 ' green plate' f0/127 720p 55ms  err/joint [9.2 1.9 3.6 2.6 0.1 4. ]  mean 3.6
+ep30 ' green plate' f42/127 360p 52ms  err/joint [3.8 2.4 4.  5.  0.1 9.9]  mean 4.2
+ep30 ' green plate' f42/127 720p 54ms  err/joint [ 2.   1.9  4.4  5.   0.1 13.1]  mean 4.4
+ep30 ' green plate' f84/127 360p 52ms  err/joint [0.6 0.5 4.4 1.  0.1 5. ]  mean 1.9
+ep30 ' green plate' f84/127 720p 55ms  err/joint [0.8 0.5 4.  0.7 0.  3.3]  mean 1.6
