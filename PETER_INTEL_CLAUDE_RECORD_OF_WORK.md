@@ -79,3 +79,9 @@
 - Defect model plugs in via station.toml `inspector = "module:inspect"`, signature `inspect(brick, inspection_frame, wrist_frame) -> str` (routes key good/bad). Mock decides by colour today.
 - Plan change: YOLO locator demoted to backup (colour+depth already works). PatchCore crops = project inspection_xyz through calibration -> fixed 256x256; capture ~200 real good crops with the arm holding bricks (jaws + 4 grasp directions in-distribution). MuJoCo renders not useful for vision training.
 - Doc updated: https://claude.ai/artifact/V9V6CvwJG1RCAAdZ3qB8Mx
+
+## 2026-12-05 02:30 — Camera survey and recommended cell layout
+- Captured frames from all 4 laptop cameras (2x D415 colour+depth, wrist USB2.0_CAM1, HP webcam). Both D415s now on USB 3.2. HP colour stream is black; IR works but only sees the user. Wrist cam is overexposed (lock exposure with v4l2-ctl).
+- Findings: side D415 (…698) faces the room (coat rack, people, laptops); overhead D415 (…627) was off its mount; laptops, bottle and cables sit inside the work area.
+- Recommended layout (cm from the follower base, x right, y up, z to the room): overhead D415 at (0, 68, 8) pointing straight down, from the pole stand at x −55; inspection D415 at (−17, 14, 36), 28 cm from the inspection spot (−17, 5, 12), with an A2 grey board behind it; pick tray (0, 0, 20); good bin (17, 0, 13); defect bin (20, 0, −2); leader arm (62, 0, 32), outside the overhead view.
+- Interactive 3D model (private artifact): https://claude.ai/artifact/Y9CNYAKLzTYTNgkGp4Xjgu (source ~/perfect-setup/index.html on Peter's laptop).
