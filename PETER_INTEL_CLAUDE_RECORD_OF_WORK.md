@@ -145,3 +145,8 @@
 - Prepared `~/vla-data/present_v1` (local, not in git): 25 episodes, 13,206 frames (15,515 before trim), 369 MB.
 - Verified on a 2-episode subset: exact Modal train command runs locally for ACT and SmolVLA; replay on XPU works (new chunk ~0.45 s for both); dry run on the real arm + cameras (no motion) works, and live resized frames match the training frames.
 - Blocked on Peter: `modal setup` (no ~/.modal.toml yet); for Pi0.5 also an HF token with the PaliGemma licence as Modal secret `huggingface`.
+
+## 2026-12-05 08:35 — SmolVLA training started on Modal
+- Run `smolvla_present_v1_1205-0831` (Modal app physicalaihack-vla, L40S): smolvla_base fine-tune on present_v1 (13,206 frames), 10k steps, batch 64, checkpoints every 2,500. ~1 step/s → ~2 h 40 min; step 100 loss 0.345, 19.7 GB GPU memory.
+- First launch failed: Modal image lacked `lerobot[training]` (datasets). Fixed, and the image build now import-checks lerobot-train + SmolVLA/Pi0.5/ACT so a missing dependency fails at build time, not on a paid GPU. Also `modal run` needs `::main` (docs fixed).
+- Fetch when done: `uvx --from 'modal>=1.6.3,<2' modal run src/vla/modal_train.py::fetch --run-name smolvla_present_v1_1205-0831`.

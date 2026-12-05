@@ -40,8 +40,11 @@ hf_vol = modal.Volume.from_name("vla-hf-cache", create_if_missing=True)
 image = (
     modal.Image.debian_slim(python_version="3.12")
     .apt_install("ffmpeg", "git", "libgl1", "libglib2.0-0")
-    .pip_install(f"lerobot[smolvla,pi]=={LEROBOT_VERSION}")
+    .pip_install(f"lerobot[training,smolvla,pi]=={LEROBOT_VERSION}")
     .env({"HF_HOME": "/hf", "TOKENIZERS_PARALLELISM": "false", "PYTHONUNBUFFERED": "1"})
+    # Fail at build time, not on a paid GPU, if an import is missing.
+    .run_commands("python -c 'import lerobot.scripts.lerobot_train, lerobot.policies.smolvla.modeling_smolvla, "
+                  "lerobot.policies.pi05.modeling_pi05, lerobot.policies.act.modeling_act'")
 )
 
 @app.function(image=image, gpu="L40S", cpu=8, memory=65536, timeout=24 * 3600,
