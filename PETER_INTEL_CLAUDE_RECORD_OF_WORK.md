@@ -85,3 +85,10 @@
 - Findings: side D415 (…698) faces the room (coat rack, people, laptops); overhead D415 (…627) was off its mount; laptops, bottle and cables sit inside the work area.
 - Recommended layout (cm from the follower base, x right, y up, z to the room): overhead D415 at (0, 68, 8) pointing straight down, from the pole stand at x −55; inspection D415 at (−17, 14, 36), 28 cm from the inspection spot (−17, 5, 12), with an A2 grey board behind it; pick tray (0, 0, 20); good bin (17, 0, 13); defect bin (20, 0, −2); leader arm (62, 0, 32), outside the overhead view.
 - Interactive 3D model (private artifact): https://claude.ai/artifact/Y9CNYAKLzTYTNgkGp4Xjgu (source ~/perfect-setup/index.html on Peter's laptop).
+
+## 2026-12-05 02:50 — Defect inspector code (src/vision) pushed
+- New package src/vision (commit 87201f6): `inspector.py` = `inspect(brick, inspection_frame, wrist_frame) -> "good"|"bad"` for Michal's classic hook (`inspector = "vision.inspector:inspect"`). PatchCore + YOLO11n-cls on OpenVINO, static 1x3x256x256, NPU with CPU fallback; must agree, uncertain -> bad. Logs runs/inspect/decisions.jsonl + heatmap JPEGs with per-model latency.
+- Tools: collect.py (D415 camera lock + labelled burst capture), prepare.py (crop + recent-20% holdout; --sim adds Isaac renders to YOLO train only), train_patchcore.py (CPU fit, static export, direct-convert fallback), train_yolo.py (ultralytics -> OpenVINO), calibrate.py (threshold from held-out real crops + combined table), bench_inspect.py.
+- Tests: 8 unit tests pass with stand-in OpenVINO models; end-to-end run in the add-classic MuJoCo sim works (crop box 87 px at 640x480 confirms brick is small at the current inspection point).
+- Decision rule adapted from Ahmed-Berrada/brick-sorter (MIT). Root .gitignore now ignores /data /models /runs.
+- Open: not yet run on the laptop (needs real photos); move inspection_xyz closer to the inspection D415; Zurich rule on reusing outside code unconfirmed.
