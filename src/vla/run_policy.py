@@ -215,7 +215,7 @@ def run_robot(args, policy, pre, post, meta, feats, device, task, size):
         rec = VideoRecorder(path, meta["cameras"], size, args.fps)
         print(f"Recording cameras to {path}")
     t_end = time.perf_counter() + args.duration
-    step, slow = 0, 0
+    step, slow, interrupted = 0, 0, False
     try:
         while time.perf_counter() < t_end:
             t0 = time.perf_counter()
@@ -241,8 +241,22 @@ def run_robot(args, policy, pre, post, meta, feats, device, task, size):
             step += 1
             time.sleep(max(0.0, period - (time.perf_counter() - t0)))
     except KeyboardInterrupt:
+        interrupted = True
         print("Stopped by user.")
     finally:
+        if rec:
+            rec.close()
+            rec = None
+        if args.return_to_start:
+            if interrupted or args.dry_run:
+                print("Not returning to the start pose (" + ("stopped by user" if interrupted else "dry run") + ").")
+            else:
+                from move_to_start import move_to
+                print("Returning to the start pose (Ctrl+C aborts)...", flush=True)
+                try:
+                    move_to(robot)
+                except KeyboardInterrupt:
+                    print("Return to start aborted.")
         robot.disconnect()
         if rec:
             rec.close()
@@ -265,6 +279,8 @@ def main():
     ap.add_argument("--dry-run", action="store_true", help="connect and infer, but never send actions")
     ap.add_argument("--record", nargs="?", const="auto", metavar="OUT.mp4",
                     help="record all cameras side by side to one MP4 (no path: ~/vla-rollouts/<run>_<time>.mp4)")
+    ap.add_argument("--return-to-start", action="store_true",
+                    help="after the run, move slowly to the demos' start pose (skipped on Ctrl+C and in dry runs)")
     ap.add_argument("--save-frames", help="dir: save each camera's resized frame after 1 s (check vs training)")
     ap.add_argument("--release-torque", action="store_true", help="disable torque on exit (arm goes limp)")
     ap.add_argument("--replay", help="prepared dataset dir: open-loop check, no hardware")

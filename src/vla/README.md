@@ -82,6 +82,10 @@ $PY src/vla/run_policy.py --model $M --duration 40                              
   holds its pose (`--release-torque` to go limp).
 - Device: `auto` = Intel iGPU (torch XPU) when available. Sync inference: the arm pauses briefly while a new
   chunk is computed. `--n-action-steps 25` re-plans more often.
+- Start pose: `$PY src/vla/move_to_start.py` moves the arm slowly (8 s, smoothstep) to the median start pose of
+  the demos (pan −11, lift −30, elbow 23, wrist flex 70, roll −4, gripper 30; `--dataset DIR` recomputes it).
+  The gripper keeps its grip while the arm moves and opens at the end. `run_policy.py --return-to-start`
+  does the same after a run; it is skipped on Ctrl+C and in dry runs.
 - `--record [out.mp4]` writes all cameras side by side (the 640x360 frames the policy sees, 1920x360 total,
   at the control rate, with time/mode/task overlay) to one MP4; without a path it goes to
   `~/vla-rollouts/<run>_<MMDD-HHMMSS>.mp4`. Encoding runs in a background thread.
