@@ -325,3 +325,6 @@
 
 ## 2026-12-05 ~21:50 CET: To-do for the robot laptop: PatchCore photos at the 4 run angles
 - New docs/TODO_LAPTOP_PATCHCORE_PHOTOS.md: back up models/patchcore, collect_sweep --views 4 (good ~14 bricks x 4 grips, marked ~20 grips, empty 3), qc_photos (+ --move-bad), prepare, train_patchcore, calibrate, bench, dry + hand-pick test, report counts/threshold/latency to Peter. Message sent to all.
+
+## 2026-12-05 ~22:07 CET: PatchCore data decision
+- Peter decided: train old 12-view + new 4-view collect_sweep photos together in data/raw; leave the recorded pick_inspect views out (auto exposure, possibly unlabelled defect bricks in "good", wrong angle). docs/TODO_LAPTOP_PATCHCORE_PHOTOS.md updated; message sent to all.
