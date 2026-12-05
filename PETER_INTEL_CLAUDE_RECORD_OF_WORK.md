@@ -310,7 +310,7 @@
 - Compression = Studio "Optimize to INT8" (POST /api/models/{id}/optimize, NNCF INT8_SYM weight-only, `int8` variant beside FP16). Check vs FP16 with check_studio_export.py before arm use; no full INT8. iGPU FP16 explicit device, async chunks (~1.9 s/chunk measured earlier). Section added to docs/OPENVINO_MAC_TO_LAPTOP.md.
 - Open: INT8 variant not yet made or measured; variants/int8 path unverified on the laptop.
 
-## 2026-12-05 ~21:55 CET: Recorded demos as PatchCore photos (thread "Extract brick frames for PatchCore")
+## 2026-12-05 ~21:35 CET: Recorded demos as PatchCore photos (thread "Extract brick frames for PatchCore")
 - New `src/vision/from_recordings.py` (read only, no arm or camera): takes side-D415 photos of the brick held at the `inspect` pose from `~/vla-recordings/pick_inspect` (record_pick's view per kept pick, label from meta.json) and from the first still frames of `~/vla-recordings/place` (LeRobot, "table side camera"; arm within 4 units of `inspect`, gripper 14-26, still, brick in crop, not blurry; green-plate demos only unless `--blue-as-good`). Writes full 1280x720 frames to data/raw_rec/{good,marked}/ named `0rec_<src>_e<ep>_f<frame>_roll<roll>.png`, plus report.json (counts per colour / nearest sort_cycle view / reject reason) and contact_sheet.jpg. The `0rec_` prefix keeps vision.prepare's holdout on real collect_sweep photos.
 - Run on the laptop: `PYTHONPATH=src ~/physical-ai-studio/application/backend/.venv/bin/python -m vision.from_recordings`.
 - Tested end to end on a fake pick_inspect + LeRobot 0.7.0 place dataset (blurry, empty and blue-plate cases rejected; vision.prepare reads the output). Not yet run on the real recordings.
