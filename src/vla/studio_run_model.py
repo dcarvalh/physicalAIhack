@@ -1,12 +1,13 @@
 """Run a Studio model on the arm via the runtime websocket, then hold the session open (arm keeps torque)
-until the file STOP_FILE exists. Usage: studio_run.py "<task>" [run_seconds]"""
+until the file STOP_FILE exists. Usage: [MODEL=<studio model id>] studio_run_model.py "<task>" [run_seconds]
+Default model = SmolVLA place cee317ce; SmolVLA pick = 8a4d0568-99a6-4d08-97e7-2f7dbe269040 (task "pick up a brick")."""
 import asyncio, json, os, sys, time, uuid
 import urllib.request
 import websockets
 
 PROJECT = "a8d6bf43-5b76-47e8-b3ac-56f4475f7b5b"
 ENV_ID = "f04e7e6c-37e5-4bce-a8a0-e959134be098"
-MODEL = "cee317ce-d36e-421a-84d5-c0b5e4ab2abb"
+MODEL = os.environ.get("MODEL", "cee317ce-d36e-421a-84d5-c0b5e4ab2abb")
 TASK = sys.argv[1]
 RUN_S = float(sys.argv[2]) if len(sys.argv) > 2 else 15
 STOP_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "STOP")
@@ -138,7 +139,7 @@ async def main():
             raise SystemExit(f"ABORT: arm identity check failed; environment unloaded, no action sent")
         log("arm identity check PASSED: follower 5B8E in owner process, leader 5C93 in main process")
         await send("load_model", model_id=MODEL, backend="openvino", device="GPU")
-        log(f"model loaded; starting control, task={TASK!r}, {RUN_S}s")
+        log(f"model {MODEL} loaded; starting control, task={TASK!r}, {RUN_S}s")
         await send("set_control", control={"type": "model", "task": TASK, "hz": 30})
         t0 = time.time()
         while time.time() - t0 < RUN_S and not os.path.exists(STOP_FILE):
