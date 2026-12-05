@@ -1,0 +1,5 @@
+mujoco>=3.3,<5
+numpy>=2,<3
+scipy>=1.14,<2
+pillow>=10
+opencv-python-headless>=4.9,<5

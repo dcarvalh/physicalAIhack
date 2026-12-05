@@ -1,0 +1,30 @@
+# Append this file to a copy of station.toml. Replace the example measurements.
+[hardware]
+port = "/dev/ttyACM0"
+robot_id = "station_follower"
+wrist_device = 0
+# fx, fy, cx, cy at the capture resolution of the USB camera.
+wrist_intrinsics = [600.0, 600.0, 319.5, 239.5]
+
+[hardware.motors]
+# Joint order is shoulder pan, shoulder lift, elbow flex, wrist flex, wrist roll.
+signs = [1, 1, 1, 1, 1]
+zero_deg = [0, 0, 0, 0, 0]
+# Measured model angles for driver jaw commands of 0 and 100 percent.
+gripper_range_rad = [-0.12, 1.55]
+
+[hardware.serials]
+overview = "SET_OVERVIEW_SERIAL"
+inspection = "SET_INSPECTION_SERIAL"
+
+# Measure the RGB optical center, a point on the center ray, and the up direction.
+# All three use the common world frame. xyz and target use metres.
+[hardware.cameras.overview]
+xyz = [0.28, 0.02, 0.56]
+target = [0.205, 0, 0]
+up = [0, 1, 0]
+
+[hardware.cameras.inspection]
+xyz = [0.60, -0.12, 0.30]
+target = [0.25, -0.015, 0.084]
+up = [0, 0, 1]
