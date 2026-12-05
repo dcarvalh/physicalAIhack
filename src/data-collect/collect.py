@@ -4,10 +4,11 @@ import argparse
 from pathlib import Path
 
 import numpy as np
+from camera_calibration import CLASSIC_NAMES, load_camera_calibration
 from scipy.spatial.transform import Rotation
 
 
-def options():
+def options(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("mode", choices=["planner", "sim-teleop"])
     p.add_argument("--output", type=Path, required=True)
@@ -17,6 +18,7 @@ def options():
     p.add_argument("--height", type=int)
     p.add_argument("--wrist-width", type=int)
     p.add_argument("--wrist-height", type=int)
+    p.add_argument("--calibration", type=Path, help="Camera JSON from classic.calibrate.")
     p.add_argument("--fps", type=int, default=15)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--shape", choices=["2-2-2", "4-2-1"], default="2-2-2")
@@ -39,22 +41,14 @@ def options():
     from teleop import add_leader_args
 
     add_leader_args(p)
-    args = p.parse_args()
+    args = p.parse_args(argv)
     cloud = args.profile == "cloud"
-    for name, default in [
-        ("envs", 8 if cloud and args.mode == "planner" else 1),
-        ("width", 640 if cloud else 160),
-        ("height", 480 if cloud else 120),
-    ]:
-        if getattr(args, name) is None:
-            setattr(args, name, default)
-        if getattr(args, name) < 1:
-            p.error(f"--{name} must be positive.")
-    for name in ("width", "height"):
-        value = getattr(args, "wrist_" + name)
+    if args.envs is None:
+        args.envs = 8 if cloud and args.mode == "planner" else 1
+    for name in ("envs", "width", "height", "wrist_width", "wrist_height"):
+        value = getattr(args, name)
         if value is not None and value < 1:
-            p.error(f"--wrist-{name} must be positive.")
-        setattr(args, "wrist_" + name, value or getattr(args, name))
+            p.error(f"--{name.replace('_', '-')} must be positive.")
     if args.fps < 1 or args.fps > 60 or 120 % args.fps:
         p.error("Select a frame rate from 1 to 60 that divides 120.")
     if not all(0 < angle < 180 for angle in [args.d415_vfov, args.wrist_vfov]):
@@ -63,6 +57,23 @@ def options():
         args.envs != 1 or not args.leader_port or not args.leader_id
     ):
         p.error("Sim teleop needs one environment, --leader-port, and --leader-id.")
+    args.camera_calibration = {}
+    if args.calibration is not None:
+        try:
+            args.camera_calibration = load_camera_calibration(args.calibration)
+        except (OSError, ValueError) as exc:
+            p.error(f"--calibration {args.calibration}: {exc}")
+    profile_size = (640, 480) if cloud else (160, 120)
+    args.camera_sizes = {}
+    for name in CLASSIC_NAMES:
+        width, height = args.camera_calibration.get(name, {}).get("size", profile_size)
+        if name == "wrist":
+            width = args.wrist_width or args.width or width
+            height = args.wrist_height or args.height or height
+        else:
+            width = args.width or width
+            height = args.height or height
+        args.camera_sizes[name] = width, height
     return args
 
 

@@ -13,7 +13,7 @@ from importlib import import_module
 from pathlib import Path
 
 import numpy as np
-from record import JOINTS, Episode
+from so101_joints import JOINTS
 
 
 def joint_vector(values):
@@ -151,6 +151,8 @@ def connect_calibrated(stack, device):
 
 
 def run_sim_teleop(sim, args, metadata, idle=None):
+    from record import Episode
+
     with ExitStack() as stack:
         poll = stack.enter_context(terminal_keys())
         leader = connect_calibrated(
@@ -333,6 +335,8 @@ def main():
         parser.error("Use a target limit in (0, 100] and 1 to 30 FPS.")
     if args.inspection_xyz is not None and not np.isfinite(args.inspection_xyz).all():
         parser.error("Use finite inspection coordinates.")
+    from record import Episode
+
     metadata = {
         k: getattr(args, k)
         for k in (

@@ -4,7 +4,7 @@ Record the task once to get training data for two policies. The first policy tak
 
 **You can choose the policy cameras after collection.** Every frame contains wrist RGB, side RGB and depth, overhead RGB and depth, six measured joint positions, and six joint targets. In simulation, each RGB view also has a mask that identifies the robot, table, individual bricks, and individual plates. Both depth maps use metres and align with the color image from the same camera. The two datasets use the brick color for the pick instruction and both colors for the place instruction. [Collector diagram](ARCHITECTURE.md) · [Data format and export](RECORDING.md)
 
-For paired real and simulated actuator measurements, follow the [SAGE and GapONet station guide](SAGE-GAPONET.md). It gives a collection schedule, joint units, and a test procedure.
+For paired real and simulated actuator measurements, use the camera-free recorder and headless comparison command in the [SAGE and GapONet station guide](SAGE-GAPONET.md#quick-start).
 
 ## Choose a collection mode
 
@@ -49,6 +49,19 @@ cd /project/src/data-collect
 
 For real teleop, use the hardware command, camera settings, and operator controls in the [teleop guide](TELEOP.md).
 
+### Use a `classic` camera calibration
+
+Both `planner` and `sim-teleop` accept the JSON written by `python -m classic.calibrate --output PATH`. To try the checked-in [example calibration](../classic/sim-calibration.json), add `-v "$PWD/src/classic/sim-calibration.json:/calibration.json:ro"` to the Docker command above. The container's Python needs OpenCV for calibrated views.
+
+```bash
+/isaac-sim/python.sh collect.py planner --output /captures/calibrated \
+  --calibration /calibration.json --brick-color yellow --plate-color green
+```
+
+The recorder maps `inspection` to `side`, `overview` to `overhead`, and `wrist` to `wrist`. It uses the calibrated poses, lens parameters, and per-camera image sizes. The calibrated wrist mount is fixed relative to the gripper. `--width` and `--height` override the saved dimensions for all cameras. `--wrist-width` and `--wrist-height` take precedence for the wrist. The collector scales the intrinsics to match and uses the saved optics in place of the FOV settings.
+
+Depth is rendered in the calibrated, aligned color view of each D415. The raw recording's camera metadata gives the output dimensions, optical calibration, and pose for each stream.
+
 ### Cloud collection
 
 The cloud profile starts eight parallel environments at 640 × 480. Set the dimensions to the camera profiles used on the physical station. Use separate wrist dimensions when needed. Set `--envs` to fit the GPU memory. One invocation makes one attempt per environment. One seed identifies each scene. The next batch starts at seed + environment count.
@@ -74,7 +87,7 @@ Omit color arguments to sample the target colors. A rejected attempt leaves the 
 | Colors | Brick variants are yellow, light_yellow, orange, red, and pink. Plate variants are green, light_blue, and pink. |
 | Contact | PhysX uses a convex hull for each loose brick and a static triangle mesh for each plate. The assumed brick mass is 18 g. |
 
-Each scene has two bricks and two plates. The target and the other object of each type have different colors. The seed changes the positions, yaw angles, colors, and wrist mount. It also selects an indoor sky dome and changes the overhead lamps and window sunlight. Set the lighting ranges in `lighting.toml`, or supply a second file with `--lighting PATH`. [Lighting settings](LIGHTING.md) Wrist variation is ±2 mm and ±2° per axis. The side and overhead cameras stay fixed. The raw file contains the sampled settings and simulator poses. The planner reads the poses directly from PhysX. The D415 depth images are ideal optical-axis distances. For real data the D415 supplies the measured depth.
+Each scene has two bricks and two plates. The target and the other object of each type have different colors. The seed changes the positions, yaw angles, and colors. It also selects an indoor sky dome and changes the overhead lamps and window sunlight. Set the lighting ranges in `lighting.toml`, or supply a second file with `--lighting PATH`. [Lighting settings](LIGHTING.md) Without a calibration file, the wrist mount varies by ±2 mm and ±2° per axis. The side and overhead cameras stay fixed. The raw file contains the sampled settings and simulator poses. The planner reads the poses directly from PhysX. The D415 depth images are ideal optical-axis distances. For real data the D415 supplies the measured depth.
 
 The planner assumes a level table and upright bricks. It uses a vertical grasp, lifts the brick, holds it at inspection, moves it to the plate, opens the jaw, and withdraws. Inspection decisions are external to this project. The scripts collect demonstrations. Policy training is a later step.
 

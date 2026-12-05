@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "board": {
+    "source": "src/classic/calibrate.py",
+    "dictionary": "DICT_6X6_250",
+    "squares_xy": [
+      10,
+      7
+    ],
+    "square_length_m": 0.025,
+    "marker_length_m": 0.018
+  },
+  "fit": {
+    "model": "Shared square-pixel phone intrinsics with one radial distortion coefficient.",
+    "size": [
+      4000,
+      1848
+    ],
+    "intrinsics": [
+      2748.09351,
+      2748.09351,
+      1965.1622,
+      893.08846
+    ],
+    "distortion_order": [
+      "k1",
+      "k2",
+      "p1",
+      "p2",
+      "k3"
+    ],
+    "distortion": [
+      0.12316297,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pose_convention": "camera_from_board maps OpenCV ChArUco board coordinates in metres to the phone optical frame (right, down, forward).",
+    "scope": "These fits describe the two source JPEGs."
+  },
+  "photos": [
+    {
+      "file": "20261205_044143.jpg",
+      "charuco_corners": 42,
+      "reprojection_rms_px": 0.271,
+      "camera_from_board": [
+        [
+          0.11715965,
+          -0.96665963,
+          -0.22769008,
+          -0.03675627
+        ],
+        [
+          0.9165304,
+          0.01695966,
+          0.3996053,
+          -0.01645801
+        ],
+        [
+          -0.38242077,
+          -0.2555025,
+          0.88795992,
+          1.13634188
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "file": "20261205_044207.jpg",
+      "charuco_corners": 49,
+      "reprojection_rms_px": 0.373,
+      "camera_from_board": [
+        [
+          -0.72122053,
+          0.68838441,
+          0.07725186,
+          0.05082724
+        ],
+        [
+          -0.20150493,
+          -0.31519022,
+          0.92738928,
+          0.2432369
+        ],
+        [
+          0.66274935,
+          0.65328556,
+          0.36603451,
+          0.90796843
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    }
+  ]
+}

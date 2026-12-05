@@ -9,13 +9,10 @@ from math import acos, asin, atan2, cos, hypot, pi, sin
 
 import numpy as np
 from scipy.spatial.transform import Rotation
+from so101_joints import JOINT_NAMES, LIMITS
 
-JOINT_NAMES = ("Rotation", "Pitch", "Elbow", "Wrist_Pitch", "Wrist_Roll", "Jaw")
 OPEN = 0.50
 HOME = np.array([0.0, -0.15, 0.15, 0.50, 0.0, OPEN])
-LIMITS = np.deg2rad(
-    [[-110, 110], [-100, 100], [-100, 90], [-95, 95], [-160, 160], [-10, 100]]
-)
 
 # Joint offsets in the world axes at the authored zero pose, in metres.
 BASE = np.array([0.0230745, 0.0207909, 0.0948817])

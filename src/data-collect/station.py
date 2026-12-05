@@ -4,6 +4,7 @@ import isaaclab.sim as lab
 import numpy as np
 import torch
 from asset_paths import HDRI_DIR, SCENE_ASSETS
+from camera_calibration import CLASSIC_NAMES, render_projection, scale_intrinsics
 from isaaclab.assets import Articulation, RigidObject, RigidObjectCfg
 from isaaclab.sensors import TiledCamera, TiledCameraCfg
 from isaaclab.sim import SimulationContext
@@ -11,15 +12,15 @@ from isaacsim.core.utils.semantics import add_labels
 from isaacsim.core.utils.stage import get_current_stage
 from layout import layout
 from lighting import Lighting
-from planner import HOME, JOINT_NAMES
+from planner import HOME
 from pxr import Gf, PhysxSchema, UsdGeom, UsdPhysics, UsdShade
 from record import MASK_IDS
 from scipy.spatial.transform import Rotation
 from so101 import SO101_CFG
+from so101_joints import JOINT_NAMES, LIMITS
 
 # This is the joint mapping in the workshop's LeRobotSO101Interface.
-LOW = np.deg2rad([-110, -100, -100, -95, -160, -10])
-HIGH = np.deg2rad([110, 100, 90, 95, 160, 100])
+LOW, HIGH = LIMITS.T
 
 
 def normalized(q):
@@ -69,6 +70,17 @@ class Station:
         self.fps = args.fps
         self.n = args.envs
         self.device = args.device
+        self.calibrated_optics = {}
+        self.camera_maps = {}
+        self.camera_render_sizes = args.camera_sizes.copy()
+        for name, entry in args.camera_calibration.items():
+            width, height = args.camera_sizes[name]
+            intrinsics = scale_intrinsics(entry["intrinsics"], entry["size"], (width, height))
+            focal, pixel_map = render_projection(intrinsics, entry["distortion"], width, height)
+            self.calibrated_optics[name] = (intrinsics, focal)
+            if pixel_map is not None:
+                self.camera_maps[name] = pixel_map
+            self.camera_render_sizes[name] = max(2, width), max(2, height)
         self.physics = SimulationContext(
             lab.SimulationCfg(
                 dt=1 / 120, device=args.device, render_interval=120 // args.fps
@@ -150,7 +162,7 @@ class Station:
             for j in (0, 1)
         ]
         self.cams = {}
-        for name in ("side", "overhead", "wrist"):
+        for name, (width, height) in self.camera_render_sizes.items():
             parent = "/Robot/gripper" if name == "wrist" else ""
             streams = ["rgb", "semantic_segmentation"]
             if name != "wrist":
@@ -158,8 +170,8 @@ class Station:
             self.cams[name] = TiledCamera(
                 TiledCameraCfg(
                     prim_path=f"{env}{parent}/{name}",
-                    width=args.wrist_width if name == "wrist" else args.width,
-                    height=args.wrist_height if name == "wrist" else args.height,
+                    width=width,
+                    height=height,
                     spawn=None,
                     data_types=streams,
                     colorize_semantic_segmentation=True,
@@ -199,25 +211,34 @@ class Station:
             ("wrist", info["wrist_xyz"], None, [0, 1, 0], args.wrist_vfov),
         ]:
             wrist = name == "wrist"
-            # Apply mount jitter to a fixed nominal optical axis.
-            rot = (
-                Rotation.from_euler("x", -45, degrees=True)
-                if wrist
-                else camera_rot(pos, target, up)
-            )
-            if wrist:
-                rot *= Rotation.from_euler("xyz", info["wrist_rpy_deg"], degrees=True)
+            width, height = args.camera_sizes[name]
+            aperture = 20.955
+            vertical_aperture = None
+            entry = args.camera_calibration.get(name)
+            if entry is not None:
+                pos, quat = entry["pos"], entry["quat_wxyz"]
+                intrinsics, focal_px = self.calibrated_optics[name]
+                _, fy, _, cy = intrinsics
+                top = np.arctan((cy + 0.5) / fy)
+                bottom = np.arctan((height - cy - 0.5) / fy)
+                vfov = float(np.rad2deg(top + bottom))
+                render_width, render_height = self.camera_render_sizes[name]
+                focal = aperture * focal_px / render_width
+                vertical_aperture = aperture * render_height / render_width
+            else:
+                # Apply mount jitter to a fixed nominal optical axis.
+                if wrist:
+                    rot = Rotation.from_euler("x", -45, degrees=True)
+                    rot *= Rotation.from_euler("xyz", info["wrist_rpy_deg"], degrees=True)
+                else:
+                    rot = camera_rot(pos, target, up)
+                quat = rot.as_quat()[[3, 0, 1, 2]].tolist()
+                focal = aperture * height / width / (2 * np.tan(np.deg2rad(vfov) / 2))
             location = pos if wrist else origin + pos
             parent = path + ("/Robot/gripper" if wrist else "")
-            aperture = 20.955
-            width, height = (
-                (args.wrist_width, args.wrist_height)
-                if wrist
-                else (args.width, args.height)
-            )
-            focal = aperture * height / width / (2 * np.tan(np.deg2rad(vfov) / 2))
             cam = lab.PinholeCameraCfg(
                 horizontal_aperture=aperture,
+                vertical_aperture=vertical_aperture,
                 focal_length=float(focal),
                 clipping_range=(0.015, 2.0),
             )
@@ -225,16 +246,25 @@ class Station:
                 f"{parent}/{name}",
                 cam,
                 translation=tuple(location),
-                orientation=tuple(rot.as_quat()[[3, 0, 1, 2]]),
+                orientation=tuple(quat),
             )
-            info.setdefault("cameras", {})[name] = {
+            settings = {
                 "pos": list(pos),
-                "quat_wxyz": rot.as_quat()[[3, 0, 1, 2]].tolist(),
+                "quat_wxyz": quat,
                 "vfov_deg": vfov,
                 "width": width,
                 "height": height,
                 "parent": "gripper" if wrist else "table",
             }
+            if entry is not None:
+                settings.update(
+                    classic_camera=CLASSIC_NAMES[name],
+                    intrinsics=intrinsics,
+                    distortion=entry["distortion"],
+                )
+            info.setdefault("cameras", {})[name] = settings
+        if args.camera_calibration:
+            del info["wrist_xyz"], info["wrist_rpy_deg"]
 
     def joints(self):
         return self.robot.data.joint_pos[:, self.ids].detach().cpu().numpy().copy()
@@ -274,6 +304,15 @@ class Station:
                     .cpu()
                     .numpy()
                 )
+            if name in self.camera_maps:
+                import cv2
+
+                pixel_map = self.camera_maps[name]
+                for stream in ("rgb", "mask", "depth"):
+                    key = f"{name}_{stream}"
+                    if key in images:
+                        interpolation = cv2.INTER_LINEAR if stream == "rgb" else cv2.INTER_NEAREST
+                        images[key] = cv2.remap(images[key], pixel_map, None, interpolation)
         return normalized(self.joints()[i]), images, self.truth(i)
 
     def step_normalized(self, action):

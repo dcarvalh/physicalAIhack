@@ -6,6 +6,7 @@ from uuid import uuid4
 
 import h5py
 import numpy as np
+from so101_joints import JOINTS
 
 RGB = ("side_rgb", "overhead_rgb", "wrist_rgb")
 DEPTH = ("side_depth", "overhead_depth")
@@ -19,14 +20,6 @@ MASK_IDS = {
     "plates0": 5,
     "plates1": 6,
 }
-JOINTS = (
-    "shoulder_pan.pos",
-    "shoulder_lift.pos",
-    "elbow_flex.pos",
-    "wrist_flex.pos",
-    "wrist_roll.pos",
-    "gripper.pos",
-)
 LABELS = ("source", "brick_color", "plate_color")
 
 

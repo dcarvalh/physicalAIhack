@@ -2,6 +2,61 @@
 
 Use SAGE after motor calibration and before a large demonstration run. It measures how the real and simulated follower respond to the same physical joint targets. For the hackathon, first collect a small set of matched runs and plot the errors. Use GapONet only if the error is repeatable and basic calibration and simulator adjustments leave a gap that matters for pickup or placement. NVIDIA reports **eight hours of real SO-101 trajectories** for its training study. The short plan below is a proposed pilot. [NVIDIA SO-101 case study](https://docs.nvidia.com/learning/physical-ai/sim-to-real-so-101/latest/15-strategy4-sage.html)
 
+## Quick start
+
+### Record on the robot station
+
+Use the station's calibrated SO-101 leader and follower with the gripper empty. The adult station operator runs the command in an interactive terminal, controls the leader and motor power, and supports the follower before disconnect. Keep the bench clear of contact and start both arms in the same stationary pose. Connecting can energize the follower. Use the station's power switch for an immediate stop. [Station setup](TELEOP.md#set-up-the-real-station)
+
+From the repository root, use the station's LeRobot environment with NumPy and Feetech support. Set the two port variables to the real serial paths and the two ID variables to the saved LeRobot calibration IDs.
+
+```bash
+python src/data-collect/sage_record.py \
+  --leader-port "$LEADER_PORT" --leader-id "$LEADER_ID" \
+  --follower-port "$FOLLOWER_PORT" --follower-id "$FOLLOWER_ID" \
+  --output src/data-collect/captures/sage --run pilot01-repeat01
+```
+
+1. Type `CONNECT` when the station is ready, then press `s` to record. Hold the starting pose briefly. Move the leader slowly through a short reach, reverse direction, and hold again.
+2. Press `f` to save and disconnect, or `x` to discard and disconnect. The default duration cap is 30 seconds. Run separate captures with new names for the other repeats.
+3. Copy the whole `src/data-collect/captures/sage/real/so101/custom/pilot01-repeat01/` directory to the simulation machine. Keep that copy as the fixed reference for all candidates.
+
+The capture contains SAGE's `control.csv`, `state_motor.csv`, `event.csv` and `joint_list.txt`, plus `capture.json`. It logs the target returned by LeRobot after its relative target limit and the measured follower positions. Timestamps are actual host timestamps in microseconds. The requested rate is 50 Hz by default. Check the measured rate and maximum gap in `capture.json`. Velocities come from position differences and torque is an uncalibrated current-based estimate. Only positions are scored by the comparison script.
+
+The default joint conversion uses the nominal workshop ranges. Verify that the directions, zero positions and jaw opening match this follower before interpreting the errors. For a station-specific linear map, pass `--joint-map PATH.json` at capture time. It takes the six exact SAGE joint names, each mapped to two measured angles in radians. The angles correspond to normalized −100 and +100 for arm joints and 0 and 100 for `Jaw`. A descending pair represents a reversed joint. The map is saved in the capture.
+
+### Compare on the simulation machine
+
+Use the project simulation environment with Isaac Lab 2.3.2, Isaac Sim 5.1 and the checked-in SO-101 USD. The command runs headless, with the workshop arm on its fixed base and the gripper unloaded. Follow the [container setup](README.md#simulation-setup) if needed. The copied recording and the results directory must both be visible inside the container. With the README mounts, put the copy under the host's `src/data-collect/captures/sage` and run the following from `/project/src/data-collect` inside the container.
+
+```bash
+REAL=/captures/sage/real/so101/custom/pilot01-repeat01
+RESULTS=/captures/sage/trials/pilot01-repeat01
+/isaac-sim/python.sh sage_compare.py --real "$REAL" --output "$RESULTS/baseline"
+```
+
+On a native Isaac Lab installation, use its Python interpreter and the corresponding paths to `sage_compare.py`, the recording and the results. This command reads files locally and needs no LeRobot installation or robot connection.
+
+### Run the actuator tuning loop
+
+Each candidate is a JSON object keyed by SAGE joint name. Fields are `stiffness`, `damping`, `effort_limit_sim` and `velocity_limit_sim`. Omitted values use the workshop configuration. For example, save the following as `/captures/sage/wrist-damping-01.json`.
+
+```json
+{
+  "Wrist_Pitch": {"damping": 0.65}
+}
+```
+
+```bash
+/isaac-sim/python.sh sage_compare.py --real "$REAL" \
+  --actuators /captures/sage/wrist-damping-01.json \
+  --output "$RESULTS/wrist-damping-01"
+```
+
+Give the agent the recording path and a writable results directory. Have it run the baseline, write one candidate JSON per trial, and invoke the same comparison command with a new output directory each time. Rank successful trials by the lowest `score_rmse_rad` in `metrics.json`. This is the mean of per-joint position RMSEs. Use `--score-joint Wrist_Pitch` on every trial, including the baseline, if the goal is specifically wrist pitch. The flag can be repeated for several joints. Keep the recording, physics rate, device and score joints fixed while comparing candidates. Use the per-joint peak errors and `traces.csv` to check what changed. Test the best candidate and baseline on a separate capture before adopting the change.
+
+The comparison initializes the simulation from the first measured pose at rest. It holds each target from its recorded timestamp to the next target, quantizes command application to the workshop's 120 Hz physics step by default, and scores simulated positions at the actual measurement times without shifting the traces to improve the score. `metrics.json` includes the effective actuator settings and hashes of the input files. It appears with `traces.csv` after the trial completes. Treat a nonzero exit or missing `metrics.json` as a failed trial. Use free-motion recordings for this comparison. Pickup, release and payload effects need a separate matched scene.
+
 ## How much to collect
 
 | When | Proposed collection | Decision |
@@ -12,7 +67,7 @@ Use SAGE after motor calibration and before a large demonstration run. It measur
 
 Log the motion ID and revision, repetition, calibration ID, payload mass, grasp state, servo settings, actual rate and any stops. Mark contact failure separately from free-motion tracking error. For matched contact trials, reproduce the brick geometry, mass, grip and initial pose in the simulation. Keep unreliable runs for diagnosis and exclude them from model fitting.
 
-## Set up the tools
+## Set up upstream SAGE scripts for prerecorded motion replay
 
 Run these commands once on the simulation machine. Record the revision with the session. Use the same SAGE revision on the station computer. Follow the [SAGE installation instructions](https://github.com/isaac-sim2real/sage/blob/5b31cfa/README.md#installation) for the simulator and the [SO-101 setup instructions](https://github.com/isaac-sim2real/sage/blob/5b31cfa/docs/LEROBOT_REAL.md) for the real driver.
 
