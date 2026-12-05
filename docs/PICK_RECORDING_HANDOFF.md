@@ -1,95 +1,141 @@
-# Handoff: pick recording + inspection pose (5 Dec 2026, ~12:15)
+# RESUME HERE: brick-sort pick recording (state at 5 Dec 2026, ~12:20)
 
-State of the work Peter and Claude did on Peter's laptop, written so another account or session can continue.
-Branch: `worktree-sort-data-diagnosis` (not merged into `main` yet). Plan and control loop: `docs/SORT_PLAN.md`.
+Read this one file to continue where Peter and Claude stopped. Copies: `~/RESUME_PICK_RECORDING.md` (home folder)
+and `docs/PICK_RECORDING_HANDOFF.md` on git branch `worktree-sort-data-diagnosis` (repo `~/physicalAIhack`,
+remote dcarvalh/physicalAIhack; not merged into `main`). Wider plan: `docs/SORT_PLAN.md` on the same branch.
 
-## Why we are re-recording
+**To a new Claude session:** read this file, then do "First actions" below. Work with Peter as described in
+"How Peter wants to work".
 
-`present_v1` (25 Studio episodes) made policies that barely work. No pipeline bug was found (ACT once presented a
-brick on the real arm). The data is small **and** inconsistent: no fixed start pose, two different "present"
-end poses, episodes 20-24 with wrist roll -60..-74 while 0-19 are near 0, and the present pose put the brick
-~8 cm from the inspection camera (blurred, clipped). Details: record of work, entry "~12:00".
+---
 
-## Decisions (Peter)
+## 1. Where we are, in one paragraph
 
-1. **The policy only learns "pick up a brick"**: episodes end with the brick lifted ~5 cm and held still.
-   Moving it to the camera is **scripted**: a joint glide to the fixed inspection pose in `src/vla/poses.json`.
-2. **Inspection crop = plain wall only**: square x=420, y=30, size 440 in the 1280x720 inspection D415
-   (serial 243722061698). Background inside it is wall only (no laptop, window, door or plates).
-3. **Inspection pose** (found with the probe, `docs/inspect_pose/sweep_02.jpg`): pan -22.4, lift -39.3,
-   elbow 38.9, wrist flex 43.5, roll -53.8, gripper 18.4. Brick ~16 cm from the lens, 190-230 px, stays inside
-   the crop while roll sweeps -98..-4 (about 160 deg: underside, then the stud sides).
-   **To do:** Peter wants it "a tiny bit closer". Redo with the probe (2 min).
-4. **Home / start pose = the leader's folded rest pose** (pan -2.8, lift -98.9, elbow 99.7, wrist flex -57.9,
-   roll -53, gripper 29.2). It is stable under gravity, so the leader doesn't drop when its torque is released
-   after a reset. (The first version used a raised pose and the leader fell when released.)
-5. **Recordings must end up in Physical AI Studio.** We record with our own loop (it needs the scripted reset),
-   stored exactly like Studio's own datasets (1280x720, Studio camera names), and import the finished dataset
-   into Studio (Import dataset; API: `POST /api/projects/{id}/imports/datasets:prepare` → `:upload` →
-   `:finalize`). Studio project `EWBN #3` = `a8d6bf43-5b76-47e8-b3ac-56f4475f7b5b`.
-6. Peter wants slow, one-step-at-a-time instructions while he teleoperates.
+The brick sorter needs a policy that picks bricks. The first policies (ACT/SmolVLA/Pi0.5 trained on Studio dataset
+`present`, 25 episodes) barely work because the demos were few and inconsistent. We decided to re-record a simpler
+task, **"pick up a brick"**, with a script that puts both arms in the same start pose before every episode and
+judges each episode by itself. The recorder (`src/vla/record_pick.py`) and the inspection pose are ready. We stopped
+**before recording the first real episode**: `~/vla-recordings/pick` has 0 episodes.
 
-## Tools (all in `src/vla/`, run with Studio's Python)
+## 2. Decisions so far (Peter)
 
-```bash
-cd ~/physicalAIhack          # or this worktree
-PY=~/physical-ai-studio/application/backend/.venv/bin/python
-# Needed for the OpenCV windows (this OpenCV only ships the X11 plugin; Qt can't find it by itself):
-export DISPLAY=:0 QT_QPA_PLATFORM=xcb XAUTHORITY=$(ls /run/user/1000/.mutter-Xwaylandauth.* | head -1) \
-  QT_QPA_PLATFORM_PLUGIN_PATH=~/physical-ai-studio/application/backend/.venv/lib/python3.13/site-packages/cv2/qt/plugins/platforms
-```
+1. **Policy = pick only.** An episode ends with the brick lifted ~5 cm and held still. Moving the brick to the
+   inspection camera is **scripted** (joint glide to the fixed `inspect` pose), then a scripted wrist-roll sweep
+   with PatchCore, then (later) place on a plate. The state machine around it is in `docs/SORT_PLAN.md`.
+2. **Start/home pose = the leader's folded rest pose**: pan -2.8, lift -98.9, elbow 99.7, wrist flex -57.9,
+   roll -53, gripper 29.2. It's stable under gravity. (A raised home made the leader fall when its torque was
+   released. Peter: "that cannot be".)
+3. **Inspection crop = plain wall only**: square x=420, y=30, size 440 px in the 1280x720 image of the inspection
+   D415 (serial 243722061698). Peter's idea: the brick only appears against the blank wall.
+4. **Inspection pose** (joint values in `src/vla/poses.json` → `inspect`): pan -22.4, lift -39.3, elbow 38.9,
+   wrist flex 43.5, roll -53.8, gripper 18.4. Brick ~16 cm from the lens, 190-230 px wide, stays in the crop while
+   roll sweeps -98..-4 (underside, then stud sides). Evidence: `docs/inspect_pose/sweep_02.jpg`.
+   **Peter wants it "a tiny bit closer"** → redo with the probe before relying on it.
+5. **Recordings must end up in Physical AI Studio.** Our recorder stores them exactly like Studio does (LeRobot v3,
+   1280x720, Studio camera names "overhead camera " / "end effector cam" / "table side camera"), then the finished
+   dataset is imported into Studio project **EWBN #3** (`a8d6bf43-5b76-47e8-b3ac-56f4475f7b5b`) via Studio's
+   Import dataset (API: `POST /api/projects/{id}/imports/datasets:prepare` → `PUT .../{job}:upload` →
+   `POST .../{job}:finalize`; Studio runs at http://localhost:7860). Not done yet.
+6. Episodes are judged automatically (Peter asked for it): see section 5.
 
-| Tool | What it does |
-|---|---|
-| `$PY src/vla/record_pick.py` | Recording loop → `~/vla-recordings/pick` (LeRobot v3, 1280x720, task "pick up a brick"). |
-| `$PY src/vla/inspect_pose.py --out runs/inspect_pose/<name>` | Teleop probe for the inspection pose: live crop view, auto snapshots, `s` = wrist-roll sweep, `q` = quit. |
-| `src/vla/poses.json` | `home`, `inspect`, `inspect_roll_sweep`, crop box. Read by `record_pick.py`. |
+## 3. How Peter wants to work
 
-### One episode in `record_pick.py`
+- Peter teleoperates with the leader arm; Claude runs the scripts in the background, watches the log, and coaches.
+- **One step at a time, short messages.** Peter said "you're talking too fast. Slow down and tell me what to do."
+  Number the step, say exactly what to do, then wait.
+- Claude may treat a step as done when the camera/log shows it is done (Peter: "assume done when you see it's okay").
+- Comment on each event briefly; don't flood.
+- Standing rule: after each significant step, append a dated entry to `PETER_INTEL_CLAUDE_RECORD_OF_WORK.md`.
 
-1. RESET: both arms glide to `home` (3 s), the leader goes limp. Hands off the leader until GO.
-2. GO (recording): pick a brick, lift ~5 cm, hold still. **The episode ends and is kept by itself**
-   (`PickJudge`: the gripper stops in the holding range 14-26, where an empty gripper closes to 8-13; then the
-   arm moves >6 units; then everything is still for 1 s). The top line of the window says what it waits for;
-   "EMPTY GRIP?" means it closed on nothing. `d` = discard, space = keep by hand, `q` = quit.
-   After 45 s it stops and waits for space/d.
-3. NOT RECORDING: teleop stays on. Put the brick back somewhere new, open the gripper, press space → next reset.
+## 4. Hardware and environment
 
-Stop it cleanly with `q` in the window, or Ctrl+C / `kill -INT <python pid>` (not the wrapper shell). Then
-`finalize()` runs. A dataset left with 0 episodes is removed on the next start.
+- Laptop user `intel`. Follower arm USB serial **5B8E115559**, leader **5C93149332** (ttyACM numbers swap after a
+  replug; all scripts find arms by serial). Calibrations: LeRobot ids `follower` / `leader` (never recalibrate).
+- Cameras: overhead D415 (USB serial 344223022170, opened as V4L2), wrist `USB2.0_CAM1` (MJPG), inspection/side
+  D415 RealSense serial 243722061698. All 1280x720@30.
+- Python: `PY=~/physical-ai-studio/application/backend/.venv/bin/python` (LeRobot 0.7, Studio's venv).
+- OpenCV windows need (this OpenCV ships only the X11 plugin and Qt can't find it alone):
+  ```bash
+  export DISPLAY=:0 QT_QPA_PLATFORM=xcb XAUTHORITY=$(ls /run/user/1000/.mutter-Xwaylandauth.* | head -1) \
+    QT_QPA_PLATFORM_PLUGIN_PATH=~/physical-ai-studio/application/backend/.venv/lib/python3.13/site-packages/cv2/qt/plugins/platforms
+  ```
+- Close any Studio teleop/recording session before running our scripts (they need the arm ports and cameras).
+- **State at handoff:** both arms folded at the rest pose; follower torque on (holding); leader torque off;
+  no script running.
 
-### Recording protocol (to fix what was wrong in present_v1)
+## 5. Tools (in `src/vla/` on the branch)
 
-- Same start pose every time (the script does it). Vary only which brick and where it is.
-- One decisive pass, ~10 s. Open, go down, close, lift straight up, hold.
-- Target: ~100 episodes, then train (ACT first: learns from small data, ~3 ms/step on the iGPU).
-- Keep 2-3 episodes aside for replay on unseen data.
+### `record_pick.py`: the recording loop
+Run (from the repo root, with the env above): `$PY -u src/vla/record_pick.py` → `~/vla-recordings/pick`
+(resumes if it exists; a leftover with 0 episodes is deleted and restarted). Window: 3 cameras stacked vertically
+(overhead, wrist, side), status line on top. Each episode:
 
-## Data now
+1. **RESET** (hands off the leader): leader and follower glide together to `home` (3 s), then the leader goes limp.
+   Log: `reset done ...`, `GO: episode N`.
+2. **GO, recording**: pick a brick, lift ~5 cm, hold still. **Ends and is kept by itself** when `PickJudge` sees:
+   gripper settled in 14-26 (holding a Duplo 2x2 ≈ 17; an empty close goes to 8-13) → the arm then moves
+   > 6 units → everything still for 1 s. Log: `auto: GOOD ...`, `kept episode N`. Status shows "EMPTY GRIP?"
+   if it closed on nothing. Keys: `d` discard, space keep by hand, `q` quit. At 45 s it stops and waits for space/d.
+3. **NOT RECORDING**: teleop on. Put the brick back somewhere new, open the gripper, press space → next RESET.
+
+Stop: `q` in the window, or `kill -INT <python pid>` (the Python process, not the wrapper shell). That runs
+`finalize()`. Judge checked offline on test data only (good pick auto-ended at 20.4 s; idle episode never ended).
+**Not yet run on the arms with the rest-pose home + 1280x720 storage.** Watch the first episode closely.
+
+### `inspect_pose.py`: find/adjust the inspection pose
+`$PY src/vla/inspect_pose.py --out runs/inspect_pose/<name>`. Follower eases onto the leader (3 s), then copies it.
+Window = inspection camera with the white crop square; brick box green when inside; shows size px, distance,
+offset from crop centre, sharpness. Auto snapshot after 1.5 s still (`runs/.../poses.jsonl`, images incl.
+256 px crop). Keys: space snapshot, `s` roll sweep (8 views, saves `sweep_NN.jpg`), `q` quit.
+Tips from the first session: keep wrist roll away from its ends (±98) so the sweep can turn both ways; the
+gripper should point across the camera view, not into it.
+
+### Other files
+- `src/vla/poses.json`: `home`, `inspect`, `inspect_roll_sweep` [-98, -4], crop box.
+- `src/vla/prepare_dataset.py --src ~/vla-recordings/pick --name pick_v2`: makes the training set (640x360, trims
+  idle start, caps end hold). `src/vla/modal_train.py`: trains on Modal. `src/vla/run_policy.py`: runs a policy.
+- `src/vla/move_to_start.py`: old start-pose mover (uses the old raised pose; not used by the recorder).
+
+## 6. Data
 
 | Where | What |
 |---|---|
-| `~/vla-recordings/pick` | New dataset, **0 episodes** (recording stopped before the first one). |
-| `~/vla-recordings/pick_v1` | Test run at 640x360: ep 0 = good pick, ep 1 = idle (Peter: discard). Not for Studio. |
-| `~/vla-data/present_v1` | Old prepared present data (25 eps). |
-| `runs/inspect_pose/probe1/` (gitignored) | Probe snapshots + sweeps; the chosen ones are copied to `docs/inspect_pose/`. |
+| `~/vla-recordings/pick` | The new dataset. **0 episodes.** |
+| `~/vla-recordings/pick_v1` | Test only, 640x360: ep 0 good pick, ep 1 idle (Peter: discard). Don't import. |
+| `~/vla-data/present_v1` | Old prepared `present` data (25 eps). |
+| `~/vla-runs/` | Old trained models (ACT/SmolVLA/Pi0.5 on present_v1, all weak). |
+| `runs/inspect_pose/probe1/` (gitignored, in the worktree) | Probe snapshots + sweeps. |
 
-## Next steps
+## 7. First actions for the next session
 
-1. Probe again, inspection pose a tiny bit closer → update `inspect` in `poses.json`.
-2. Record ~100 pick episodes with `record_pick.py`.
-3. Import `~/vla-recordings/pick` into Studio (project EWBN #3).
-4. `prepare_dataset.py --src ~/vla-recordings/pick --name pick_v2` → train ACT on Modal (`modal_train.py`) and/or
-   through Studio's Modal target.
-5. Write the scripted part: lifted pose → glide to `inspect` → roll sweep with PatchCore → glide to plate
-   (`sort_cycle.py`, see SORT_PLAN).
+1. `cd ~/physicalAIhack && git fetch && git checkout worktree-sort-data-diagnosis` (or work in the existing
+   worktree `~/physicalAIhack/.claude/worktrees/sort-data-diagnosis`).
+2. Ask Peter if he wants the inspection pose closer **now** or after recording. If now: run `inspect_pose.py`,
+   coach him one step at a time to bring the brick ~2-3 cm closer inside the crop, press `s`, check the sweep
+   stays inside the crop, update `inspect` in `poses.json`.
+3. Start `record_pick.py` in the background with the env from section 4. Watch the log for `GO`, `auto:`, `kept`,
+   `discarded`, `EMPTY`, `Traceback`. Coach Peter: GO → pick, lift, hold → (auto keep) → put back, open, space.
+4. After the first kept episode, check it: gripper trace and frame count in `~/vla-recordings/pick/data`, and that
+   the frames are 1280x720.
+5. Record ~100 episodes (vary brick and position, same start pose, one decisive ~10 s pass). Keep 2-3 aside.
+6. Import into Studio (EWBN #3). Then `prepare_dataset.py` → train ACT (Modal) → test with `run_policy.py`.
+7. Then the scripted part (`sort_cycle.py`): lifted → glide to `inspect` → roll sweep + PatchCore → place.
+8. Merge the branch into main when Peter agrees (this session's push to main was blocked by the permission system):
+   `git checkout main && git pull && git merge worktree-sort-data-diagnosis && git push`.
 
-## Gotchas seen today
+## 8. Background: why the first policies failed (diagnosis, ~12:00)
 
-- Leader found with torque ON at ~11:30 (cause unknown; maybe a power cycle). LeRobot's leader connect turns it off.
-  Manual fix: disable torque on the leader bus (serial 5C93149332) only when it rests folded.
-- One-off `Failed to enable torque ... wrist_flex (ID 4): Operation timed out` on follower connect: all servos were
-  fine when pinged (7.7 V, 30 C); just rerun.
-- After replugging, ttyACM numbers swap; every script finds the arms by USB serial (follower 5B8E115559,
-  leader 5C93149332).
-- `git push` to `main` was blocked by the permission classifier this session; work is on the branch.
+- Pipeline OK: replay on a training episode matched (ACT MAE 3.3, SmolVLA 2.0 normalized units) and ACT once picked
+  and presented a brick on the real arm (`~/vla-rollouts/first_working.mp4`). SmolVLA/Pi0.5 hovered, never grasped.
+- `present_v1` problems: start pose not fixed (std 16-28 units on lift/elbow/wrist/roll; ~8 episodes start above a
+  brick); two different present end poses; eps 20-24 with roll -56..-74 vs ~0 for the rest; 7.5-27.8 s episodes;
+  3-7 bricks in training scenes vs 1-2 in tests; the present pose put the brick ~8 cm from the inspection camera
+  (blurred, clipped).
+
+## 9. Gotchas seen
+
+- Leader was found with torque ON (~11:30, cause unknown, maybe a power cycle); switched off by hand. LeRobot's
+  leader connect turns it off anyway.
+- One-off follower connect error `Failed to enable torque ... wrist_flex (ID 4): Operation timed out`: all servos
+  pinged fine (7.7 V, ~31 C); rerun.
+- `inspect_pose.py` sweep: if roll starts at its end stop, half the views are identical.
