@@ -145,3 +145,31 @@ class CalibrationTest(unittest.TestCase):
                 self.assertLess(np.linalg.norm(pose[:3, 3] - cam.xyz), .005)
                 error = Rotation.from_matrix(pose[:3, :3].T @ cam.optical_axes())
                 self.assertLess(error.magnitude(), np.deg2rad(1))
+
+    def test_missing_inspection_board_uses_identity_extrinsics(self):
+        cfg = load()
+        png = cv2.imencode(".png", BOARD.generateImage((1000, 700)))[1].tobytes()
+        log = StringIO()
+        with Sim(replace(cfg, items=[]), board_png=png) as station:
+            capture = station.capture
+
+            def capture_with_hidden_board(name):
+                frame = capture(name)
+                if name == cfg.inspection_camera:
+                    return replace(frame, rgb=np.zeros_like(frame.rgb))
+                return frame
+
+            with patch.object(station, "capture", side_effect=capture_with_hidden_board), redirect_stdout(log):
+                entries = collect(station, True)
+
+        self.assertEqual(set(entries), set(cfg.cameras))
+        inspection = entries[cfg.inspection_camera]
+        np.testing.assert_array_equal(inspection["parent_from_camera"], np.eye(4))
+        self.assertEqual(inspection["intrinsics"], inspection["realsense"]["color"]["intrinsics"])
+        self.assertIn("inspection is using identity extrinsics", log.getvalue())
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "calibration.json"
+            path.write_text(json.dumps(dict(version=1, cameras=entries), allow_nan=False))
+            cfg = load_calibration(cfg, path)
+
+        np.testing.assert_array_equal(cfg.cameras[cfg.inspection_camera].optical_axes(), np.eye(3))

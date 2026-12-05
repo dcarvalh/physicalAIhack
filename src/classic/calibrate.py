@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from .calibration import matrix, transform
+from .calibration import matrix, transform, valid_transform
 from .config import DEFAULT_STATION, load
 
 BOARD = cv2.aruco.CharucoBoard((10, 7), .025, .018,
@@ -31,7 +31,23 @@ def camera_entry(parent, pose, size, k, distortion):
                 distortion=np.asarray(distortion).flatten().tolist())
 
 
-def solve(samples, size, tripods, sim):
+def tripod_pose(name, points, uv, k, base_board):
+    if points is None:
+        raise ValueError("Too few visible board corners.")
+    ok, v, p = cv2.solvePnP(points, uv, k, None)
+    if not ok or p[2].item() <= 0:
+        raise ValueError(f"Cannot estimate the board pose for {name}.")
+    projected = cv2.projectPoints(points, v, p, k, None)[0]
+    error = np.sqrt(np.mean(np.sum((uv - projected)**2, axis=2)))
+    if not np.isfinite(error) or error > 1.5:
+        raise ValueError(f"Poor board fit for {name}. Check its image.")
+    camera_from_board = transform(cv2.Rodrigues(v)[0], p)
+    if not valid_transform(camera_from_board):
+        raise ValueError(f"Invalid board pose for {name}.")
+    return base_board @ np.linalg.inv(camera_from_board)
+
+
+def solve(samples, size, tripods, sim, inspection_camera):
     hands, objects, pixels = zip(*samples)
     # The simulated lens is ideal. Estimate radial and tangential terms on hardware.
     flags = cv2.CALIB_FIX_K3
@@ -60,14 +76,13 @@ def solve(samples, size, tripods, sim):
     entries = {"wrist": camera_entry("gripper", mount, size, k, dist)}
     for name, (points, uv, frame_size, intrinsics) in tripods.items():
         k = matrix(intrinsics)
-        ok, v, p = cv2.solvePnP(points, uv, k, None)
-        if not ok or p[2].item() <= 0:
-            raise ValueError(f"Cannot estimate the board pose for {name}.")
-        projected = cv2.projectPoints(points, v, p, k, None)[0]
-        error = np.sqrt(np.mean(np.sum((uv - projected)**2, axis=2)))
-        if not np.isfinite(error) or error > 1.5:
-            raise ValueError(f"Poor board fit for {name}. Check its image.")
-        pose = base_board @ np.linalg.inv(transform(cv2.Rodrigues(v)[0], p))
+        try:
+            pose = tripod_pose(name, points, uv, k, base_board)
+        except (ValueError, cv2.error) as exc:
+            if name != inspection_camera:
+                raise
+            print(f"Warning: {name} is using identity extrinsics. {exc}")
+            pose = np.eye(4)
         entries[name] = camera_entry("base", pose, frame_size, k, np.zeros(5))
     return entries
 
@@ -115,12 +130,13 @@ def collect(station, sim):
         while True:
             frame = station.capture(name)
             match = corners(frame.rgb)
-            if match is not None:
+            if match is not None or name == station.cfg.inspection_camera:
                 break
             if sim:
                 raise ValueError(f"Cannot see the simulated board from {name}.")
             input(f"Too few board corners in {name}. Clear the view and press Enter. ")
-        tripods[name] = (*match, frame.rgb.shape[1::-1], frame.intrinsics)
+        points, uv = match if match is not None else (None, None)
+        tripods[name] = (points, uv, frame.rgb.shape[1::-1], frame.intrinsics)
     samples = []
     views = sim_views(motion) if sim else manual_views()
     for _ in views:
@@ -140,7 +156,7 @@ def collect(station, sim):
         if sim:
             inspect_sim_pose(station)
         if len(samples) == 18:
-            entries = solve(samples, frame.rgb.shape[1::-1], tripods, sim)
+            entries = solve(samples, frame.rgb.shape[1::-1], tripods, sim, station.cfg.inspection_camera)
             for name in tripods:
                 entries[name]["realsense"] = station.realsense_calibration(name)
             return entries

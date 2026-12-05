@@ -20,7 +20,9 @@ To see what the cameras see at startup, save a capture. Each tripod camera suppl
 
 ## Calibrate the cameras
 
-Use one flat ChArUco board with 10 × 7 **squares**, 25 mm square sides, 18 mm marker sides, and dictionary `DICT_6X6_250`. The printed grid measures 250 × 175 mm. Put it on the table where both tripods and the wrist can see it. Keep the board and tripods fixed until calibration ends. The script finds the board pose.
+Use one flat ChArUco board with 10 × 7 **squares**, 25 mm square sides, 18 mm marker sides, and dictionary `DICT_6X6_250`. The printed grid measures 250 × 175 mm. Put it on the table where the overview and wrist cameras can see it. Keep the board and tripods fixed until calibration ends. The script finds the board pose.
+
+If the inspection camera has too few visible corners or its board pose fit fails, calibration reports a warning and saves identity extrinsics for that camera.
 
 Run these commands to calibrate the simulated station, then sort with the saved file. The repository also includes [a calibration from the default simulation](sim-calibration.json).
 
