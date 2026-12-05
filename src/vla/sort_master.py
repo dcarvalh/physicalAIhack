@@ -11,6 +11,8 @@ Stop at any time: Ctrl+C or `touch src/vla/STOP` (the arm holds its pose, torque
 Everything after `--` goes to sort_cycle.py unchanged, e.g. `-- --place-timeout 30`.
 --real also starts the live dashboard (src/dashboard/server.py --live, low priority, keeps running after the run so
 the results stay on screen) unless it is already up or --no-dashboard is given, and opens it in the browser.
+--real also logs power, temperature and NPU/iGPU busy at 1 Hz (src/metrics/telemetry.py -> runs/telemetry-*.csv,
+stopped when the run ends) so the dashboard shows W, degrees C and J per brick; --no-telemetry turns it off.
 """
 
 from __future__ import annotations
@@ -127,6 +129,12 @@ def run_checks(a) -> None:
     stop = HERE / "STOP"
     check("WARN" if stop.exists() else "OK", "STOP file", "exists (sort_cycle removes it at start)" if stop.exists()
           else "none")
+    rapl = glob.glob("/sys/class/powercap/intel-rapl:*/energy_uj")
+    readable = bool(rapl) and all(os.access(p, os.R_OK) for p in rapl)
+    check("OK" if readable else "WARN", "power counters",
+          "RAPL readable: --real logs W, temperature and J per brick" if readable else
+          "RAPL not readable: no power or J per brick. Once per boot: "
+          "sudo chmod a+r /sys/class/powercap/intel-rapl:*/energy_uj")
     if dashboard_up():
         check("OK", "dashboard", f"{DASHBOARD} is up")
     elif a.no_dashboard:
@@ -166,6 +174,21 @@ def start_dashboard() -> None:
                          start_new_session=True)
 
 
+def start_telemetry() -> subprocess.Popen | None:
+    """1 Hz power/temperature CSV (src/metrics/telemetry.py) in its own low-priority process; reads sysfs only."""
+    out = ROOT / "runs" / f"telemetry-{time.strftime('%m%d-%H%M%S')}.csv"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        p = subprocess.Popen([sys.executable, "-I", str(HERE.parent / "metrics" / "telemetry.py"), "--out", str(out)],
+                             cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             preexec_fn=lambda: os.nice(10))
+    except OSError as e:
+        print(f"telemetry: could not start ({e}); running without it", flush=True)
+        return None
+    print(f"telemetry: logging power and temperature to {out} (pid {p.pid})", flush=True)
+    return p
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--real", action="store_true", help="really run the arm (default: dry run, nothing moves)")
@@ -174,6 +197,7 @@ def main() -> None:
     ap.add_argument("--views", type=int, default=4, help="wrist angles to inspect (sort_cycle default 4)")
     ap.add_argument("--device", default="GPU", help="OpenVINO device for both policies (GPU = iGPU)")
     ap.add_argument("--no-dashboard", action="store_true", help="don't start the live dashboard server")
+    ap.add_argument("--no-telemetry", action="store_true", help="don't log power/temperature (src/metrics/telemetry.py)")
     ap.add_argument("--voice", action="store_true", help="spoken feedback (src/voice/narrator.py, own process)")
     argv = sys.argv[1:]
     extra = argv[argv.index("--") + 1:] if "--" in argv else []
@@ -208,6 +232,7 @@ def main() -> None:
           "SmolVLA place (green = good, blue = defect).\nStop: Ctrl+C or `touch src/vla/STOP`.", flush=True)
     if input('Type "go" to start: ').strip().lower() != "go":
         sys.exit("Not started.")
+    tele = None if a.no_telemetry else start_telemetry()
     voice = None
     if a.voice:   # reads runs/dashboard/events.jsonl only; it can't slow or stop the arm
         voice = subprocess.Popen([sys.executable, str(ROOT / "src/voice/narrator.py")]
@@ -218,6 +243,8 @@ def main() -> None:
         if voice:
             time.sleep(4)   # let it say "Stopping" / "Batch complete"
             voice.terminate()
+        if tele:
+            tele.terminate()
     sys.exit(rc)
 
 

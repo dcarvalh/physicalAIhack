@@ -334,3 +334,9 @@
 - Efficiency gaps: no power/temp from a real run (telemetry.py/bench.py not in repo, not started by sort_master), no per-device ms+mJ for our own models (only ResNet-50), no before/after table, synchronous policy (arm stalls ~105 ms per chunk), INT8 SmolVLA not made. Compute ≈ 8% of a 70.7 s cycle.
 - Top tasks: telemetry in every run (1 h), before/after bench on SmolVLA + PatchCore (1.5 h), async chunk prefetch (1.5 h, Mike's file), INT8 weight-only via Studio (1.5 h), 10-min thermal soak (0.5 h), efficiency slide (0.5 h).
 - Open: Peter to pick which tasks to start.
+
+## 2026-12-05 ~22:35 CET: Efficiency measurement kit (thread "Find rubric gaps, focus on efficiency")
+- New src/metrics/: telemetry.py + bench.py (moved from project files into the repo) and bench_models.py: SmolVLA pick/place FP16 + INT8 variant on CPU/iGPU (loop inputs: 2 × 1280×720 frames), PatchCore CPU/GPU/NPU, policy-iGPU + PatchCore-NPU concurrent, 10-min thermal soak; p50/p99 ms, net-of-idle mJ (RAPL package), temp, throttles; writes runs/bench/*.json (dashboard reads PatchCore rows) + markdown tables.
+- sort_master.py: --real starts telemetry (nice 10, stopped at end; --no-telemetry), new "power counters" check (RAPL readable).
+- Tested in the cloud on CPU with a stand-in PatchCore IR and a fake InferenceModel (no GPU/NPU/RAPL there): all 4 parts run, JSON/CSV/markdown written. Not yet run on the laptop.
+- New docs/TODO_LAPTOP_EFFICIENCY.md for the robot laptop (~45 min, arm idle, after the PatchCore retrain): RAPL chmod, Studio INT8 optimize, INT8 vs FP16 accuracy, bench, soak, commit to docs/efficiency_20261205/.
