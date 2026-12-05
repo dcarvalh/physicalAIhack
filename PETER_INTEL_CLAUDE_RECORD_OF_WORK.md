@@ -118,3 +118,10 @@
 
 ## 2026-12-05 — Stable arm calibrations committed
 - Added calibrations/stable/so101_follower.json and so101_leader.json (from Studio exports in ~/Downloads; leader = the "(new)" re-calibration) plus a README with restore commands. Follower file matches the one installed in the LeRobot cache.
+
+## 2026-12-05 05:15 — Real station camera calibration (classic)
+- Original `classic.calibrate --backend real` failure: local-station.toml still had example serials (`No device connected`), no follower calibration in the LeRobot cache, and a Studio teleop session holding the arm ports and cameras (frees them when the session closes).
+- Calibrated with the follower motorised (torque on) instead of hand-posing: 36 wrist views over the whole board incl. far end, MuJoCo clearance/collision/no-go checks, start and end in the folded home pose.
+- Fitted joint zero offsets (lift +7.0, elbow -5.3 deg incl. gravity sag) -> board agreement 7.1 mm, wrist 0.18 px.
+- Base-frame camera positions: overview (0.509, 0.024, 0.424), inspection (0.280, 0.279, 0.103), wrist (-0.003, 0.052, -0.060) from the gripper.
+- Files + scripts + raw views in calibrations/station/ (README explains use and re-running).
