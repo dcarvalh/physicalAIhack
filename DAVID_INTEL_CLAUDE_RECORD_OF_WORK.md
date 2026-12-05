@@ -48,3 +48,9 @@ Dated log of Claude's work on this laptop (agent name Peter, git user dcarvalh),
 - Bells and leader lock/release at the start pose worked.
 - Reset stops a little short at the start pose (follower 3–5, leader 3–7) because of gravity.
 - At GO, the wrist camera only gives a WARN for "moved", because the brick position differs from the reference.
+
+## 2026-12-05 — real recording started (~14:48)
+
+- Started recording into `~/vla-recordings/pick` and `~/vla-recordings/place`.
+- Bad-episode list: `~/vla-recordings/BAD_EPISODES.txt`. Drop those episodes before training.
+- Place ep 3 (blue, 549 frames) fumbled: space was pressed to save, but keep is now `k`, so the judge kept it late.
