@@ -27,3 +27,11 @@ Dated log of Claude's work on this laptop (agent name Peter, git user dcarvalh),
 ## 2026-12-05 — record_pick: beep on every "your turn" prompt
 
 `record_pick.py` plays a bell (`pw-play`, freedesktop `bell.oga`) when it waits for space: GO, leader hand-over, NOT REC. A warning sound plays at the 45 s time-up prompt. Starting test cycle 5 (green, then blue).
+
+## 2026-12-05 — new start pose: wrist camera looking down
+
+- New `src/vla/start_pose.py`: teleop with the wrist camera shown live (crosshair, joint values); space saves the pose and the frames to `runs/start_pose/`.
+- Peter saved pose 1 (14:40): pan -6.0, lift -34.8, elbow 10.2, wrist_flex 82.3, roll -54.4, gripper 28.3. The wrist camera sees the whole taped area and both plates.
+- It is now `start` in `poses.json`. `record_pick.py` resets both arms to `start` (new `--start` flag) instead of the folded `home`.
+- The leader stays locked at `start`, because limp it would sag. At the bell, Peter holds the leader and presses space (GO), which releases it.
+- `home` stays the park pose: a locked leader glides there before its torque goes off on quit.

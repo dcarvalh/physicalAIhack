@@ -44,5 +44,14 @@
     "wrist_flex": 59.0,
     "wrist_roll": -51.9,
     "gripper": 17.2
+  },
+  "_note_start": "start = where every pick episode starts (Peter, 2026-12-05 14:40, src/vla/start_pose.py, runs/start_pose/1205-1438 pose 1): wrist camera looks straight down at the whole taped area, plates at the edge. Not stable for the leader under gravity, so record_pick.py keeps the leader locked here until Peter holds it and presses GO. home (folded rest) stays the park pose.",
+  "start": {
+    "shoulder_pan": -6.0,
+    "shoulder_lift": -34.8,
+    "elbow_flex": 10.2,
+    "wrist_flex": 82.3,
+    "wrist_roll": -54.4,
+    "gripper": 28.3
   }
 }

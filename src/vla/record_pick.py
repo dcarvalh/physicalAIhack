@@ -1,4 +1,4 @@
-"""Record "pick up a brick" demos with a scripted reset: both arms go to the same home pose before every episode.
+"""Record "pick up a brick" demos with a scripted reset: both arms go to the same start pose before every episode.
 
   PY=~/physical-ai-studio/application/backend/.venv/bin/python
   $PY src/vla/record_pick.py                       # appends to ~/vla-recordings/pick
@@ -7,8 +7,9 @@
 Startup: camera_check.py runs first (cameras live, 1280x720, exposure, sharpness, not moved vs the reference
 in runs/camera_check/reference/, inspection crop plain): any FAIL stops here, before anything moves.
 Each cycle (default; --pick-only gives the old pick + put-back loop):
-  1. RESET (hands off the leader): leader and follower glide together to the home pose, then the leader goes limp.
-  2. WAIT: put a brick on the table by hand, hands out of view, space = GO. GO first re-checks the current frames
+  1. RESET (hands off the leader): leader and follower glide together to the start pose (wrist camera looking
+     down); the leader stays locked there (it would sag if limp).
+  2. WAIT (bell): put a brick on the table by hand, hold the leader, space = GO (releases the leader). GO first re-checks the current frames
      (exposure, sharpness, moved, frozen, crop): on a FAIL it says why and waits; g = go anyway.
   3. GO, recorded: teleoperate. Pick the brick, lift it ~5 cm, hold still. Ends and is kept by itself (PickJudge),
      or k = keep, d/Backspace = discard, q = quit (discards the open episode).
@@ -20,7 +21,8 @@ Each cycle (default; --pick-only gives the old pick + put-back loop):
      "place the brick on the green plate" / "... blue plate" get the same number of demos), open the gripper,
      hold still: kept by itself (PlaceJudge). Then back to 1.
   Discarded -> teleop on, fix the scene, space = reset.
-Home pose: "home" in poses.json (the leader's folded rest pose, so it does not drop when its torque goes off).
+Poses (poses.json): "start" = episode start (--start); "home" = the leader's folded rest pose (--home), where a
+locked leader is parked on quit before its torque goes off. --pick-only releases the leader at the start pose.
 Data: LeRobot v3 dataset, Studio camera names, 1280x720 like Studio's own recordings (importable into Studio).
 Train-ready via prepare_dataset.py --src ~/vla-recordings/<name>. Close any Studio session first.
 """
@@ -63,6 +65,7 @@ FPS = 30
 STORE_SIZE = (1280, 720)   # same as Studio recordings
 POSES = json.loads((Path(__file__).resolve().parent / "poses.json").read_text())
 HOME = [POSES["home"][j] for j in JOINTS]
+START = [POSES["start"][j] for j in JOINTS]
 INSPECT = np.array([POSES["inspect"][j] for j in JOINTS])
 ROLL_LO, ROLL_HI = POSES["inspect_roll_sweep"]
 N_VIEWS = int(POSES.get("inspect_views", 12))
@@ -169,8 +172,9 @@ def leader_pose(leader) -> np.ndarray:
     return np.array([a[f"{j}.pos"] for j in JOINTS], dtype=float)
 
 
-def reset(robot, leader, home: np.ndarray, seconds: float, show):
-    """Glide follower and leader together to `home`, then release the leader."""
+def reset(robot, leader, home: np.ndarray, seconds: float, show, release: bool = True):
+    """Glide follower and leader together to `home` (the start pose); release the leader only if `release`
+    (the start pose is not stable for the leader under gravity: it stays locked until Peter holds it)."""
     bus = leader.bus
     lstart = leader_pose(leader)
     bus.sync_write("Goal_Position", {j: float(v) for j, v in zip(JOINTS, lstart)})   # no jump on enable
@@ -185,7 +189,8 @@ def reset(robot, leader, home: np.ndarray, seconds: float, show):
         show("RESET - hands off the leader", None)
         time.sleep(1 / FPS)
     time.sleep(0.5)
-    bus.disable_torque()
+    if release:
+        bus.disable_torque()
     err = np.abs(read_state(robot) - home).max()
     lerr = np.abs(leader_pose(leader) - home).max()
     print(f"reset done: follower max error {err:.1f}, leader {lerr:.1f}", flush=True)
@@ -384,7 +389,10 @@ def main():
     ap.add_argument("--place-name", default="place")
     ap.add_argument("--root", default=str(Path.home() / "vla-recordings"))
     ap.add_argument("--home", default=",".join(f"{v:g}" for v in HOME),
-                    help="home pose, 6 normalized values (pan,lift,elbow,wflex,roll,gripper)")
+                    help="park pose (folded rest) for the leader before its torque goes off, 6 normalized values")
+    ap.add_argument("--start", default=",".join(f"{v:g}" for v in START),
+                    help="start pose of every pick episode (wrist camera looking down), 6 normalized values "
+                         "(pan,lift,elbow,wflex,roll,gripper)")
     ap.add_argument("--reset-seconds", type=float, default=3.0)
     ap.add_argument("--max-seconds", type=float, default=45.0)
     ap.add_argument("--sweep", action="store_true",
@@ -406,6 +414,8 @@ def main():
 
     home = np.array([float(v) for v in args.home.split(",")])
     assert home.shape == (6,), "--home needs 6 values"
+    start = np.array([float(v) for v in args.start.split(",")])
+    assert start.shape == (6,), "--start needs 6 values"
     root = Path(args.root).expanduser()
     ds = open_dataset(root / args.name, STORE_SIZE)
     ds_place = None if args.pick_only else open_dataset(root / args.place_name, STORE_SIZE)
@@ -451,12 +461,12 @@ def main():
     leader_locked = False
     try:
         while True:
-            reset(robot, leader, home, args.reset_seconds, show)
-            leader_locked = False
+            reset(robot, leader, start, args.reset_seconds, show, release=args.pick_only)
+            leader_locked = not args.pick_only   # locked at the start pose until GO
             if not args.pick_only:
-                print("put a brick on the table, hands out of view, then space = GO", flush=True)
+                print("put a brick on the table, then HOLD THE LEADER and space = GO (releases it)", flush=True)
                 beep()
-                k, status, prev, frozen = None, "WAIT: brick on table, hands out, space=GO", {}, {}
+                k, status, prev, frozen = None, "WAIT: brick on table, hold the leader, space=GO", {}, {}
                 while True:
                     tick = time.perf_counter()
                     obs = robot.get_observation()
@@ -484,6 +494,8 @@ def main():
                         print("camera check FAILED: fix it and press space again, or g = go anyway", flush=True)
                 if k == ord("q"):
                     break
+                leader.bus.disable_torque()   # Peter holds it: free for teleop
+                leader_locked = False
 
             # 1) pick (recorded)
             decision, act, n, rate = record_episode(robot, leader, ds, TASK_PICK, PickJudge(), show,
