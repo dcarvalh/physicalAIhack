@@ -174,3 +174,8 @@
 - Models in `~/vla-runs/<run>/checkpoints/<step>/pretrained_model` (Pi0.5 9.4 GB, loads in 76 s). Replay is on a training episode: plumbing check, not generalization. All Modal apps stopped.
 - Pi0.5 in PyTorch on XPU is usable (~1.5 s/chunk), much better than the 8 s CPU figure; OpenVINO export is optional for now.
 - Next: dry run then real runs on the arm (`src/vla/run_policy.py --dry-run`, then without).
+
+## 2026-12-05 10:30 — run_policy camera fix (dry runs failed to open cameras)
+- Cause 1: after a USB replug, `/dev/v4l/by-id/*344223022170-video-index0` pointed at the D415 **depth** node (/dev/video4, Z16), not colour. Each D415 has two index-0 nodes (interface :1.0 depth, :1.3 colour) and udev links whichever registered last.
+- Cause 2: with a bare /dev/videoN path, OpenCV's CAP_ANY picks the FFMPEG backend, which can't set width/height/fps, so LeRobot raised "failed to set capture_width".
+- Fix (`src/vla/run_policy.py`): find each camera by USB serial in sysfs and pick the node that can capture YUYV/MJPG (VIDIOC_ENUM_FMT), and force the V4L2 backend. Verified: dry run with ACT, 90 steps in 3 s, none over budget; overhead/side/wrist frames correct and in colour.

@@ -34,8 +34,9 @@ from common import CAMERAS, DEFAULT_SIZE, IMAGE_PREFIX, TASK_PRESENT, read_meta,
 
 FOLLOWER_SERIAL = "5B8E115559"
 SIDE_REALSENSE_SERIAL = "243722061698"           # "table side camera" (RealSense driver in Studio)
-OVERHEAD_V4L_ID = "*344223022170-video-index0"     # "overhead camera " (plain USB/V4L2 in Studio)
-WRIST_V4L_ID = "*USB2.0_CAM1-video-index0"         # "end effector cam"
+OVERHEAD_USB_SERIAL = "344223022170"   # "overhead camera " (D415 opened as plain USB/V4L2 in Studio)
+WRIST_USB_SERIAL = "USB2.0_CAM1"        # "end effector cam"
+COLOR_FORMATS = {b"YUYV", b"MJPG"}      # D415 colour node offers YUYV; depth is Z16, IR is GREY/UYVY
 CAPTURE = dict(width=1280, height=720, fps=30)     # same as the Studio recordings
 JOINTS = ["shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll", "gripper"]
 
@@ -80,19 +81,67 @@ def find_one(pattern: str, what: str) -> str:
     return hits[0]
 
 
+def _v4l_formats(dev: str) -> set[bytes]:
+    """Pixel formats a V4L2 node can capture (VIDIOC_ENUM_FMT); empty for metadata nodes."""
+    import fcntl
+    import os
+    import struct
+
+    vidioc_enum_fmt = 0xC0405602  # _IOWR('V', 2, struct v4l2_fmtdesc), 64 bytes
+    fmts = set()
+    try:
+        fd = os.open(dev, os.O_RDONLY | os.O_NONBLOCK)
+    except OSError:
+        return fmts
+    try:
+        for i in range(32):
+            buf = bytearray(struct.pack("II", i, 1) + bytes(56))  # index, V4L2_BUF_TYPE_VIDEO_CAPTURE
+            try:
+                fcntl.ioctl(fd, vidioc_enum_fmt, buf)
+            except OSError:
+                break
+            fmts.add(bytes(buf[44:48]))
+    finally:
+        os.close(fd)
+    return fmts
+
+
+def find_color_node(usb_serial: str, what: str) -> str:
+    """The /dev/videoN colour node of the USB camera with this serial.
+
+    /dev/v4l/by-id/*-video-index0 is ambiguous for a D415 (depth and colour interfaces both have an
+    index-0 node, and udev points the link at whichever registered last), so match the USB serial in
+    sysfs and pick the node that can capture YUYV or MJPG.
+    """
+    hits = []
+    for node in sorted(Path("/sys/class/video4linux").glob("video*"), key=lambda p: int(p.name[5:])):
+        usb_dev = (node / "device").resolve().parent
+        serial = usb_dev / "serial"
+        if serial.exists() and serial.read_text().strip() == usb_serial:
+            dev = f"/dev/{node.name}"
+            if _v4l_formats(dev) & COLOR_FORMATS:
+                hits.append(dev)
+    if not hits:
+        sys.exit(f"{what}: no colour video node for USB serial {usb_serial} (unplugged, or held by Studio?)")
+    return hits[0]
+
+
 def make_robot(cameras, port: str | None, max_rel: float, release_torque: bool):
+    from lerobot.cameras.configs import Cv2Backends
     from lerobot.cameras.opencv import OpenCVCameraConfig
     from lerobot.cameras.realsense import RealSenseCameraConfig
     from lerobot.robots.so_follower import SOFollowerRobotConfig
     from lerobot.robots.utils import make_robot_from_config
 
+    V4L2 = Cv2Backends.V4L2  # with a bare /dev/videoN, CAP_ANY picks FFMPEG, which can't set size/fps
     cams = {}
     if "overhead" in cameras:
         cams["overhead"] = OpenCVCameraConfig(
-            index_or_path=Path(find_one(f"/dev/v4l/by-id/{OVERHEAD_V4L_ID}", "overhead camera")), **CAPTURE)
+            index_or_path=Path(find_color_node(OVERHEAD_USB_SERIAL, "overhead camera")), backend=V4L2, **CAPTURE)
     if "wrist" in cameras:
         cams["wrist"] = OpenCVCameraConfig(
-            index_or_path=Path(find_one(f"/dev/v4l/by-id/{WRIST_V4L_ID}", "wrist camera")), fourcc="MJPG", **CAPTURE)
+            index_or_path=Path(find_color_node(WRIST_USB_SERIAL, "wrist camera")), fourcc="MJPG", backend=V4L2,
+            **CAPTURE)
     if "side" in cameras:
         cams["side"] = RealSenseCameraConfig(serial_number_or_name=SIDE_REALSENSE_SERIAL, **CAPTURE)
     port = port or find_one(f"/dev/serial/by-id/*{FOLLOWER_SERIAL}*", "follower arm")
