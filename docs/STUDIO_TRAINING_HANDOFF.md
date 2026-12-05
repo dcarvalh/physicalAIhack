@@ -43,6 +43,8 @@ Raw recordings are backed up on the Modal volume `vla-recordings-backup:/2026120
 |---|---|---|---|
 | `1a6356c5…` | `smolvla_place_v1` (model `bcb90e24-821b-4af5-a1e2-b304e31f0047`) | `place` 3 cam 720p | Stopped at ~1k/9,300 steps with keep_checkpoints. Fallback only; can't be resumed with 2 cameras. |
 | `06501901-0d98-4cd6-bca2-f0406a05a488` | `smolvla_place_2cam_v1` | `place_2cam` | **Running**, started 16:42. H100, batch 32, 50 epochs = 9,250 steps, 3.7 steps/s, ETA ~17:25, then exports torch + openvino. |
+| `11f00deb-873f-4e29-92e7-e4e004a819c9` | `pi05_place_2cam_v1` | `place_2cam` | Queued ~16:55 (Peter), after the SmolVLA run. Pi0.5 full fine-tune, H200 (141 GB, to be safe on memory), batch 32, 20 epochs ≈ 3,700 steps, torch + openvino. |
+| `3fb946d1-872f-4d8e-b652-262e6a663c37` | `pi05_pick_2cam_v1` | `pick_2cam` | Queued after Pi0.5 place. Same settings, 12 epochs ≈ 3,700 steps. |
 
 Start a run (the request that launched `06501901`):
 
@@ -61,6 +63,6 @@ curl -s -X POST localhost:7860/api/jobs:train -H 'Content-Type: application/json
 ## Next
 
 1. When `smolvla_place_2cam_v1` finishes: check the eval loss, then run it on the arm from the place start pose (after the inspect sweep), with each plate task.
-2. Queue pick: ACT on `pick_2cam` (or SmolVLA if we want one model family), with an openvino export.
+2. Pi0.5 place + pick are queued (see above). ACT on `pick_2cam` is still an option for a fast, small pick model. Pi0.5 speed on Modal is not measured yet: check steps/s when it starts and update the ETA.
 3. Before running on the arm, run `src/vla/lock_cameras.sh`. Start from the `start` pose in `src/vla/poses.json` (the same as in recording).
 4. Check that Studio's runtime accepts a 2-camera model in the 3-camera environment. It should match cameras by name, but this is untested.
