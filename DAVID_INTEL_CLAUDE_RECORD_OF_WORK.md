@@ -97,3 +97,8 @@ The judges no longer keep episodes silently. When a pick or place ends by itself
 - Checked: file counts and byte sizes match the local files exactly.
 - Restore: `modal volume get vla-recordings-backup /20261205-1557 ~/vla-recordings-restore`.
 - Code is all on GitHub `main`.
+
+## 2026-12-05 ~16:15: real data imported into Studio (EWBN #3)
+- New Studio datasets: `pick` (53 eps, 10,882 frames, task "pick up a brick") and `place` (51 eps, 6,553 frames: 26 "place the brick on the green plate", 25 "... blue plate"). Studio kept the per-episode tasks on import; `place` is not split.
+- Old datasets renamed, not deleted: `archive_present` (25), `archive_place_old` (4), `archive_pick_import_test` (2). Copies of their folders + Studio DB backup in `~/vla-recordings/studio_archive_20261205/`.
+- Import API gotcha: while waiting for finalize, the job reports `status: "pending"` with `payload.step: "awaiting_user_review"` (not a status value).
