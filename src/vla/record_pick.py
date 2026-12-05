@@ -30,6 +30,7 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -43,6 +44,17 @@ from common import (DEFAULT_SIZE, STUDIO_CAMERA_MAP, TASK_PLACE_BLUE, TASK_PLACE
 from move_to_start import JOINTS, read_state  # noqa: E402
 from run_policy import find_one, make_robot  # noqa: E402
 import camera_check  # noqa: E402
+
+SOUNDS = Path("/usr/share/sounds/freedesktop/stereo")
+
+
+def beep(name: str = "bell") -> None:
+    """Play a sound without blocking: bell = your turn (start), dialog-warning = time up."""
+    try:
+        subprocess.Popen(["pw-play", str(SOUNDS / f"{name}.oga")],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        pass
 
 TASK_PICK = "pick up a brick"
 LEADER_SERIAL = "5C93149332"
@@ -310,6 +322,7 @@ def hand_over(robot, leader, pose: np.ndarray, show, seconds: float = 3.0) -> bo
         show("leader moving to the arm - hands off", robot.get_observation())
         time.sleep(1 / FPS)
     print("hold the leader, then space = release it and start the place episode", flush=True)
+    beep()
     while True:
         tick = time.perf_counter()
         robot.send_action(to_dict(pose))
@@ -354,6 +367,7 @@ def record_episode(robot, leader, ds, task: str, judge, show, max_seconds: float
             decision = "quit"
         elif el > max_seconds:
             print("max time: keep (k) or discard (d)?", flush=True)
+            beep("dialog-warning")
             while decision is None:
                 k = show("TIME UP  k=keep  d=discard  q=quit", obs)
                 decision = {ord("k"): "keep", ord("d"): "discard", 8: "discard",
@@ -423,6 +437,7 @@ def main():
     def not_recorded(msg):
         """Teleop without recording (fix the scene); space = go on, q = quit. Returns False on q."""
         print(f"{msg}, then space", flush=True)
+        beep()
         while True:
             tick = time.perf_counter()
             robot.send_action(to_dict(leader_pose(leader)))
@@ -440,6 +455,7 @@ def main():
             leader_locked = False
             if not args.pick_only:
                 print("put a brick on the table, hands out of view, then space = GO", flush=True)
+                beep()
                 k, status, prev, frozen = None, "WAIT: brick on table, hands out, space=GO", {}, {}
                 while True:
                     tick = time.perf_counter()

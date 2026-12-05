@@ -23,3 +23,7 @@ Dated log of Claude's work on this laptop (agent name Peter, git user dcarvalh),
 ## 2026-12-05 ~14:40: Test cycle 4 + keep key is now `k`
 - Pick 4 (auto GOOD, 351 frames) → inspect error 0.3, brick in the crop → place BLUE (427 frames). Second clean cycle with the fixes.
 - Pick 5 was kept after 20 frames by a space press past the 1 s grace, with an empty gripper (the new crop warning caught it). So space no longer keeps anything: keep = `k` (also on the time-up prompt); space only starts (GO, hand-over, NOT REC). Test datasets: 6 picks / 4 places, throwaway.
+
+## 2026-12-05 — record_pick: beep on every "your turn" prompt
+
+`record_pick.py` plays a bell (`pw-play`, freedesktop `bell.oga`) when it waits for space: GO, leader hand-over, NOT REC. A warning sound plays at the 45 s time-up prompt. Starting test cycle 5 (green, then blue).
