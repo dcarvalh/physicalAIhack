@@ -163,3 +163,10 @@ The judges no longer keep episodes silently. When a pick or place ends by itself
 - 3/3 correct: bricks 1-2 good (brick score max 0.33 / 0.42 vs 0.635) -> green; brick 3 marked (Peter confirmed), roll +33 scored 1.31 -> blue. Old whole-image score would have sent both good bricks to blue. Gripper no longer hot. Cycles 71/50/93 s; brick 3 pick retried once (40 s timeout while closing). Dashboard: server up, all states + 3 brick events, live feed updated.
 - Froze it: docs/MVP_20261205.md + docs/mvp_20261205/ (heatmaps, cycles.jsonl, run.log), model folder hashes, git tag mvp-v1, GitHub release mvp-v1. Models stay off GitHub (repo is public).
 - Open: brick leaves the crop at roll +33; SORT_PLAN priorities 2-4.
+
+## 2026-12-05 23:10 — tonight's plan, robot laptop (partial)
+- INT8 SmolVLA pick/place via Studio's NNCF hook on copies (~/int8_variants; model folders are locked): 776 -> 442 MB, accuracy = FP16 (docs/efficiency_20261205/NOTES.md).
+- sort_cycle.py: opt-in `--end-on-event` (SORT_PLAN priority 3), 3386feb; fake-tested only.
+- bench_models.py: `--int8 pick=<dir>` / `place=<dir>`. Smoke test OK; RAPL readable.
+- Dashboard server restarted (/efficiency route). Studio stopped 23:06 and restarted 23:08 (no running jobs; port rescan matches by-id).
+- Bench + soak aborted at the human's request (laptop needed). Still to do: steps 4-5, arm A/B with --end-on-event / --async-chunks, robustness run, backup video.
