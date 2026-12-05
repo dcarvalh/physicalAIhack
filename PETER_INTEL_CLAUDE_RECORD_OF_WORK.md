@@ -203,6 +203,7 @@
 - Leader torque was found ON at ~11:30 (cause unknown) and switched off.
 - Stopped at Peter's request before the first real episode. Full handoff: `docs/PICK_RECORDING_HANDOFF.md`.
 
+<<<<<<< Updated upstream
 ## 2026-12-05 ~13:10: Success prediction for the pick pipeline (OpenCV box + ACT/SmolVLA on real + Isaac Sim data)
 - Read main (SORT_PLAN, PICK_RECORDING_HANDOFF, src/vla, src/vision, src/data-collect) and scored the plan on the 4 x 25 rubric. Rough forecast: task success 8-14, Intel integration 12-18, efficiency 10-17, creativity/presentation 14-19 (about 45-65 of 100); scripted place + OpenVINO export lift the low end most.
 - Sim/real mismatches found in code, to fix before mixing data: (1) sim actions use nominal workshop joint ranges (`so101_joints.normalized`), real uses the follower calibration (spans differ 2-20 %, e.g. gripper 110 vs 131.5 deg, and different zero points), so the same pose gets different numbers; (2) sim pick episodes end at the inspection point ("Bring the X brick to the inspection point."), real pick ends lifted ("pick up a brick"); (3) sim RGB 640x480 (4:3) vs real 640x360 (16:9); (4) sim camera names side_rgb/overhead_rgb/wrist_rgb vs real overhead/wrist/side.
@@ -213,3 +214,19 @@
 ## 2026-12-05 ~13:25: Creativity/presentation add-ons researched
 - No public data on how creativity was scored at Junction or similar SO-101 hacks (only 2nd place Ricotta Pi is public; AMD/Seeed recaps only say "polished demos, innovation, practical relevance"). Ranking is an inference from the Zurich rubric wording ("original ideas beyond the baseline, product presentation").
 - Ranked add-ons: (1) "judge makes a defect" live challenge (PatchCore trained on good bricks only, so it catches defects it never saw); (2) live QC dashboard: camera + PatchCore heatmap + verdict + ms and mJ per brick per device; (3) self-recovery: re-grasp when the grip is empty or a judge pulls the brick; (4) live digital twin mirror (MuJoCo/Isaac); (5) product framing + per-brick quality report from the JSONL log. Skip voice/LLM agents.
+=======
+## 2026-12-05 ~12:15: Studio import tested; inspection pose kept
+- Inspection pose: decided not to move it closer. In sweep_02 the brick drifts ~60 px and is only ~36 px from the crop's right edge; 2–3 cm closer (+~20 %) would likely clip it, and sharpness already dips in some views. Better: tighten the crop in software (~340 px square around the sweep's brick box x 551–824, y 162–403) to make the brick fill more of the PatchCore image. Not changed yet.
+- Studio import test (API prepare → upload → finalize) with `~/vla-recordings/pick_v1` (2 test episodes, 640x360) into EWBN #3 as dataset `pick_import_test` (id e0dafe74-d631-4281-9d59-087e5753c1d9, environment f04e7e6c…). Job completed with no issues: 3 cameras with Studio names, SO101_Follower 6 joints, task "pick up a brick", 2 episodes (651 + 892 frames), videos served. So record_pick.py's format imports fine. Test dataset to be deleted after the real import.
+- Episode thumbnail endpoint returns "not found" for every dataset (also `present`): the running Studio build doesn't have it yet; not an import problem.
+
+## 2026-12-05 ~12:40: plan changed: learned pick, scripted inspect + place, full cycle while recording
+- Peter moved the cameras. Recheck: overhead and wrist OK (overhead sees the tape area + both plates); inspection D415 moved (~130 px right, ~70 px down, plates bigger), crop still plain wall → `inspect` pose must be re-probed, plus new poses over the green (good) and blue (defect) plates.
+- Decided with Peter: only the pick is learned (ACT can't choose between two plates since it ignores the task text); inspect and place are scripted. Recording runs the whole cycle: pick (recorded) → lift, glide to inspect, roll sweep saving crops (good) → glide to green plate, open → reset. Plates fill up like at runtime. Extra demos: ~10 recovery grasps; with 2 bricks pick the closer one.
+- No defect bricks yet: PatchCore learns only good bricks and flags what differs from them.
+
+## 2026-12-05 ~13:00–13:30: poses re-found, full-cycle recorder
+- `inspect_pose.py --full --views 12`: sweep the whole calibrated roll range −98..98 (~330°, 12 views). New `inspect` pose (probe2 sweep_02): brick 211–260 px, ~13–15 cm, inside the plain-wall crop in all 12 views; from ~+100° the wrist camera board shows beside the brick (not over it).
+- New poses in `src/vla/poses.json`: `place_good` (green plate) and `place_defect` (blue plate), brick ~4 cm above the rim.
+- `record_pick.py` now runs the whole cycle by default: reset → WAIT (brick on the table by hand, space = GO) → recorded pick (auto keep) → leader locked → scripted raise, glide to inspect, 12-view roll sweep saving side-camera frames + plain-wall crops to `~/vla-recordings/pick_inspect/ep_NNNNNN/` (meta.json with label), glide over the plate (green; `b` = defect → blue), open to 45, up → reset. `--pick-only` keeps the old loop. A stop during the scripted part parks the locked leader at home before its torque goes off. Checked on a fake robot only; not yet on the arms.
+>>>>>>> Stashed changes

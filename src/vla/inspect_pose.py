@@ -134,6 +134,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", default=f"runs/inspect_pose/{datetime.now():%m%d-%H%M}")
     ap.add_argument("--sweep", type=float, default=100.0, help="roll sweep span in normalized units (±span/2)")
+    ap.add_argument("--full", action="store_true",
+                    help="sweep the whole calibrated roll range -98..98 (~330 deg) instead of base±sweep/2")
+    ap.add_argument("--views", type=int, default=8, help="views per sweep (even number)")
     ap.add_argument("--still", type=float, default=1.5, help="seconds still before an auto snapshot")
     args = ap.parse_args()
 
@@ -209,13 +212,16 @@ def main():
                 n_sweep += 1
                 base = state.copy()
                 name = snapshot(img, b, state, f"sweep_{n_sweep:02d}_base")
-                rolls = np.clip(base[4] + np.linspace(-args.sweep / 2, args.sweep / 2, 8), -98, 98)
+                if args.full:
+                    rolls = np.linspace(-98, 98, args.views)
+                else:
+                    rolls = np.clip(base[4] + np.linspace(-args.sweep / 2, args.sweep / 2, args.views), -98, 98)
                 tiles, rows = [], []
                 pose = base.copy()
                 for r in rolls:
                     nxt = base.copy()
                     nxt[4] = r
-                    glide(robot, pose, nxt, 0.6)
+                    glide(robot, pose, nxt, max(0.6, abs(nxt[4] - pose[4]) / 60))   # <= 60 units/s
                     pose = nxt
                     time.sleep(0.4)
                     for _ in range(3):   # drop buffered frames
@@ -229,8 +235,9 @@ def main():
                     tiles.append(cv2.resize(t, (640, 360)))
                     cv2.imshow("inspect", t)
                     cv2.waitKey(1)
-                glide(robot, pose, leader_pose(leader), 1.5)
-                sheet = np.vstack([np.hstack(tiles[i:i + 2]) for i in range(0, 8, 2)])
+                back = leader_pose(leader)
+                glide(robot, pose, back, max(1.5, abs(back[4] - pose[4]) / 60))
+                sheet = np.vstack([np.hstack(tiles[i:i + 2]) for i in range(0, len(tiles) - 1, 2)])
                 cv2.imwrite(str(out / f"sweep_{n_sweep:02d}.jpg"), sheet)
                 log.write(json.dumps({"name": f"sweep_{n_sweep:02d}", "base": name, "views": rows}) + "\n")
                 log.flush()

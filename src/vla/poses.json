@@ -1,16 +1,16 @@
 {
-  "_note": "Normalized joint units (Studio/LeRobot use_degrees=False). inspect: found with src/vla/inspect_pose.py 2026-12-05 (runs/inspect_pose/probe1 snap_32 + sweep_02): orange brick inside the plain-wall crop, ~16 cm from the inspection D415, 190-230 px through the sweep.",
+  "_note": "Normalized joint units (Studio/LeRobot use_degrees=False). inspect: re-found 2026-12-05 ~13:00 after the inspection D415 was moved, with src/vla/inspect_pose.py --full --views 12 (runs/inspect_pose/probe2 sweep_02): red brick inside the plain-wall crop, ~13-15 cm from the lens, 211-260 px in all 12 views of a full roll sweep -98..98 (~330 deg). From +100 deg on, the wrist camera board enters the view beside the brick.",
   "inspect": {
-    "shoulder_pan": -22.4,
-    "shoulder_lift": -39.3,
-    "elbow_flex": 38.9,
-    "wrist_flex": 43.5,
-    "wrist_roll": -53.8,
-    "gripper": 18.4
+    "shoulder_pan": -23.7,
+    "shoulder_lift": -8.7,
+    "elbow_flex": -3.8,
+    "wrist_flex": 66.0,
+    "wrist_roll": -52.6,
+    "gripper": 17.2
   },
   "inspect_roll_sweep": [
     -98.0,
-    -4.0
+    98.0
   ],
   "inspection_crop_xywh_1280x720": [
     420,
@@ -26,5 +26,23 @@
     "wrist_flex": -57.9,
     "wrist_roll": -53.0,
     "gripper": 29.2
+  },
+  "inspect_views": 12,
+  "place_good": {
+    "shoulder_pan": 49.0,
+    "shoulder_lift": 9.2,
+    "elbow_flex": -11.4,
+    "wrist_flex": 89.0,
+    "wrist_roll": -51.9,
+    "gripper": 17.2
+  },
+  "_note_place": "place_good = over the GREEN plate, place_defect = over the BLUE plate (probe2 2026-12-05 ~13:05, brick held ~4 cm above the rim). Script: glide there with the gripper closed, then open to drop.",
+  "place_defect": {
+    "shoulder_pan": 24.4,
+    "shoulder_lift": 35.7,
+    "elbow_flex": -43.3,
+    "wrist_flex": 59.0,
+    "wrist_roll": -51.9,
+    "gripper": 17.2
   }
 }
