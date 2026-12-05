@@ -44,7 +44,7 @@ The camera panel has a picture-in-picture of the Isaac Sim station (click it to 
 | Panel | Source | Written by |
 |---|---|---|
 | Control loop, cycle time, recoveries, plates, accuracy | `runs/dashboard/events.jsonl` | `dashboard.emit.state()` / `brick()` from the sort loop |
-| Live camera | `runs/dashboard/live.jpg` | `dashboard.emit.frame(jpeg_bytes)` |
+| Live camera | `runs/dashboard/live.jpg` | `dashboard.emit.CameraFeed` (overhead + wrist inset, 4 fps, own thread), `emit.frame(jpeg_bytes)` (inspection heatmaps) |
 | 3D twin | `runs/dashboard/joints.json` | `dashboard.emit.joints()` |
 | Isaac Sim twin | `runs/dashboard/sim.jpg`, else `docs/videos/isaac*.mp4` | `dashboard.emit.sim_frame()`, `sim_video.py` |
 | Inspection verdict, heatmap, score chart, latency | `runs/inspect/decisions.jsonl` + heatmap JPEGs | `vision.inspector` (already logs every decision) |
@@ -63,6 +63,19 @@ emit.state("PRESENT", brick=n, note="missed grasp, retry 1")   # notes show unde
 emit.frame(cv2.imencode(".jpg", bgr)[1].tobytes())             # a few times a second is plenty
 emit.brick(n, verdict, plate="green", truth="good", cycle_s=21.4, retries=0, reinspections=1)
 ```
+
+### Live camera without lag
+
+`sort_cycle.py` starts `emit.CameraFeed(robot.cameras, main="overhead", inset="wrist")` after `robot.connect()` and
+pauses it during INSPECT, so the heatmaps it emits stay on the panel. The feed is a daemon thread at nice +10 that
+peeks the newest frame with LeRobot's `read_latest()`: it never waits for a frame, never takes one from the policy's
+`async_read()`, and never touches the arm's serial bus. Measured 5 Dec: compose + JPEG 2.5 ms per frame (640x360);
+a simulated 30 Hz loop had p99 tick 33.5 ms with and without the feed (0 late ticks of 300); with the real cameras the
+policy side still got 30 frame pairs a second while the feed ran. `sort_master.py --real` starts the server
+(`--live`, nice 10, log `runs/dashboard/server.log`, left running) and opens the browser; `--no-dashboard` skips it,
+`-- --live-cam wrist` swaps the cameras, `-- --live-cam none` turns the feed off.
+Not measured: the browser's 3D twin draws with WebGL on the same iGPU the policies run on. If `policy_ms` (in
+`cycles.jsonl` and the brick events) goes up with the page open, keep the page on the Camera view or close the tab.
 
 `truth` is the real label when you know it (for a judged run, set it from the brick you put down); the accuracy
 tile counts only bricks with a truth. Energy per brick needs `telemetry.py` running during the run.

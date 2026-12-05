@@ -9,12 +9,16 @@ It re-runs itself with Studio's venv Python (physicalai, lerobot, openvino). Run
 --real also locks the cameras (src/vla/lock_cameras.sh) and waits for you to type "go" before the arm moves.
 Stop at any time: Ctrl+C or `touch src/vla/STOP` (the arm holds its pose, torque stays on).
 Everything after `--` goes to sort_cycle.py unchanged, e.g. `-- --place-timeout 30`.
+--real also starts the live dashboard (src/dashboard/server.py --live, low priority, keeps running after the run so
+the results stay on screen) unless it is already up or --no-dashboard is given, and opens it in the browser.
 """
 
 from __future__ import annotations
 
 import argparse
 import glob
+import shutil
+import time
 import json
 import os
 import subprocess
@@ -123,11 +127,43 @@ def run_checks(a) -> None:
     stop = HERE / "STOP"
     check("WARN" if stop.exists() else "OK", "STOP file", "exists (sort_cycle removes it at start)" if stop.exists()
           else "none")
+    if dashboard_up():
+        check("OK", "dashboard", f"{DASHBOARD} is up")
+    elif a.no_dashboard:
+        check("WARN", "dashboard", "not running and --no-dashboard: no live view")
+    else:
+        check("OK", "dashboard", f"not running yet; --real starts it at {DASHBOARD}")
+
+
+def dashboard_up() -> bool:
     try:
         urllib.request.urlopen(DASHBOARD, timeout=1)
-        check("OK", "dashboard", f"{DASHBOARD} is up")
+        return True
     except Exception:  # noqa: BLE001
-        check("WARN", "dashboard", f"not running; optional: python3 src/dashboard/server.py, then {DASHBOARD}")
+        return False
+
+
+def start_dashboard() -> None:
+    """Live dashboard in its own process at nice 10, so the arm loop wins any CPU contention. Left running."""
+    if dashboard_up():
+        print(f"dashboard: already up at {DASHBOARD}", flush=True)
+        return
+    log = ROOT / "runs" / "dashboard" / "server.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    p = subprocess.Popen([sys.executable, "-I", str(HERE.parent / "dashboard" / "server.py"), "--live"],
+                         cwd=ROOT, stdout=log.open("a"), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                         start_new_session=True, preexec_fn=lambda: os.nice(10))
+    for _ in range(20):
+        if dashboard_up():
+            break
+        time.sleep(0.2)
+    else:
+        print(f"dashboard: did not come up (see {log}); running without it", flush=True)
+        return
+    print(f"dashboard: started at {DASHBOARD} (pid {p.pid}, log {log}; stop it with `kill {p.pid}`)", flush=True)
+    if (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")) and shutil.which("xdg-open"):
+        subprocess.Popen(["xdg-open", DASHBOARD], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
 
 
 def main() -> None:
@@ -137,6 +173,8 @@ def main() -> None:
     ap.add_argument("--bricks", type=int, default=1, help="bricks to sort (0 = until Ctrl+C / STOP); default 1")
     ap.add_argument("--views", type=int, default=4, help="wrist angles to inspect (sort_cycle default 4)")
     ap.add_argument("--device", default="GPU", help="OpenVINO device for both policies (GPU = iGPU)")
+    ap.add_argument("--no-dashboard", action="store_true", help="don't start the live dashboard server")
+    ap.add_argument("--voice", action="store_true", help="spoken feedback (src/voice/narrator.py, own process)")
     argv = sys.argv[1:]
     extra = argv[argv.index("--") + 1:] if "--" in argv else []
     a = ap.parse_args(argv[:argv.index("--")] if "--" in argv else argv)
@@ -163,12 +201,24 @@ def main() -> None:
 
     print("\n== locking cameras (src/vla/lock_cameras.sh)", flush=True)
     subprocess.call(["bash", str(HERE / "lock_cameras.sh")])
+    if not a.no_dashboard:
+        start_dashboard()
     plan = "hand-fed brick" if a.hand_pick else "SmolVLA pick"
     print(f"\nTHE ARM WILL MOVE: {a.bricks or 'unlimited'} brick(s), {plan} -> {a.views}-view PatchCore -> "
           "SmolVLA place (green = good, blue = defect).\nStop: Ctrl+C or `touch src/vla/STOP`.", flush=True)
     if input('Type "go" to start: ').strip().lower() != "go":
         sys.exit("Not started.")
-    sys.exit(subprocess.call(cmd, cwd=ROOT, env=env))
+    voice = None
+    if a.voice:   # reads runs/dashboard/events.jsonl only; it can't slow or stop the arm
+        voice = subprocess.Popen([sys.executable, str(ROOT / "src/voice/narrator.py")]
+                                 + (["--hand-pick"] if a.hand_pick else []), cwd=ROOT)
+    try:
+        rc = subprocess.call(cmd, cwd=ROOT, env=env)
+    finally:
+        if voice:
+            time.sleep(4)   # let it say "Stopping" / "Batch complete"
+            voice.terminate()
+    sys.exit(rc)
 
 
 if __name__ == "__main__":
