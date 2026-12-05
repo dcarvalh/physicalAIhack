@@ -18,7 +18,7 @@ For paired real and simulated actuator measurements, use the camera-free recorde
 
 #### Run Isaac Sim 6.2 on Modal
 
-Install the Modal CLI and sign in. From the repository root, run the commands below. Modal installs Isaac Sim 6.2 with pip on an L40S worker. The worker reads the station camera calibration and the tuned actuator profile. It runs physics at 200 Hz and records at 50 frames per second.
+Install the Modal CLI and sign in. From the repository root, run the commands below. Modal installs Isaac Sim 6.2 with pip on an RTX PRO 6000 worker. The worker reads the station camera calibration and the tuned actuator profile. It uses the local planner profile, runs physics at 210 Hz, and records at 30 frames per second.
 
 ```bash
 modal run --detach src/data-collect/modal_collect.py::collect --episodes 120 --envs 3 --seed 0 --run station-120
