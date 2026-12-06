@@ -419,3 +419,10 @@
 ## 2026-12-06 ~12:40 CET: Dashboard accuracy pass before judging (thread "Plan a rubric-optimized pitch")
 - Commit 8938999 (src/dashboard): shows only the current sort run (events + PatchCore decisions since the newest "sort_cycle started"), Isaac Sim view removed, HOMING/ESTOP no longer scramble the control-loop boxes, camera label = overhead + wrist inset (side D415 heat map during INSPECT), classifier/P(defect) fields (not in the loop) replaced by "view n of 4" and score type, "Sort accuracy" (no ground truth logged) replaced by pick success = placed / pick tries.
 - Checked with a fake old + current run under Playwright: old run hidden, no JS errors. Needs a dashboard server restart on the laptop.
+
+## 2026-12-06 ~13:05 CET: Dashboard + efficiency page for the 2-min judge walk-through (thread "Plan a rubric-optimized pitch")
+- Main page (src/dashboard/index.html): KPI row per run only (bricks sorted, defects caught, time per brick, inspection ms/view CPU→NPU, inspection energy/brick CPU→NPU, run time from run start); pick success removed; per-view ✓/✗ chips with scores; square heat map; device/power panels moved to the efficiency page.
+- Efficiency page (efficiency.html, commit d787e99): live strip (W, °C, phase, inference, bricks, 1 s poll of /api/state), live control-loop state diagram (7 states + engine per state), rubric ✓ labels on the 5 KPIs, detail panels folded for Q&A.
+- server.py: run scoping by "sort_cycle started", self-restart on file change (os.execv). docs/efficiency_20261205/METHODS.md = how each number was measured; docs/pitch/PITCH_PACK.md slide 5 content.
+- Checked on a simulated run under Playwright: 0 JS errors. Screenshots /mnt/project-files/dashboard/sim_*_v4_2026-12-06.png.
+- Open: laptop needs one `git pull --rebase --autostash && pkill -f src/dashboard/server.py` (old process showed 76 bricks); sim J/brick 441 is an artifact (real ~610-660 J).
