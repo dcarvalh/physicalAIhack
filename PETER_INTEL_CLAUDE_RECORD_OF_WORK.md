@@ -426,3 +426,7 @@
 - server.py: run scoping by "sort_cycle started", self-restart on file change (os.execv). docs/efficiency_20261205/METHODS.md = how each number was measured; docs/pitch/PITCH_PACK.md slide 5 content.
 - Checked on a simulated run under Playwright: 0 JS errors. Screenshots /mnt/project-files/dashboard/sim_*_v4_2026-12-06.png.
 - Open: laptop needs one `git pull --rebase --autostash && pkill -f src/dashboard/server.py` (old process showed 76 bricks); sim J/brick 441 is an artifact (real ~610-660 J).
+
+## 2026-12-06 ~13:20 CET: Efficiency page, live + before→after, animated state machine (thread "Plan a rubric-optimized pitch")
+- efficiency.html: each live tile (power, temp, policy ms, inspection ms, time per brick) now has a "how we got here" box: before → after, factor, what we changed (CPU→iGPU 10,636→183 ms; 155→5.6 J/chunk; CPU→NPU 1,409→155 mJ/view; soak 57 °C/0 throttles; async place 6.0→3.5 s, cache 18→2 s). Optimisation chain moved into the Q&A details.
+- Control-loop diagram rebuilt as animated SVG: pulsing active state with timer, flowing edge into it, moving token, retry loop (no grasp), 4 live view dots in INSPECT, verdict fork to the good/defect plate, next-brick loop, STOP/E-STOP banner. Sim run: 0 JS errors. Screenshot /mnt/project-files/dashboard/sim_efficiency_v6_2026-12-06.png.
