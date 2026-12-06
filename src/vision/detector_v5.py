@@ -159,9 +159,10 @@ class V5Inspector:
         self.last_mask = m
         thr = self.threshold(roll)
         if m is None or amap is None or not m.any():
-            # no brick: the loop's own drop check (find_brick) decides; don't send an empty view to blue
+            # no brick: kind "v5-nobrick"; sort_cycle.inspect() calls the try an empty pick (-> pick again) when
+            # EVERY view is like this. One blank view alone stays "good" so it can't send a brick to blue.
             return rgb, Inspection("good", "good", 0.0, thr, {}, "v5: no brick found in the view",
-                                   {"patchcore": ms, "classifier": 0.0}, self.inner.devices, kind="v5",
+                                   {"patchcore": ms, "classifier": 0.0}, self.inner.devices, kind="v5-nobrick",
                                    image_score=image), amap
         a = cv2.resize(np.asarray(amap, np.float32).squeeze(), m.shape[::-1])[m]
         score = float(np.sort(a)[-max(1, a.size // 100):].mean() - np.median(a))

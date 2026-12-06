@@ -18,8 +18,9 @@ One cycle (dashboard states in capitals, see INTERFACES.md):
            Verdict: --min-bad-views (default 1) defective views -> defect, else any uncertain ->
            [decision] uncertain_route, else good. The full side frame of every view is saved for retraining.
            No drop check after inspection by default (Peter, 6 Dec): a pick that ended "lifted" (gripper stopped
-           in the holding range) goes on to place. --drop-check brings back the old rule: no brick in the crop in
-           any view = dropped -> back to PRESENT (too strict: off-centre bricks poke out of the fixed box).
+           in the holding range) goes on to place, EXCEPT with --detector v5 when v5 finds no brick in any view:
+           that try is an "empty pick" and the loop picks again (run 1206-1327: a false "lifted" was placed on
+           green). --drop-check brings back the old rule: no brick in the crop in any view = dropped -> back to PRESENT (too strict: off-centre bricks poke out of the fixed box).
   UNROTATE wrist back, settle onto the place demos' start pose from below (as settle_place_start.py).
   PLACE    place model with "place the brick on the green plate" (good) or "... blue plate" (defect),
            until PlaceJudge says released and still.
@@ -471,9 +472,12 @@ def inspect(arm: Arm, side: SideCamera, inspector, views: int, out: Path, n: int
         route = "good"
         if n_bad:
             print(f"  {n_bad} defective view(s), fewer than --min-bad-views {min_bad}: good", flush=True)
-    dropped = check_drop and in_crop == 0
+    # v5 found no brick in ANY view = the gripper is empty (a false "lifted"): pick again, don't place air on green
+    no_brick = bool(per_view) and all(v["kind"] == "v5-nobrick" for v in per_view)
+    dropped = no_brick or (check_drop and in_crop == 0)
     return {"verdict": route, "worst": worst.outcome, "max_score": round(worst.score, 4),
             "threshold": round(worst.threshold, 4), "bad_views": n_bad, "views": per_view, "dropped": dropped,
+            "no_brick": no_brick,
             "hold_cmd": insp}
 
 
@@ -532,8 +536,12 @@ def cycle(arm, side, inspector, pick, place, args, t: int, n: int, out: Path, lo
         return done("no grasp")
     rec["inspect"] = inspect(arm, side, inspector, args.views, out, n, args.drop_check, args.min_bad_views, t)
     live_cam(True)   # heatmaps done: back to the live overhead camera
-    if rec["inspect"]["dropped"]:   # only with --drop-check
+    if rec["inspect"]["dropped"]:   # v5 saw no brick in any view, or (--drop-check) none fully in the crop
         FAILED_TRIES[0] += 1
+        if rec["inspect"]["no_brick"]:
+            print(f"try {t}: empty pick (detector v5 found no brick in any view): next try", flush=True)
+            emit("log", f"try {t}: empty pick (no brick seen)")
+            return done("empty pick")
         print(f"try {t}: no brick in the inspection crop (--drop-check): next try", flush=True)
         emit("log", f"try {t}: dropped? (no brick in the crop)")
         return done("dropped")
