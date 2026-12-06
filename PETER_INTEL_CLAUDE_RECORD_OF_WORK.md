@@ -388,3 +388,6 @@
 - New src/metrics/ov_benchmark_app.py: runs OpenVINO's own benchmark_app (latency hint, static shape, f32 on GPU for PatchCore) per device, parses median/avg/min/max (us → ms), writes JSON + markdown with the exact commands. Tested on CPU with a stand-in IR.
 - bench_models `--only compile`: policy IR compile on the iGPU cold vs from CACHE_DIR (start-up cost; Pi0.5 ~8 s today). Tested on CPU.
 - TODO_LAPTOP_EFFICIENCY step 9: run both + paste PatchCore in-loop latency breakdown (62 vs 29 ms).
+
+## 2026-12-06 ~04:25 CET: Plan while the new pick model trains
+- New docs/PLAN_WHILE_PICK_TRAINS.md: Phase A no-arm Pi0.5 INT8/accuracy/bench/soak/step 9 (~75 min, +7), Phase B arm with --hand-pick (Pi0.5 place sync vs async+end-on-event, INT8 place, PatchCore breakdown; ~40 min, +4), Phase C cloud (PPP fix, dashboard/slides), Phase D when the pick model lands (check, runs, robustness, video, freeze ~12:30). Key point: same-architecture retrain = same latency/energy, so benchmark now with the current Pi0.5 pick.
