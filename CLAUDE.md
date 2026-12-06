@@ -59,13 +59,14 @@ python3 src/vla/sort_master.py --real --hand-pick   # real, brick handed in (Ent
 python3 src/vla/sort_master.py --real --bricks 3    # real, full cycle with the pick model
 ```
 
-**Choose the models per part with `./sort`** (repo root, 6 Dec): one name per part, from `config/models/pick.toml`, `place.toml`, `detector.toml` (one file per part; add a model there, `default` = used when the option is left out). It calls `sort_master.py` unchanged, with the chosen paths after `--`, and logs to `runs/sort/<time>_<pick>-<place>-<detector>/` with `selection.json`:
+**Choose the models per part with `./sort`** (repo root, 6 Dec): one name per part, from `config/models/pick.toml`, `place.toml`, `detector.toml` (one file per part; add a model there). Names are `<architecture>_v<N>` in training order (`_int8` = compressed copy); `mvp` still works as a name in each part. It calls `sort_master.py` unchanged, with the chosen paths after `--`, and logs to `runs/sort/<time>_<pick>-<place>-<detector>/` with `selection.json`. `./sort --help` explains every option:
 
 ```bash
 ./sort --list                                        # models per part, * = default, MISSING if the folder is gone
-./sort --pick v2 --place pi05 --detector v5          # dry run with these models
+./sort --pick pi05_v3 --place pi05_v1 --detector patchcore_v5   # dry run with these models
 ./sort --real --bricks 3                             # real run with the defaults (type "go")
-./sort --real --pick mvp --place mvp --detector mvp  # the frozen MVP setup
+./sort --real --mvp                                  # the frozen MVP setup (smolvla_v1 / smolvla_v1 / patchcore_v1)
+./sort --set-default pick pi05_v3                    # change a part's default (edits its toml)
 ./sort --real --bricks 3 -- --end-on-event           # options after -- go to sort_cycle.py
 ```
 

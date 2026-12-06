@@ -1,30 +1,12 @@
 #!/usr/bin/env python3
-"""./sort - run the brick-sort loop with the models you choose, one name per part.
-
-  ./sort --list                                        # what is available (config/models/*.toml)
-  ./sort                                               # DRY RUN with the defaults: checks only, nothing moves
-  ./sort --pick v2 --place pi05 --detector v5          # dry run with these models
-  ./sort --real --bricks 3                             # REAL run with the defaults (type "go")
-  ./sort --real --pick mvp --place mvp --detector mvp  # the frozen MVP setup
-  ./sort --real --pick hand                            # no pick model: hand the brick in
-
-The model names come from config/models/pick.toml, place.toml and detector.toml (one file per part; add a model
-there). Parts you leave out use the file's `default`. Each run logs to runs/sort/<time>_<pick>-<place>-<detector>/
-with selection.json (what was chosen) next to cycles.jsonl.
-
-All other options go to src/vla/sort_master.py unchanged (it runs the checks, locks the cameras, starts the
-dashboard and asks for "go"): --real, --bricks N, --views N, --no-dashboard, --no-telemetry, --voice, --device.
-Options after `--` go to src/vla/sort_cycle.py, e.g. `./sort --real -- --end-on-event --async-chunks`.
-Stop a run: Ctrl+C or `touch src/vla/STOP`.
-
-Run it from the main checkout (~/physicalAIhack): models/ and data/ are not in git. ROOT=<path> overrides it.
-"""
+"""./sort - run the brick-sort loop (pick -> inspect -> place) with the models you choose. See ./sort --help."""
 
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import re
 import sys
 import tomllib
 from datetime import datetime
@@ -34,6 +16,70 @@ HERE = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("ROOT", HERE)).expanduser().resolve()
 CONFIG = HERE / "config" / "models"
 PARTS = ("pick", "place", "detector")
+
+HELP = """\
+./sort - run the brick-sort loop on the SO-101: pick a brick (model) -> inspect it on 4 wrist angles
+(defect detector) -> place it (model) on the green plate (good) or the blue plate (defect). Repeat.
+Without --real it is a DRY RUN: all checks, nothing moves.
+
+USAGE
+  ./sort [model choice] [run options] [-- loop options]
+
+EXAMPLES
+  ./sort --list                                   what models there are, * = default
+  ./sort                                          dry run with the default models
+  ./sort --real --bricks 3                        real run, 3 bricks, default models (type "go" to start)
+  ./sort --real --pick pi05_v3 --bricks 3         real run with another pick model, rest default
+  ./sort --real --mvp                             real run with the frozen MVP setup
+  ./sort --real --mvp --detector patchcore_v5     MVP models but the v5 detector
+  ./sort --real --pick hand                       no pick model: you hand each brick in
+  ./sort --set-default pick pi05_v3               make pi05_v3 the default pick
+  ./sort --real --bricks 3 -- --end-on-event      pass a loop option (after --)
+
+CHOOSE THE MODELS (names come from config/models/<part>.toml; a part you leave out uses its default)
+  --pick NAME         pick model
+  --place NAME        place model (one model for both plates)
+  --detector NAME     defect detector
+  --mvp               the frozen MVP setup (tag mvp-v1): pick smolvla_v1, place smolvla_v1, detector
+                      patchcore_v1. An explicit --pick/--place/--detector still wins over it.
+                      `mvp` also works as a name in each part, e.g. --pick mvp.
+{models}
+MANAGE THE LISTS
+  --list              show every model per part with its note; * = default, MISSING = folder not found
+  --set-default PART NAME
+                      change the default of a part (pick, place or detector) in its toml file, then exit.
+                      The files are in git: commit the change if it should stay for everyone.
+  Add a model: copy a section in config/models/<part>.toml and give it a new [name].
+
+RUN OPTIONS (passed to src/vla/sort_master.py, which runs the checks, locks the cameras and asks for "go")
+  --real              really move the arm (default: dry run)
+  --bricks N          bricks to sort, 0 = until stopped (default 1)
+  --views N           wrist angles to inspect (default 4)
+  --device DEV        OpenVINO device for both policies: GPU (iGPU, default) or CPU
+  --no-dashboard      don't start the live dashboard (http://localhost:8765)
+  --no-telemetry      don't log power and temperature
+  --voice             spoken feedback
+  --out DIR           log folder (default runs/sort/<time>_<pick>-<place>-<detector>/)
+
+LOOP OPTIONS (after --, passed to src/vla/sort_cycle.py; the most useful ones)
+  --end-on-event      end the pick/place as soon as the brick is held/released for 0.3 s
+  --async-chunks      compute the next chunk of moves while the arm is still moving
+  --retries N         extra pick tries per brick (default 2)
+  --pick-timeout S    seconds before a pick try gives up (default 40)
+  --place-timeout S   seconds before a place gives up (default 20)
+  --min-bad-views N   defective views needed to call a brick defect (default 1)
+  --no-drop-check     don't treat "no brick seen at inspection" as a drop
+  --live-cam none     no camera feed on the dashboard
+  All of them: run src/vla/sort_cycle.py --help with Studio's Python.
+
+STOP
+  Ctrl+C, or `touch src/vla/STOP` from another terminal. The arm holds its pose (torque stays on).
+
+LOGS
+  runs/sort/<time>_<pick>-<place>-<detector>/: cycles.jsonl (one line per brick), inspection photos,
+  frames/, and selection.json (which models were chosen). Run from ~/physicalAIhack (models/ and data/
+  are not in git); ROOT=<path> overrides the checkout.
+"""
 
 
 def load(part: str) -> tuple[str, dict[str, dict]]:
@@ -46,7 +92,14 @@ def load(part: str) -> tuple[str, dict[str, dict]]:
     return default, models
 
 
-def path_of(part: str, entry: dict) -> Path | None:
+def resolve(models: dict[str, dict], name: str) -> str | None:
+    """The model's own name for `name` (its name or one of its aliases)."""
+    if name in models:
+        return name
+    return next((k for k, e in models.items() if name in e.get("aliases", [])), None)
+
+
+def path_of(entry: dict) -> Path | None:
     if entry.get("hand"):
         return None
     p = Path(entry["path"]).expanduser()
@@ -55,12 +108,16 @@ def path_of(part: str, entry: dict) -> Path | None:
 
 def problem(part: str, entry: dict) -> str | None:
     """Why this model can't be used, or None."""
-    p = path_of(part, entry)
+    p = path_of(entry)
     if p is None:
         return None
     if part == "detector":
         return None if p.is_dir() else f"missing folder {p}"
     return None if (p / "manifest.json").is_file() else f"missing {p}/manifest.json"
+
+
+def names_line(part: str, default: str, models: dict[str, dict]) -> str:
+    return ", ".join(f"{n}{' (default)' if n == default else ''}" for n in models)
 
 
 def show_list(cfg) -> None:
@@ -70,10 +127,28 @@ def show_list(cfg) -> None:
         for name, e in models.items():
             bad = problem(part, e)
             mark = "*" if name == default else " "
-            print(f" {mark} {name:<13} {'MISSING ' if bad else ''}{e.get('note', '')}")
+            alias = f" [also: {', '.join(e['aliases'])}]" if e.get("aliases") else ""
+            print(f" {mark} {name:<17}{'MISSING ' if bad else ''}{e.get('note', '')}{alias}")
             if bad:
-                print(f"   {'':<13} ({bad})")
-    print("\n* = default when the option is not given")
+                print(f"   {'':<17}({bad})")
+    print("\n* = default (change: ./sort --set-default <part> <name>)")
+
+
+def set_default(cfg, part: str, name: str) -> None:
+    if part not in PARTS:
+        sys.exit(f"unknown part '{part}': use pick, place or detector")
+    default, models = cfg[part]
+    real = resolve(models, name)
+    if real is None:
+        sys.exit(f"unknown {part} '{name}'. Choose one of: {', '.join(models)}  (./sort --list)")
+    if (bad := problem(part, models[real])):
+        print(f"warning: {real} can't run right now: {bad}")
+    f = CONFIG / f"{part}.toml"
+    text, n = re.subn(r'^default\s*=\s*".*"', f'default = "{real}"', f.read_text(), count=1, flags=re.M)
+    if n != 1:
+        sys.exit(f"{f}: no `default = \"...\"` line found")
+    f.write_text(text)
+    print(f"{part} default: {default} -> {real}  ({f.relative_to(HERE)})")
 
 
 def main() -> None:
@@ -81,47 +156,54 @@ def main() -> None:
     cut = argv.index("--") if "--" in argv else len(argv)
     own, cycle_extra = argv[:cut], argv[cut + 1:]
 
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0], add_help=False)
+    ap = argparse.ArgumentParser(add_help=False)
     ap.add_argument("-h", "--help", action="store_true")
-    ap.add_argument("--list", action="store_true", help="show the models per part and exit")
+    ap.add_argument("--list", action="store_true")
+    ap.add_argument("--mvp", action="store_true")
+    ap.add_argument("--set-default", nargs=2, metavar=("PART", "NAME"))
     for part in PARTS:
         ap.add_argument(f"--{part}", metavar="NAME")
-    ap.add_argument("--out", help="log folder (default runs/sort/<time>_<pick>-<place>-<detector>)")
+    ap.add_argument("--out")
     a, master_args = ap.parse_known_args(own)
-    if a.help:
-        print(__doc__)
-        return
 
     cfg = {part: load(part) for part in PARTS}
+    if a.help:
+        models = "\n  Available now (./sort --list for notes):\n" + "".join(
+            f"    {part + ':':<10}{names_line(part, *cfg[part])}\n" for part in PARTS)
+        print(HELP.format(models=models))
+        return
     if a.list:
         show_list(cfg)
+        return
+    if a.set_default:
+        set_default(cfg, *a.set_default)
         return
 
     chosen = {}
     for part in PARTS:
         default, models = cfg[part]
-        name = getattr(a, part) or default
-        if name not in models:
+        name = getattr(a, part) or ("mvp" if a.mvp else default)
+        real = resolve(models, name)
+        if real is None:
             sys.exit(f"unknown {part} '{name}'. Choose one of: {', '.join(models)}  (./sort --list)")
-        bad = problem(part, models[name])
-        if bad:
-            sys.exit(f"{part} '{name}' can't be used: {bad}")
-        chosen[part] = (name, models[name])
+        if (bad := problem(part, models[real])):
+            sys.exit(f"{part} '{real}' can't be used: {bad}")
+        chosen[part] = (real, models[real])
 
     (pick, pe), (place, le), (det, de) = chosen["pick"], chosen["place"], chosen["detector"]
     out = a.out or f"runs/sort/{datetime.now():%m%d-%H%M}_{pick}-{place}-{det}"
 
     if pe.get("hand"):
         master_args = [*master_args, "--hand-pick"]
-    cycle = [] if pe.get("hand") else ["--pick-model", str(path_of("pick", pe))]
-    cycle += ["--place-model", str(path_of("place", le)), "--detector", de["kind"], "--out", out]
+    cycle = [] if pe.get("hand") else ["--pick-model", str(path_of(pe))]
+    cycle += ["--place-model", str(path_of(le)), "--detector", de["kind"], "--out", out]
     cycle += cycle_extra   # last: the user's own sort_cycle options win
 
     real = "--real" in master_args
     print(f"== ./sort  {'REAL RUN' if real else 'DRY RUN (nothing moves)'}")
-    print(f"   pick      {pick:<13} {pe.get('note', '')}")
-    print(f"   place     {place:<13} {le.get('note', '')}")
-    print(f"   detector  {det:<13} {de.get('note', '')}")
+    print(f"   pick      {pick:<17}{pe.get('note', '')}")
+    print(f"   place     {place:<17}{le.get('note', '')}")
+    print(f"   detector  {det:<17}{de.get('note', '')}")
     print(f"   logs      {out}")
     print(f"   master    {' '.join(master_args) or '(no options)'}")
     print(f"   loop      {' '.join(cycle)}")
@@ -133,7 +215,7 @@ def main() -> None:
         d.mkdir(parents=True, exist_ok=True)
         (d / "selection.json").write_text(json.dumps({
             "time": datetime.now().isoformat(timespec="seconds"),
-            **{part: {"name": n, "path": str(path_of(part, e) or ""), "note": e.get("note", "")}
+            **{part: {"name": n, "path": str(path_of(e) or ""), "note": e.get("note", "")}
                for part, (n, e) in chosen.items()},
             "master_args": master_args, "cycle_args": cycle,
         }, indent=2) + "\n")

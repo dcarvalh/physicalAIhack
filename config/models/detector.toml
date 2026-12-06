@@ -1,18 +1,23 @@
-# DEFECT DETECTORS for ./sort (--detector <name>).
-#   kind = what sort_cycle.py --detector gets: only "mvp" and "v5" exist in the loop today
-#          (a new kind of detector also needs code in src/vla/sort_cycle.py)
-#   path = model folder, relative to the main checkout (checked before the run)
-#   note = shown by ./sort --list
-# `default` is used when --detector is not given.
+# DEFECT DETECTORS for ./sort (--detector <name>). Names follow the model folders in models/.
+#   kind    = what sort_cycle.py --detector gets: only "mvp" and "v5" exist in the loop today
+#             (a new kind of detector also needs code in src/vla/sort_cycle.py)
+#   path    = model folder, relative to the main checkout (checked before the run)
+#   note    = shown by ./sort --list
+#   aliases = other names that also work (e.g. mvp)
+# `default` is used when --detector is not given; change it with: ./sort --set-default detector <name>
+# Old names (before 6 Dec ~09:45, still in old run folders): mvp = patchcore_v1, v5 = patchcore_v5.
+# patchcore_v2..v4 and v6 in models/ were experiments that never ran in the loop.
 
-default = "v5"
+default = "patchcore_v5"
 
-[v5]
+[patchcore_v1]
+kind = "mvp"
+path = "models/patchcore"
+note = "PatchCore, frozen MVP (tag mvp-v1), brick-masked score. Offline 7/11 defects caught, 0/20 good rejected"
+aliases = ["mvp"]
+
+[patchcore_v5]
 kind = "v5"
 path = "models/patchcore_v5_tight_grey"
 note = "PatchCore v5, tight brick crop, per-view thresholds. Offline 11/11 defects caught, 2/20 good rejected"
-
-[mvp]
-kind = "mvp"
-path = "models/patchcore"
-note = "PatchCore, frozen MVP (tag mvp-v1), brick-masked score. Offline 7/11 caught, 0/20 good rejected"
+aliases = ["v5"]

@@ -1,22 +1,28 @@
 # PLACE models for ./sort (--place <name>). One model places on both plates (task text picks green or blue).
-#   path = the model's OpenVINO export folder (must hold manifest.json); ~ is allowed
-#   note = shown by ./sort --list
-# Add a model: copy a section, give it a new [name]. `default` is used when --place is not given.
+# Names: <architecture>_v<N> in training order, _int8 = compressed copy.
+#   path    = the model's OpenVINO export folder (must hold manifest.json); ~ is allowed
+#   note    = shown by ./sort --list
+#   aliases = other names that also work (e.g. mvp)
+# Add a model: copy a section, give it a new [name]. `default` is used when --place is not given;
+# change it with: ./sort --set-default place <name>
+# Old names (before 6 Dec ~09:45, still in old run folders): mvp = smolvla_v1, mvp_int8 = smolvla_v1_int8,
+# pi05 = pi05_v1, pi05_int8 = pi05_v1_int8.
 
-default = "pi05"
+default = "pi05_v1"
 
-[pi05]
-path = "~/vla-models/pi05_place_2cam_v1/exports/openvino"
-note = "Pi0.5 place v1. ~6 s per place, used in every Pi0.5 run on 6 Dec"
-
-[pi05_int8]
-path = "~/int8_variants/pi05_place/openvino_int8"
-note = "INT8 copy of Pi0.5 place v1: 4/4 placed in Phase B, 184 vs 229 ms per chunk (passed the keep rule)"
-
-[mvp]
+[smolvla_v1]
 path = "~/.local/share/physicalai/models/cee317ce-d36e-421a-84d5-c0b5e4ab2abb/exports/openvino"
 note = "SmolVLA place, frozen MVP (tag mvp-v1). 7.5-14.5 s per place"
+aliases = ["mvp"]
 
-[mvp_int8]
+[smolvla_v1_int8]
 path = "~/int8_variants/place/openvino_int8"
-note = "INT8 copy of the MVP SmolVLA place (accuracy = FP16 in the bench)"
+note = "INT8 copy of smolvla_v1 (accuracy = FP16 in the bench)"
+
+[pi05_v1]
+path = "~/vla-models/pi05_place_2cam_v1/exports/openvino"
+note = "Pi0.5 place. ~6 s per place, used in every Pi0.5 run on 6 Dec. Folder pi05_place_2cam_v1"
+
+[pi05_v1_int8]
+path = "~/int8_variants/pi05_place/openvino_int8"
+note = "INT8 copy of pi05_v1: 4/4 placed in Phase B, 184 vs 229 ms per chunk (passed the keep rule)"
