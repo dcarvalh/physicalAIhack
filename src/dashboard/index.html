@@ -68,15 +68,11 @@ footer .chip{color:var(--ink3);font-size:12px}
 .cam .bottom .eng.NPU{background:var(--blue)}
 .layer{position:absolute;overflow:hidden;background:#111;transition:all .3s ease}
 .layer img,.layer video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.layer .twin3d{position:absolute;inset:0}.layer .twin3d canvas{width:100%;height:100%;display:block}
-#Ltwin{background:#eef1f5}
 .L-main{inset:0;z-index:1}
 .L-pip{right:12px;bottom:12px;width:27%;aspect-ratio:4/3;z-index:3;border:2px solid #fff;border-radius:3px;box-shadow:0 2px 12px rgba(0,0,0,.25);cursor:pointer}
 .L-off{display:none}
 .tag2{position:absolute;left:0;top:0;z-index:2;background:rgba(255,255,255,.94);color:var(--ink);font-size:11.5px;font-weight:500;padding:4px 8px;border-bottom-right-radius:3px;pointer-events:none}
 .L-main .tag2{left:auto;right:0;border-radius:0 0 0 3px}
-.twinhint{position:absolute;right:8px;bottom:6px;font-size:11px;color:var(--ink3);pointer-events:none}
-.L-pip .twinhint{display:none}
 .L-main.cammain img{}
 .cam.mock #Lcam img{transform:scale(1.22);transform-origin:52% 46%}
 .seg{margin-left:auto;display:flex;border:1px solid var(--line2);border-radius:4px;overflow:hidden}
@@ -237,12 +233,10 @@ footer .stackline{display:flex;gap:14px}
 
   <section class="grid">
     <div class="panel">
-      <div class="ph"><h2 id="viewTitle">Live camera</h2>
-        <div class="seg" id="seg"><button data-m="camera" class="on">Camera</button><button data-m="twin">3D twin</button></div></div>
+      <div class="ph"><h2 id="viewTitle">Live camera</h2></div>
       <div class="cam" id="cam">
         <div class="layer L-main" id="Lcam"><img id="camImg" alt=""><div class="empty" id="camEmpty">No frame yet: the sort loop sends frames with dashboard.emit.frame()</div>
           <div class="tag2" id="camTag">Overhead D415 + wrist camera</div></div>
-        <div class="layer L-pip" id="Ltwin"><div class="tag2">3D twin · <span id="twinSrc">loading</span></div><div class="twinhint">drag to orbit</div></div>
         <div class="hud"><span class="pill rec"><span class="dot"></span>Live</span><span class="pill" id="camBrick">brick –</span></div>
         <div class="bottom"><div class="now" id="camState">–<small id="camStateTxt">&nbsp;</small></div><span id="camEng" class="eng CPU">CPU</span></div>
       </div>
@@ -324,8 +318,6 @@ footer .stackline{display:flex;gap:14px}
 </div>
 <div class="tip" id="tip"></div>
 
-<script type="importmap">{"imports":{"three":"./assets/vendor/three.module.min.js"}}</script>
-<script type="module" src="assets/twin.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const ICON = {
@@ -633,29 +625,10 @@ function render(s){
   src.className = 'pill' + (s.source==='mock' ? ' mock' : '');
   $('srcTxt').textContent = s.source==='mock' ? 'Mock data' : 'Live from robot';
   const d = new Date(s.now*1000); $('clock').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-  renderSM(s); renderCam(s); if(window.twin) window.twin.update(s); renderInspection(s); renderKPIs(s); renderDevices(s); renderEfficiency(s); renderTelemetry(s);
+  renderSM(s); renderCam(s); renderInspection(s); renderKPIs(s); renderDevices(s); renderEfficiency(s); renderTelemetry(s);
   scoreChart($('scores'), s.scores||[]); renderPlates(s); renderDefects(s);
 }
 
-
-/* ---------- view modes: camera / 3D twin, the other one picture-in-picture ---------- */
-let viewMode = 'camera';
-const LAYOUT = {camera:{main:'Lcam', pip:'Ltwin'}, twin:{main:'Ltwin', pip:'Lcam'}};
-const TITLE = {camera:'Live camera', twin:'3D digital twin'};
-function setView(m){
-  viewMode = m; const L = LAYOUT[m];
-  for(const id of ['Lcam','Ltwin']) $(id).className = 'layer ' + (id===L.main?'L-main':id===L.pip?'L-pip':'L-off');
-  document.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on', b.dataset.m===m));
-  $('viewTitle').textContent = TITLE[m];
-}
-document.querySelectorAll('#seg button').forEach(b=>b.onclick=()=>setView(b.dataset.m));
-for(const id of ['Lcam','Ltwin']) $(id).addEventListener('click', e => {
-  if(!$(id).classList.contains('L-pip')) return;
-  e.stopPropagation();
-  setView(id==='Ltwin' ? 'twin' : 'camera');
-});
-function mountTwin(){ if(window.twin && !$('Ltwin').contains(window.twin.el)) $('Ltwin').prepend(window.twin.el); }
-window.addEventListener('twin-ready', mountTwin); mountTwin();
 
 /* ---------- static mode: the same mock session, in the browser (GitHub Pages, file://) ---------- */
 function rng(seed){ return () => { seed = (seed*1664525 + 1013904223) % 4294967296; return seed/4294967296; }; }
