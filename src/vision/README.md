@@ -4,6 +4,45 @@ PatchCore (Anomalib) learns only what good bricks look like and scores anything 
 training data, so the model needs none. The sort loop photographs the held brick with the side D415 at 4 wrist rolls
 (−98°, −33°, +33°, +98°), and the worst view decides: good goes to the green plate, defect to the blue plate.
 
+## How v5 works, in simple words
+
+**PatchCore's base idea:** it cuts photos of good bricks into small patches and keeps them as a memory of "normal".
+For a new photo, it compares each patch with that memory. The result is a heatmap: how unusual each spot is.
+
+**One view (one wrist angle):**
+
+```
+side D415 photo
+ → look only inside the fixed search box [470, 75, 440, 440]
+ → segment the brick: strongly coloured pixels (HSV saturation > 70, value > 40) → largest group, outline filled
+ → cut a fixed-size square (330 px) centred on the brick → resize to 256 x 256
+ → every pixel that is not brick → grey 128
+ → PatchCore (input: 1 x 3 x 256 x 256 RGB, values 0..1) → heatmap
+ → score = mean of the hottest 1 % of the heatmap on the brick − the median on the brick
+ → score >= this angle's threshold → this view is bad
+```
+
+**Whole brick:** 1 or more bad views → defect (blue plate). Otherwise → good (green plate).
+
+**Why each step:**
+- **Segmentation by colour, not an AI model:** the bricks are strongly coloured; the wall, the white gripper and the
+  black camera board are not. It is fast and needs no training. A box around the brick pixels gives its centre.
+- **Fixed-size square, not the brick's box:** the box size changes with the angle and the grip. Resized to 256, the
+  brick would look bigger or smaller each time, and PatchCore would see that as unusual. The fixed square keeps the
+  scale the same; only its position follows the brick. No colour or contrast change: only the resize.
+- **Grey background:** this changes what PatchCore sees, so it changes the heatmap. Before, the gripper and the
+  wall made the heatmap hot on good bricks.
+- **Hottest 1 %, not the single hottest pixel:** one pixel can be hot by noise or a reflection; a real mark covers
+  many pixels.
+- **Minus the median:** a less common colour or different light makes the whole brick a bit unusual, but evenly. A
+  mark makes one spot much more unusual than the rest of the same brick. The score measures that difference.
+- **Threshold per angle:** light and shape look different from each angle.
+
+**The heatmap on the dashboard** (`overlay()` in `inspector.py`): PatchCore's own map, not changed. For display only,
+it is stretched to 0..1 per image, coloured (blue = normal, red = most unusual), blended 55 % photo + 45 % colour,
+with a green outline on the brick mask. The colours are relative to each image, so a good brick also shows some red:
+the score against the threshold decides, not the colour.
+
 ## Detector in the loop: PatchCore v5 (`detector_v5.py`, default `patchcore_v5`)
 
 - **Model.** `models/patchcore_v5_tight_grey` (not in git). It was trained on 340 photos of good bricks.
