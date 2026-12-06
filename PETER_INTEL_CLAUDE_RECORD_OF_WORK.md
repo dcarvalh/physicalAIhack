@@ -436,3 +436,6 @@
 
 ## 2026-12-06 ~13:15 CET: Checked efficiency-page calculations (thread "Plan a rubric-optimized pitch")
 - Traced every number to code; Q&A table added to docs/efficiency_20261205/METHODS.md. Fixed label: J/brick is RAPL package (chip), not whole laptop. Live inspection ms includes Python preprocessing (bench 29 ms is pure inference).
+
+## 2026-12-06 ~13:25 CET: Removed 3D twin from main dashboard (thread "Plan a rubric-optimized pitch")
+- index.html: twin toggle, twin layer, three.js import and view-mode code removed; camera only. Sim run: 0 JS errors. assets/twin.js left in place, unused.
