@@ -184,3 +184,4 @@ The judges no longer keep episodes silently. When a pick or place ends by itself
 - Fetched artifact.zip (45.8 GB) to ~/vla-models/pi05_pick_2cam_v2_e3/, exports unpacked, CRC OK, loads on the iGPU in 21 s, ~225 ms per 50-action chunk.
 - New `src/vla/sort_pi05.sh`: runs the unchanged sort_master.py with pick = pi05_pick_2cam_v2_e3, place = pi05_place_2cam_v1 (PICK=/PLACE= to swap), logs in runs/sort_pi05/<time>. Dry run 13/13. Not run on the arm yet.
 - Still training on Modal: pi05_pick_2cam_v2 (8 epochs, 66%), pi05_pick_2cam_v2_e16 (27%).
+- 06:39 ARM RUN `sort_pi05.sh --real --bricks 3` (pick pi05_pick_2cam_v2_e3, place pi05_place_2cam_v1), runs/sort_pi05/1206-0639: 3/3 picked first try (no retries, no timeouts), all called good (max brick score 0.36 / 0.35 / 0.48) -> green. Picks 11.9 / 12.6 / 9.1 s, places 7.1 / 5.8 / 5.8 s, cycles 46 / 45 / 41 s (pi05 v1 pick run: 84 / 44 / 42 s with one retry; SmolVLA MVP: 71 / 50 / 93 s).
