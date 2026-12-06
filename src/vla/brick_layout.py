@@ -30,7 +30,7 @@ GRID_XY = (500, 860, 200, 530)   # x0, x1, y0, y1 of the taped area, 1280x720 ov
 GRID_N = 4
 BASE_XY = (660, -150)            # robot base in overhead pixels (above the frame; estimate, --base to change)
 BRICK_PX = 70                    # 2x2 Duplo side in overhead pixels (approx.)
-COLOURS = {"red": (40, 40, 220), "yellow": (40, 210, 240), "orange": (30, 130, 250)}
+COLOURS = {"red": (40, 40, 220), "yellow": (40, 210, 240), "orange": (30, 130, 250), "pink": (190, 120, 255)}
 OUT = REPO / "runs" / "brick_layout"
 
 
@@ -96,7 +96,7 @@ def main():
     ap.add_argument("--max", type=int, default=5, help="most bricks per layout (N drawn from 1..max)")
     ap.add_argument("--min", type=int, default=1)
     ap.add_argument("--touch", type=float, default=0.15, help="chance one brick touches another")
-    ap.add_argument("--colours", default="red,yellow,orange", help="colours of the bricks you have")
+    ap.add_argument("--colours", default="red,yellow,orange,pink", help="colours of the bricks you have")
     ap.add_argument("--base", help="robot base x,y in overhead pixels (default 660,-150)")
     ap.add_argument("--seed", type=int)
     ap.add_argument("--bg", default=str(next((p for p in (REPO, Path.home() / "physicalAIhack") if (p / "runs/camera_check/reference/overhead.png").exists()), REPO) / "runs/camera_check/reference/overhead.png"))
@@ -134,7 +134,7 @@ def main():
 
 # ---- used by record_pick.py --pick-only --layout (live overlay on the recorder's overhead view) ----
 
-def next_layout(rng, n_min=1, n_max=5, touch_p=0.15, colours=("red", "yellow", "orange")):
+def next_layout(rng, n_min=1, n_max=5, touch_p=0.15, colours=("red", "yellow", "orange", "pink")):
     """New balanced layout; updates the shared cell counts and logs it (same files as the window above)."""
     OUT.mkdir(parents=True, exist_ok=True)
     counts = load_counts()
