@@ -407,3 +407,6 @@
 - Audit: default detector is patchcore_v5 and runs on CPU (detector_v5.py device="CPU"), so the pitch/dashboard "PatchCore on NPU" claim does not hold for the demo config. Async chunks + INT8 place passed keep rules but are not defaults; ./sort --async-chunks alone uses lead 5, Pi0.5 needs --async-lead 9.
 - Added opt-in sort_cycle --detector-device (default CPU, unchanged) and src/vision/check_v5_device.py (scores saved frames on CPU/NPU/GPU: compiled device, ms p50, max score diff, verdict flips). Smoke-tested in cloud with stand-in model (NPU absent -> CPU fallback reported).
 - Open: run check_v5_device on a real run's frames; if 0 flips, demo with `-- --detector-device NPU --async-chunks --async-lead 9`; bench v5 per device for the dashboard.
+
+## 2026-12-06 ~12:30 CET: Pitch pack for Michal
+- docs/pitch/PITCH_PACK.md (structure, spine, measured numbers, product numbers, claims rules) + docs/pitch/img/ (real photos, heatmaps, efficiency PNGs). Sent to Michal so his agent can build slides.
