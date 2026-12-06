@@ -57,3 +57,23 @@ numbers only exist once the robot laptop runs `docs/TODO_LAPTOP_EFFICIENCY.md` (
 **Recommendation:** once the laptop run is queued, the next points are in task success. Mike/David: SORT_PLAN 3
 (end pick/place on "lifted"/"released" instead of 1 s stillness) cuts the cycle and removes the timeouts the
 judges would see; then TODO step 8 so we know our robustness before the judges move bricks.
+
+## Points plan, 6 Dec 04:15 (efficiency + Intel integration; sub-weights are ours, not the rubric's)
+
+| Efficiency part | Now | Max | How |
+|---|---|---|---|
+| Latency per step (9) | 5 | 9 | Pi0.5 bench, async A/B (Pi0.5 ~240 ms wait → ~0), PatchCore 62→29 ms, compile cache |
+| Thermal headroom (6) | 4 | 6 | Pi0.5 soak, live °C during demo |
+| Power (7) | 3 | 7 | J per brick (real run), Pi0.5 INT8 energy, Wh per 1,000 |
+| Evidence (3) | 2.5 | 3 | benchmark_app commands |
+| **Total** | **~15** | **~22 realistic** | |
+
+| Intel part | Now | Max | How |
+|---|---|---|---|
+| OpenVINO everywhere (8) | 7 | 8 | Pi0.5 numbers |
+| NPU/iGPU offload (8) | 6 | 8 | Pi0.5 per device, live terminal CPU/GPU/NPU run |
+| Optimisation tools (5) | 2.5 | 5 | Pi0.5 INT8, deploy INT8 if accurate, benchmark_app, cache |
+| Toolchain (4) | 3 | 4 | Robotics AI Suite only if the component is confirmed |
+| **Total** | **~18.5** | **~23** | |
+
+Order: Pi0.5 INT8+bench+soak (40 min, +5.5), real runs async + telemetry (30 min, +4.5), step 9 (15 min, +1.5).
