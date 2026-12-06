@@ -493,11 +493,11 @@ function renderKPIs(s){
   const dev = ins ? (ins.device||{}).patchcore : null;
   $('kLat').innerHTML = ms!=null ? `${ms.toFixed(1)}<small>ms</small>` : '–';
   $('kLatSub').innerHTML = dev ? `PatchCore per view on <em>${dev==='GPU'?'iGPU':dev}</em>` : '&nbsp;';
-  const ej = B.slice(-10).map(b=>b.energy_j).filter(x=>x!=null);
-  const e = median(ej);
+  const ej = B.map(b=>b.energy_j).filter(x=>x!=null);   // same measure as /efficiency: run average
+  const e = ej.length ? ej.reduce((a,x)=>a+x,0)/ej.length : null;
   $('kEnergy').innerHTML = e!=null ? `${e.toFixed(0)}<small>J</small>` : '–';
   const row = s.devices && s.devices.table && dev ? s.devices.table[dev] : null;
-  $('kEnergySub').innerHTML = e!=null ? `Median, whole package; inspection <em>${row&&row.mj!=null?fmt(row.mj,0)+' mJ':'–'}</em>` : 'Needs telemetry.py running';
+  $('kEnergySub').innerHTML = e!=null ? `Run average, whole laptop chip incl. idle; inspection <em>${row&&row.mj!=null?fmt(row.mj,0)+' mJ':'–'}</em>` : 'Needs telemetry.py running';
   const rt = B.reduce((a,b)=>a+(b.retries||0),0), ri = B.reduce((a,b)=>a+(b.reinspections||0),0);
   $('kRec').textContent = rt+ri;
   $('kRecSub').innerHTML = `<em>${rt}</em> grasp retries, <em>${ri}</em> re-inspections`;

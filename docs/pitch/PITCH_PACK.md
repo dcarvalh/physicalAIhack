@@ -37,11 +37,11 @@ Backups: pick fails twice → `--hand-pick` (inspection + place stay live). Arm 
 - PatchCore per inference (MVP detector bench): CPU 40.9 ms / 1,409 mJ, iGPU 8.3 ms / 292 mJ, NPU 29.2 ms / 155 mJ (9× less energy than CPU). v5 bench pending; replace when it lands.
 - Policy + PatchCore together: 281 ms + 38 ms at 25.7 W (they share memory bandwidth).
 - 10-min soak: 19.3 W average, max 57 °C (43 °C headroom), 0 throttles.
-- Energy: ~610–660 J per brick (whole package, idle included); inference ≈ 2–3 % of cycle time.
+- Energy: ~610–660 J per brick in the measured runs (whole package, idle included; ≈ 10 W × cycle time, so it falls as cycles get faster); inference ≈ 2–3 % of cycle time.
 - Arm runs: Pi0.5 seven-brick runs 6/7 and 5/7 sorted; 3/3 first-try picks; 41–46 s per brick.
 
 ## Product numbers (slide 6)
-- ~80 bricks/hour at ~44 s/brick; ~180 Wh per 1,000 bricks (640 J/brick).
+- Measured: ~10 W for the whole chip package, so energy per brick = ~10 W × cycle time: 610–660 J at the 57–60 s cycles of the measured runs (b1, b3) → ~170–185 Wh per 1,000 bricks, ~60 bricks/hour. At the 41–46 s cycles of the 7-brick runs that is ~450 J (estimate, not measured). The live dashboard shows the current run's own average, so it will differ with cycle time.
 - New part = ~10 min of good-part photos (no defect data needed).
 - One laptop, no cloud at run time; Studio only for record/train/export.
 
