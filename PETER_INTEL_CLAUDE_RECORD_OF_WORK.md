@@ -410,3 +410,8 @@
 
 ## 2026-12-06 ~12:30 CET: Pitch pack for Michal
 - docs/pitch/PITCH_PACK.md (structure, spine, measured numbers, product numbers, claims rules) + docs/pitch/img/ (real photos, heatmaps, efficiency PNGs). Sent to Michal so his agent can build slides.
+
+## 2026-12-06 ~12:45 CET: /efficiency page simplified (Peter: focus, no duplicates)
+- 5 KPIs (policy step FP16 as deployed, inspection ms+mJ, J/brick, thermal headroom, inference share); removed throughput KPI, cost panel, separate PatchCore panel, 8-row VLA table, concurrent stress-test note, voice row, soak latency lines (×5 scaling).
+- New "Same model, each engine" bars (policy CPU/iGPU FP16/INT8; PatchCore mJ CPU/iGPU/NPU); sync vs async table shows arm wait + place time; soak chart = package °C vs critical line.
+- server.py: J/brick falls back to newest collect_run.sh SUMMARY.json (b3: 660 J, 183 Wh/1,000 bricks).

@@ -489,10 +489,19 @@ def efficiency_page(live: "Live") -> dict:
     ej = [b["energy_j"] for b in snap.get("bricks", []) if b.get("energy_j")]
     tel = snap.get("telemetry") or {}
     last = out["runs"][-1] if out["runs"] else None
+    jb = round(sum(ej) / len(ej), 1) if ej else None
+    if jb is None:   # no live run: newest collect_run.sh SUMMARY.json (runs/ or docs/efficiency_*/runs/)
+        sums = sorted(glob.glob(str(RUNS / "sort*/*/SUMMARY.json")) + glob.glob(str(ROOT / "docs/efficiency_*/runs/*/SUMMARY.json")),
+                      key=lambda f: Path(f).stat().st_mtime)
+        for f in reversed(sums):
+            v = (read_json(Path(f)) or {}).get("j_per_brick_run_avg")
+            if v:
+                jb = float(v)
+                break
     out["product"] = {
-        "j_per_brick": round(sum(ej) / len(ej), 1) if ej else None,
+        "j_per_brick": jb,
         "bricks_per_hour": round(3600 / last["cycle_s"]) if last else None,
-        "wh_per_1000": round(sum(ej) / len(ej) * 1000 / 3600, 1) if ej else None,
+        "wh_per_1000": round(jb * 1000 / 3600, 1) if jb else None,
         "watts_now": tel.get("watts"), "temp_now": tel.get("temp_c"),
     }
     if not (doc or out["runs"] or "soak" in out):

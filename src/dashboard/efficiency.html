@@ -26,7 +26,7 @@ header a{color:#fff;font-size:13px;text-decoration:underline;text-underline-offs
 .pill{display:inline-flex;align-items:center;gap:7px;padding:4px 9px;border-radius:3px;background:rgba(255,255,255,.14);font-size:12px;font-weight:500}
 .pill .dot{width:7px;height:7px;border-radius:50%;background:#7ee2a8}
 .pill.mock{background:#fff;color:var(--blue)} .pill.mock .dot{background:#f2a900}
-.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--panel);border:1px solid var(--line);border-radius:var(--r)}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--panel);border:1px solid var(--line);border-radius:var(--r)}
 .kpi{padding:14px 18px 13px;border-left:1px solid var(--line)} .kpi:first-child{border-left:0}
 .kpi .lab{color:var(--ink2);font-size:12.5px;font-weight:500}
 .kpi .val{font-family:var(--mono);font-size:30px;font-weight:500;letter-spacing:-1px;margin-top:4px;color:var(--blue-dk)}
@@ -34,8 +34,8 @@ header a{color:#fff;font-size:13px;text-decoration:underline;text-underline-offs
 .kpi .sub{color:var(--ink3);font-size:12px;margin-top:6px}
 .kpi .sub em{font-style:normal;color:var(--ink);font-weight:500}
 .row{display:grid;gap:14px}
-.r2{grid-template-columns:minmax(0,1.15fr) minmax(0,1.2fr) minmax(0,.9fr)}
-.r3{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1fr)}
+.r2{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+.r3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;min-width:0}
 .ph{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:10px}
 .ph h2{font-size:15px;font-weight:600}
@@ -84,7 +84,6 @@ footer{display:flex;gap:16px;color:var(--ink3);font-size:12px;margin-top:auto}
     <div class="kpi"><div class="lab">Policy step (VLA, iGPU)</div><div class="val" id="kPol">–</div><div class="sub" id="kPolSub">&nbsp;</div></div>
     <div class="kpi"><div class="lab">Inspection (PatchCore, NPU)</div><div class="val" id="kPc">–</div><div class="sub" id="kPcSub">&nbsp;</div></div>
     <div class="kpi"><div class="lab">Energy per sorted brick</div><div class="val" id="kJ">–</div><div class="sub" id="kJSub">&nbsp;</div></div>
-    <div class="kpi"><div class="lab">Throughput</div><div class="val" id="kTp">–</div><div class="sub" id="kTpSub">&nbsp;</div></div>
     <div class="kpi"><div class="lab">Thermal headroom (10 min)</div><div class="val" id="kTh">–</div><div class="sub" id="kThSub">&nbsp;</div></div>
     <div class="kpi"><div class="lab">Inference share of cycle</div><div class="val" id="kSh">–</div><div class="sub" id="kShSub">&nbsp;</div></div>
   </section>
@@ -95,18 +94,12 @@ footer{display:flex;gap:16px;color:var(--ink3);font-size:12px;margin-top:auto}
     <div class="panel">
       <div class="ph"><h2>Each model on the engine that suits it</h2><span class="tag">measured, p50</span></div>
       <table><thead><tr><th>Workload</th><th>Engine</th><th class="n">ms</th><th class="n">mJ</th><th>Why there</th></tr></thead><tbody id="place"></tbody></table>
-      <div class="note" id="concNote"></div>
+      <div class="note">No cloud at run time: everything runs on this laptop.</div>
     </div>
     <div class="panel">
-      <div class="ph"><h2>VLA policy, one 50-action chunk</h2><span class="tag" id="polTag">FP16 vs INT8 weights (NNCF), per device</span></div>
-      <table><thead><tr><th>Model</th><th>Device</th><th class="n">p50</th><th class="n">p99</th><th style="width:28%">ms</th><th class="n">mJ</th><th class="n">MB</th></tr></thead><tbody id="pol"></tbody></table>
-      <div class="note" id="polNote"></div>
-    </div>
-    <div class="panel">
-      <div class="ph"><h2>PatchCore, one inspection view</h2><span class="tag">1×3×256×256</span></div>
-      <div class="dsub">Latency, ms</div><table><tbody id="pcMs"></tbody></table>
-      <div class="dsub">Energy, mJ (net of idle)</div><table><tbody id="pcMj"></tbody></table>
-      <div class="note" id="pcNote"></div>
+      <div class="ph"><h2>Same model, each engine</h2><span class="tag" id="polTag">measured</span></div>
+      <div class="dsub">VLA policy, one chunk: ms</div><table><tbody id="polBars"></tbody></table>
+      <div class="dsub">PatchCore, one view: energy, mJ</div><table><tbody id="pcMj"></tbody></table>
     </div>
   </section>
 
@@ -114,20 +107,14 @@ footer{display:flex;gap:16px;color:var(--ink3);font-size:12px;margin-top:auto}
     <div class="panel">
       <div class="ph"><h2>Where a cycle's time goes</h2><span class="tag" id="budTag">latest run</span></div>
       <div id="budget"></div>
-      <div class="dsub" style="margin-top:14px">Runs</div>
-      <table><thead><tr><th>Run</th><th>Mode</th><th class="n">Arm waits/chunk</th><th class="n">Cycle</th><th class="n">Late ticks</th></tr></thead><tbody id="runs"></tbody></table>
-      <div class="note" id="runNote"></div>
+      <div class="dsub" style="margin-top:14px">On the arm: waiting for the next chunk</div>
+      <table><thead><tr><th>Mode</th><th class="n">Arm waits per chunk</th><th class="n">Place time</th></tr></thead><tbody id="runs"></tbody></table>
     </div>
     <div class="panel">
-      <div class="ph"><h2>Thermal soak</h2><span class="tag" id="soakTag">policy + 4 views, back to back</span></div>
+      <div class="ph"><h2>Thermal soak: 10 min flat out</h2><span class="tag" id="soakTag">policy + inspection back to back</span></div>
       <div class="chart" id="soak"></div>
-      <div class="legend"><span><i style="background:#c8102e"></i>Package °C</span><span><i style="background:var(--gpu)"></i>Policy p99 ms</span><span><i style="background:var(--npu)"></i>PatchCore p99 ms ×5</span></div>
+      <div class="legend"><span><i style="background:#c8102e"></i>Package °C</span><span><i style="background:#7d8a9b"></i>Critical limit</span></div>
       <div class="note" id="soakNote"></div>
-    </div>
-    <div class="panel">
-      <div class="ph"><h2>What it costs to run</h2><span class="tag">product view</span></div>
-      <table><tbody id="prod"></tbody></table>
-      <div class="note">Package energy from Intel RAPL (CPU + iGPU + NPU). Idle power is measured first and subtracted for per-inference numbers; per-brick energy is whole-package, idle included.</div>
     </div>
   </section>
 
@@ -151,18 +138,17 @@ function render(E){
   const npu = PC.find(r=>r.device==='NPU'), pcCpu = PC.find(r=>r.device==='CPU');
   const runs = E.runs||[], last = runs.at(-1), S = E.soak, pr = E.product||{};
 
-  $('kPol').innerHTML = gpu ? `${fmt(gpu.p50_ms,0)}<small>ms</small>` : '–';
-  $('kPolSub').innerHTML = gpu ? `${W[gpu.variant]||gpu.variant}${cpu?`, <em>${(cpu.p50_ms/gpu.p50_ms).toFixed(1)}×</em> faster than CPU`:''}` : 'run bench_models.py';
-  $('kPc').innerHTML = npu ? `${fmt(npu.p50_ms,1)}<small>ms</small>` : '–';
-  $('kPcSub').innerHTML = npu ? `${fmt(mj(npu),0)} mJ${pcCpu&&mj(pcCpu)&&mj(npu)?`, <em>${(mj(pcCpu)/mj(npu)).toFixed(0)}×</em> less energy than CPU`:''}` : '&nbsp;';
+  const dep = pol.find(r=>r.device==='GPU'&&r.variant==='fp16') || gpu;
+  $('kPol').innerHTML = dep ? `${fmt(dep.p50_ms,0)}<small>ms</small>` : '–';
+  $('kPolSub').innerHTML = dep ? `${NAME(dep.model)} ${W[dep.variant]||dep.variant}, one chunk of 50 moves` : 'run bench_models.py';
+  $('kPc').innerHTML = npu ? `${fmt(npu.p50_ms,0)}<small>ms</small>` : '–';
+  $('kPcSub').innerHTML = npu ? `<em>${fmt(mj(npu),0)} mJ</em> per view` : '&nbsp;';
   $('kJ').innerHTML = pr.j_per_brick!=null ? `${fmt(pr.j_per_brick,0)}<small>J</small>` : '–';
-  $('kJSub').innerHTML = pr.wh_per_1000!=null ? `<em>${fmt(pr.wh_per_1000,0)} Wh</em> per 1,000 bricks` : 'needs a sort run with telemetry';
-  $('kTp').innerHTML = pr.bricks_per_hour!=null ? `${pr.bricks_per_hour}<small>/h</small>` : '–';
-  $('kTpSub').innerHTML = last ? `${fmt(last.cycle_s,0)} s per brick, ${last.bricks} bricks` : '&nbsp;';
+  $('kJSub').innerHTML = pr.wh_per_1000!=null ? `<em>${fmt(pr.wh_per_1000,0)} Wh</em> per 1,000 bricks, whole laptop` : 'needs a sort run with telemetry';
   $('kTh').innerHTML = S && S.headroom_c!=null ? `${fmt(S.headroom_c,0)}<small>°C</small>` : (S ? `${fmt(S.max_temp_c,0)}<small>°C max</small>` : '–');
-  $('kThSub').innerHTML = S ? `max ${fmt(S.max_temp_c,0)} °C${S.crit_c?` of ${fmt(S.crit_c,0)}`:''}, <em>${S.throttles} throttle events</em>` : 'run the soak';
+  $('kThSub').innerHTML = S ? `max ${fmt(S.max_temp_c,0)} °C, <em>${S.throttles?S.throttles+' throttles':'no throttling'}</em>` : 'run the soak';
   $('kSh').innerHTML = last ? `${fmt(last.share*100,0)}<small>%</small>` : '–';
-  $('kShSub').innerHTML = last ? `${fmt(last.compute_s,1)} s of ${fmt(last.cycle_s,0)} s; the rest is motion` : '&nbsp;';
+  $('kShSub').innerHTML = last ? `${fmt(last.compute_s,1)} s of ${fmt(last.cycle_s,0)} s; the rest is arm motion` : '&nbsp;';
 
   // optimisation chain: each step's before -> after
   const pcGpu = PC.find(r=>r.device==='GPU');
@@ -179,37 +165,20 @@ function render(E){
   ];
   $('chain').innerHTML = steps.map(([t,ft,g])=>`<div class="step ${g?'':'pend'}"><div class="t">${t}</div><div class="g">${g||'pending'}</div><div class="ft">${ft||'&nbsp;'}</div></div>`).join('');
 
-  // placement: the FP16 export is what the loop runs; INT8 is shown in the policy table
-  const dep = pol.find(r=>r.device==='GPU'&&r.variant==='fp16') || gpu;
   const plc = [
-    ['Pick + place policy (' + (dep?NAME(dep.model):'VLA') + (dep&&dep!==gpu?', FP16 as deployed)':')'), 'GPU', dep&&dep.p50_ms, dep&&mj(dep), 'Vision-language-action model: big matrix maths in FP16, the iGPU is fastest'],
-    ['Defect inspection (PatchCore)', 'NPU', npu&&npu.p50_ms, npu&&mj(npu), 'Static 256×256 input, runs every view: lowest energy per inference, frees the iGPU for the policy'],
-    ['30 Hz control loop, cameras, judges', 'CPU', null, null, 'Serial bus, timing and safety checks: latency-critical, tiny compute'],
-    ['Voice narrator (Kokoro TTS)', 'CPU', null, null, 'Rendered once with OpenVINO, played from clips: zero cost during the run'],
+    ['Pick + place policy (' + (dep?NAME(dep.model):'VLA') + ')', 'GPU', dep&&dep.p50_ms, dep&&mj(dep), 'Big matrix maths in FP16: the iGPU is 58× faster than the CPU'],
+    ['Defect inspection (PatchCore)', 'NPU', npu&&npu.p50_ms, npu&&mj(npu), 'Small fixed-size model, every view: least energy, leaves the iGPU free'],
+    ['30 Hz control loop, cameras', 'CPU', null, null, 'Serial bus, timing and safety checks: tiny compute'],
   ];
-  $('place').innerHTML = plc.map(([w,e,ms,j,why])=>`<tr><td>${w}</td><td><span class="eng ${e}">${dev(e)}</span></td><td class="n">${fmt(ms,ms>20?0:1)}</td><td class="n">${fmt(j,0)}</td><td class="why">${why}</td></tr>`).join('');
-  const C = E.concurrent;
-  $('concNote').innerHTML = C ? `Both at once (as in the loop): policy <b>${fmt(C.policy_p50_ms,0)} ms</b>${gpu?` (alone ${fmt(gpu.p50_ms,0)})`:''}, PatchCore <b>${fmt(C.patchcore_p50_ms,1)} ms</b>${npu?` (alone ${fmt(npu.p50_ms,1)})`:''}, package ${fmt(C.watts,1)} W. ${gpu&&npu&&(C.policy_p50_ms>gpu.p50_ms*1.15||C.patchcore_p50_ms>npu.p50_ms*1.15)?'Stress test with both running flat out: they share memory bandwidth and CPU pre-processing, so both slow down. In the loop they take turns (inspect while the policy is idle), so each runs at its solo speed.':'Separate engines, so they barely slow each other down.'}` : '';
+  $('place').innerHTML = plc.map(([w,e,ms,j,why])=>`<tr><td>${w}</td><td><span class="eng ${e}">${dev(e)}</span></td><td class="n">${fmt(ms,0)}</td><td class="n">${fmt(j,0)}</td><td class="why">${why}</td></tr>`).join('');
 
-  // provenance: which model and when, so nobody mistakes a stand-in number for the demo model's
-  $('polTag').textContent = P.length ? `${[...new Set(P.map(r=>NAME(r.model)))].join(' + ')} · FP16 vs INT8 (NNCF) · measured ${(E.meta||{}).time||'?'}` : 'FP16 vs INT8 weights (NNCF), per device';
-
-  // policy table
-  const maxms = Math.max(1, ...P.map(r=>r.p50_ms));
-  $('pol').innerHTML = P.length ? P.map(r=>`<tr><td>${NAME(r.model)} ${r.model.split('_').pop()} <small>${W[r.variant]||r.variant}</small></td><td><span class="eng ${r.device}">${dev(r.device)}</span></td>
-    <td class="n">${fmt(r.p50_ms,0)}</td><td class="n">${fmt(r.p99_ms,0)}</td>
-    <td><div class="bar ${r.device} ${r.variant}" style="width:${Math.max(1.5,r.p50_ms/maxms*100)}%"></div></td><td class="n">${fmt(mj(r),0)}</td><td class="n">${fmt(r.size_mb,0)}</td></tr>`).join('')
-    : '<tr><td colspan="7" class="empty">Run src/metrics/bench_models.py on the robot laptop</td></tr>';
-  const f16 = pol.find(r=>r.device==='GPU'&&r.variant==='fp16'), i8 = pol.find(r=>r.device==='GPU'&&r.variant==='int8');
-  $('polNote').innerHTML = (f16&&i8 ? `INT8 weights on the iGPU: <b>${fmt(f16.p50_ms/i8.p50_ms,2)}×</b> faster, ${f16.size_mb&&i8.size_mb?`<b>${fmt(f16.size_mb/i8.size_mb,1)}×</b> smaller, `:''}accuracy checked on recorded demos before use. ` : '')
-    + `Earlier PyTorch on the iGPU: ~1–2 s per chunk (not re-measured).`;
-
-  // patchcore bars
-  const pcRow = (k, unit, d) => { const mx = Math.max(1e-9, ...PC.map(r=>k(r)||0));
-    return PC.length ? PC.map(r=>`<tr><td style="width:56px"><span class="eng ${r.device}">${dev(r.device)}</span></td><td>${k(r)!=null?`<div class="bar ${r.device}" style="width:${Math.max(1.5,k(r)/mx*100)}%"></div>`:''}</td><td class="n" style="width:64px">${fmt(k(r),d)}</td></tr>`).join('') : '<tr><td class="empty">no data</td></tr>'; };
-  $('pcMs').innerHTML = pcRow(r=>r.p50_ms, 'ms', 1); $('pcMj').innerHTML = pcRow(mj, 'mJ', 0);
-  const pg = PC.find(r=>r.device==='GPU');
-  $('pcNote').innerHTML = npu&&pg&&mj(npu)&&mj(pg) ? `The iGPU is ${pg.p50_ms<npu.p50_ms?'a little faster':'slower'}, but the NPU uses <b>${(mj(pg)/mj(npu)).toFixed(1)}×</b> less energy and leaves the iGPU to the policy.` : '';
+  $('polTag').textContent = P.length ? `${[...new Set(P.map(r=>NAME(r.model)))].join(' + ')} · measured ${(E.meta||{}).time||'?'}` : 'measured';
+  const bars = (rows, k, d) => { const mx = Math.max(1e-9, ...rows.map(r=>k(r)||0));
+    return rows.length ? rows.map(([lab,devc,v])=>`<tr><td style="width:150px">${lab}</td><td style="width:56px"><span class="eng ${devc}">${dev(devc)}</span></td><td>${v!=null?`<div class="bar ${devc}" style="width:${Math.max(1.5,v/mx*100)}%"></div>`:''}</td><td class="n" style="width:70px">${fmt(v,0)}</td></tr>`).join('') : '<tr><td class="empty">no data</td></tr>'; };
+  const pr3 = [cpu&&['FP16','CPU',cpu.p50_ms], f16g&&['FP16','GPU',f16g.p50_ms], i8g&&['INT8 (NNCF)','GPU',i8g.p50_ms]].filter(Boolean);
+  $('polBars').innerHTML = bars(pr3, r=>r[2]);
+  const pc3 = ['CPU','GPU','NPU'].map(d=>PC.find(r=>r.device===d)).filter(Boolean).map(r=>['PatchCore',r.device,mj(r)]);
+  $('pcMj').innerHTML = bars(pc3, r=>r[2]);
 
   // time budget
   if(last){
@@ -222,42 +191,28 @@ function render(E){
       <div class="legend">${parts.map(([n,v,c])=>`<span><i style="background:${c}"></i>${n} ${fmt(v,1)} s</span>`).join('')}</div>`;
     $('budTag').textContent = `${last.run}, ${last.bricks} bricks, mean ${fmt(last.cycle_s,0)} s`;
   } else $('budget').innerHTML = '<div class="empty">Needs a sort run (runs/sort/*/cycles.jsonl)</div>';
-  $('runs').innerHTML = runs.length ? runs.map(r=>`<tr><td>${r.run}</td><td>${r.async?'<span class="yes">async</span>':'sync'}</td><td class="n">${fmt(r.stall_ms,0)} ms</td><td class="n">${fmt(r.cycle_s,0)} s</td><td class="n">${r.late_ticks??'–'}</td></tr>`).join('') : '<tr><td colspan="5" class="empty">no runs yet</td></tr>';
   const sy = runs.filter(r=>!r.async&&r.stall_ms!=null).at(-1), as = runs.filter(r=>r.async&&r.stall_ms!=null).at(-1);
-  $('runNote').innerHTML = sy&&as ? `Predicting the next chunk while the arm moves: the arm waits <b>${fmt(sy.stall_ms,0)} → ${fmt(as.stall_ms,0)} ms</b> per chunk.` : 'Sync vs async (--async-chunks): run one of each to compare.';
+  $('runs').innerHTML = (sy||as) ? [sy&&['Wait for each chunk (sync)',sy], as&&['<span class="yes">Predict while moving (async)</span>',as]].filter(Boolean)
+    .map(([n,r])=>`<tr><td>${n}</td><td class="n">${fmt(r.stall_ms,0)} ms</td><td class="n">${fmt(r.place_s,1)} s</td></tr>`).join('') : '<tr><td colspan="3" class="empty">no runs yet</td></tr>';
 
-  // soak chart
-  soakChart($('soak'), S && S.minutes || []);
-  $('soakTag').textContent = S ? `${Math.round(S.seconds/60)} min, policy + 4 views back to back` : 'not run yet';
-  $('soakNote').innerHTML = S ? `Average <b>${fmt(S.avg_watts,1)} W</b> (idle ${fmt(S.idle_watts,1)} W) at a load far above the real loop's. ${S.throttles?`<b>${S.throttles}</b> throttle events.`:'<b>No throttling.</b>'}` : 'python -m metrics.bench_models --only soak --soak 600';
-
-  // product
-  const prod = [
-    ['Energy per sorted brick', pr.j_per_brick!=null?`${fmt(pr.j_per_brick,0)} J`:'–'],
-    ['Per 1,000 bricks', pr.wh_per_1000!=null?`${fmt(pr.wh_per_1000,0)} Wh`:'–'],
-    ['Throughput, one arm', pr.bricks_per_hour!=null?`${pr.bricks_per_hour} bricks/h`:'–'],
-    ['Compute idle', E.meta&&E.meta.idle_w!=null?`${fmt(E.meta.idle_w,1)} W`:'–'],
-    ['Package power now', pr.watts_now!=null?`${fmt(pr.watts_now,1)} W, ${fmt(pr.temp_now,0)} °C`:'–'],
-    ['Cloud needed at run time', '<span class="yes">none</span>, all on the laptop'],
-  ];
-  $('prod').innerHTML = prod.map(([k,v])=>`<tr><td>${k}</td><td class="n">${v}</td></tr>`).join('');
+  soakChart($('soak'), S && S.minutes || [], S && S.crit_c);
+  $('soakTag').textContent = S ? `${Math.round(S.seconds/60)} min, policy + inspection back to back` : 'not run yet';
+  $('soakNote').innerHTML = S ? `Average <b>${fmt(S.avg_watts,1)} W</b> under a load far above the real loop's. ${S.throttles?`<b>${S.throttles}</b> throttle events.`:'<b>No throttling.</b>'}` : 'python -m metrics.bench_models --only soak --soak 600';
   const m = E.meta||{};
   $('meta').textContent = `${m.cpu||''}${m.openvino?' · OpenVINO '+String(m.openvino).split('-')[0]:''}${m.time?' · measured '+m.time:''}${mock?' · simulated numbers':''}`;
 }
 
-function soakChart(el, M){
+function soakChart(el, M, crit){
   const Wd = el.clientWidth, H = el.clientHeight;
   if(M.length<2){ el.innerHTML = '<div class="empty" style="display:grid;place-items:center;height:100%">No soak yet</div>'; return; }
-  const pl=34, pr=34, pt=8, pb=18, n=M.length;
+  const pl=34, pr=10, pt=8, pb=18, n=M.length, cr = crit || 100;
   const X = i => pl + i/(n-1)*(Wd-pl-pr);
-  const tv = M.map(m=>m.temp_c).filter(v=>v!=null), tlo = Math.min(40, ...tv), thi = Math.max(100, ...tv);
-  const mv = M.flatMap(m=>[m.policy_p99_ms, (m.patchcore_p99_ms||0)*5]).filter(v=>v!=null), mhi = Math.max(...mv)*1.15;
-  const YT = v => pt + (1-(v-tlo)/(thi-tlo))*(H-pt-pb), YM = v => pt + (1-v/mhi)*(H-pt-pb);
-  const line = (vals, Y, c) => { const pts = vals.map((v,i)=>v==null?null:`${X(i).toFixed(1)},${Y(v).toFixed(1)}`).filter(Boolean); return `<polyline points="${pts.join(' ')}" fill="none" stroke="${c}" stroke-width="2"/>`; };
+  const tlo = 20, thi = Math.max(cr, ...M.map(m=>m.temp_c||0)) + 5;
+  const Y = v => pt + (1-(v-tlo)/(thi-tlo))*(H-pt-pb);
+  const pts = M.map((m,i)=>m.temp_c==null?null:`${X(i).toFixed(1)},${Y(m.temp_c).toFixed(1)}`).filter(Boolean).join(' ');
   el.innerHTML = `<svg>
-    ${[tlo,(tlo+thi)/2,thi].map(v=>`<line x1="${pl}" x2="${Wd-pr}" y1="${YT(v)}" y2="${YT(v)}" stroke="#eef1f5"/><text x="${pl-5}" y="${YT(v)+3}" font-size="10" fill="#c8102e" text-anchor="end">${v.toFixed(0)}°</text>`).join('')}
-    ${[0,mhi/2,mhi].map(v=>`<text x="${Wd-pr+5}" y="${YM(v)+3}" font-size="10" fill="#0068b5">${v.toFixed(0)}</text>`).join('')}
-    ${line(M.map(m=>m.temp_c), YT, '#c8102e')}${line(M.map(m=>m.policy_p99_ms), YM, '#0068b5')}${line(M.map(m=>m.patchcore_p99_ms!=null?m.patchcore_p99_ms*5:null), YM, '#00a3d9')}
+    ${[20,60,cr].map(v=>`<line x1="${pl}" x2="${Wd-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v===cr?'#7d8a9b':'#eef1f5'}" ${v===cr?'stroke-dasharray="4 4"':''}/><text x="${pl-5}" y="${Y(v)+3}" font-size="10" fill="#4a5568" text-anchor="end">${v.toFixed(0)}°</text>`).join('')}
+    <polyline points="${pts}" fill="none" stroke="#c8102e" stroke-width="2.5"/>
     <text x="${pl}" y="${H-3}" font-size="10" fill="#7d8a9b">min 1</text><text x="${Wd-pr}" y="${H-3}" font-size="10" fill="#7d8a9b" text-anchor="end">min ${n}</text></svg>`;
 }
 
