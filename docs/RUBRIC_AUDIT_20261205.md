@@ -7,7 +7,7 @@ Peter asked for an honest audit of the four 25-point categories against what `ma
 | Category | Est. now | Est. after top tasks | Main gap |
 |---|---|---|---|
 | Task success | 12/25 | 15 | One clean 3/3 run (`docs/MVP_20261205.md`); earlier runs 3/4. Cycle 50–93 s. Robustness to moved bricks and clutter never tested. Pick misses, judge timeouts (SORT_PLAN 2–4). |
-| Intel tech integration | 18/25 | 20 | Strong: SmolVLA on iGPU via OpenVINO, PatchCore on NPU, Kokoro TTS on OpenVINO, Studio → Modal → OpenVINO export. Robotics AI Suite was used to calibrate the station (Peter, 5 Dec 13:31): claim it. Missing: NNCF/INT8 not used, device choice not backed by our own models' per-device numbers. |
+| Intel tech integration | 18/25 | 20 | Strong: SmolVLA on iGPU via OpenVINO, PatchCore on NPU, Kokoro TTS on OpenVINO, Studio → Modal → OpenVINO export. Robotics AI Suite: Peter said it was used for station calibration, but the repo calibration is our own ChArUco + MuJoCo scripts; confirm which Suite component before claiming it. Missing: NNCF/INT8 not used, device choice not backed by our own models' per-device numbers. |
 | System efficiency | 8/25 | 17–19 | Only ResNet-50 has ms + mJ per device. Our own models have latency only. No power or temperature from a real run, no thermal soak, no before/after table, inference is synchronous (arm stalls ~105 ms every chunk). |
 | Creativity & presentation | 17/25 | 19 | Live dashboard + 3D twin, voice narrator, judge-marks-a-brick moment, slides. Efficiency slide still has XX placeholders. |
 
@@ -32,7 +32,7 @@ Peter asked for an honest audit of the four 25-point categories against what `ma
 | 7 | Small fixes: PatchCore warm-up inference at load (first view 140 → 62 ms); find why loop latency (105 ms) is above offline (62 ms): likely 2 × 720p frames copied to iGPU per chunk + CPU contention; try passing pre-resized frames. | +1 eff | 0.5–1 | Peter's agent + laptop | Low risk. |
 | 8 | Cycle time: SORT_PLAN 3 (end pick/place on "lifted"/"released" instead of 1 s stillness) and 2 (empty-table check). | +2 task | 1–2 | Mike / David | Biggest cycle-time win; not efficiency but same metric family. |
 | 9 | Robustness run: 5–8 bricks at new positions + one with clutter, report x/y. | +2 task | 1 | Arm, Sat night or Sun morning | Judges test this live anyway; better to know first. |
-| 10 | Robotics AI Suite: name it in the pitch (used for station calibration). | +0.5 Intel | 0.1 | Peter | Don't build more for it. |
+| 10 | Robotics AI Suite: claim it only after confirming which component was used. | +0.5 Intel | 0.1 | Peter | Don't build more for it. |
 
 **Suggested order tonight:** 1 and 2 in parallel (code from the cloud, no arm), 4 starts on the laptop while 2 is written, 3 only if Mike agrees before freeze, 5 runs unattended after freeze, 6 Sunday morning. Total for efficiency items ≈ 6 h of work spread over people; ~+10 points if 1–6 land.
 
@@ -50,7 +50,7 @@ numbers only exist once the robot laptop runs `docs/TODO_LAPTOP_EFFICIENCY.md` (
 | Category | Now | If the laptop run lands | Still missing after that |
 |---|---|---|---|
 | Task success | 12 | 12–13 (async: smoother, ~0.4 s per phase) | **Now the weakest.** Judge stillness timeouts (SORT_PLAN 3), empty-table search (SORT_PLAN 2), pick misses, robustness never measured (TODO step 8). |
-| Intel integration | 18 | 20 | Robotics AI Suite (station calibration) named on a slide. |
+| Intel integration | 18 | 20 | Robotics AI Suite only if confirmed. |
 | System efficiency | 8 | 17–19 | A real-run J per brick (next `sort_master --real` logs it automatically). |
 | Creativity & presentation | 17 | 18–19 | Efficiency slide with real numbers; product-thinking numbers (bricks per hour, Wh per 1,000 bricks, from cycle_s and J per brick). |
 
