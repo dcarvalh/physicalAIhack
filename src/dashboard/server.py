@@ -20,6 +20,7 @@ import glob
 import json
 import math
 import mimetypes
+import os
 import random
 import sys
 import threading
@@ -252,7 +253,7 @@ class Live:
         seen = list(dict.fromkeys(e["state"] for e in states if e.get("state") not in CONTROL_STATES))
         order = STATES if set(seen) <= set(STATES) else seen  # SortCycle phases or any other names: show them as seen
         return {
-            "source": "live", "states": order,
+            "source": "live", "states": order, "run_start": t0,
             "state": {"current": cur.get("state"), "since": cur.get("t"), "brick": cur.get("brick"),
                       "note": cur.get("note", ""),
                       "recent": [(s["state"], s["t"]) for s in states[-40:]]},
@@ -692,6 +693,19 @@ def main():
     app = App(a.mode)
     srv = ThreadingHTTPServer((a.host, a.port), make_handler(app))
     srv.daemon_threads = True
+    srv.allow_reuse_address = True
+
+    def reload_on_change():   # after a `git pull`, restart with the new code (no stale dashboard on demo day)
+        files = [Path(__file__), HERE / "index.html", HERE / "efficiency.html"]
+        stamp = lambda: [f.stat().st_mtime if f.exists() else 0 for f in files]
+        first = stamp()
+        while True:
+            time.sleep(3)
+            if stamp() != first:
+                print("dashboard code changed: restarting", flush=True)
+                srv.server_close()
+                os.execv(sys.executable, [sys.executable] + sys.argv)
+    threading.Thread(target=reload_on_change, daemon=True).start()
     print(f"dashboard ({a.mode}) on http://localhost:{a.port}  (reading {RUNS})")
     try:
         srv.serve_forever()

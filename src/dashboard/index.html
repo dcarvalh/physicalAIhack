@@ -196,6 +196,7 @@ footer .stackline{display:flex;gap:14px}
 .heat img{position:absolute}
 .heat{height:auto;aspect-ratio:1/1;min-height:0;align-self:start}
 .log{max-height:96px}
+.kpi .val .was{color:var(--ink3);font-size:22px;margin-right:4px;letter-spacing:0}
 /* projector readability + view chips (6 Dec) */
 .vchips{display:flex;gap:6px;margin-top:6px}
 .vc{flex:1;display:flex;flex-direction:column;align-items:center;padding:6px 2px;border-radius:4px;border:1px solid var(--line2);font-size:13px;color:var(--ink2);background:#fff}
@@ -225,12 +226,12 @@ footer .stackline{display:flex;gap:14px}
   </header>
 
   <section class="kpis">
-    <div class="kpi"><div class="lab">Bricks sorted</div><div class="val" id="kSorted">0</div><div class="sub" id="kSortedSub">&nbsp;</div></div>
-    <div class="kpi"><div class="lab">Pick success</div><div class="val" id="kAcc">–</div><div class="sub" id="kAccSub">&nbsp;</div></div>
-    <div class="kpi"><div class="lab">Cycle time</div><div class="val" id="kCycle">–</div><div class="sub" id="kCycleSub">&nbsp;</div></div>
-    <div class="kpi"><div class="lab">Inspection latency</div><div class="val" id="kLat">–</div><div class="sub" id="kLatSub">&nbsp;</div></div>
-    <div class="kpi"><div class="lab">Energy per brick</div><div class="val" id="kEnergy">–</div><div class="sub" id="kEnergySub">&nbsp;</div></div>
-    <div class="kpi"><div class="lab">Defects caught</div><div class="val" id="kRec">0</div><div class="sub" id="kRecSub">&nbsp;</div></div>
+    <div class="kpi"><div class="lab">Bricks sorted, this run</div><div class="val" id="kSorted">0</div><div class="sub" id="kSortedSub">&nbsp;</div></div>
+    <div class="kpi"><div class="lab">Defects caught, this run</div><div class="val" id="kRec">0</div><div class="sub" id="kRecSub">&nbsp;</div></div>
+    <div class="kpi"><div class="lab">Time per brick</div><div class="val" id="kCycle">–</div><div class="sub" id="kCycleSub">&nbsp;</div></div>
+    <div class="kpi"><div class="lab">Inspection time per view</div><div class="val" id="kLat">–</div><div class="sub" id="kLatSub">&nbsp;</div></div>
+    <div class="kpi"><div class="lab">Inspection energy per brick</div><div class="val" id="kEnergy">–</div><div class="sub" id="kEnergySub">&nbsp;</div></div>
+    <div class="kpi"><div class="lab">Run time</div><div class="val" id="kAcc">–</div><div class="sub" id="kAccSub">&nbsp;</div></div>
   </section>
 
   <section class="grid">
@@ -493,29 +494,28 @@ function renderDefects(s){
 function median(a){ if(!a.length) return null; const b=[...a].sort((x,y)=>x-y), m=b.length>>1; return b.length%2?b[m]:(b[m-1]+b[m])/2; }
 function renderKPIs(s){
   const B = s.bricks||[];
+  const good = B.filter(b=>b.verdict==='good').length, bad = B.length-good;
   $('kSorted').textContent = B.length;
-  const good = B.filter(b=>b.verdict==='good').length;
-  $('kSortedSub').innerHTML = `<em>${good}</em> good, <em>${B.length-good}</em> defect`;
-  const tries = B.length + B.reduce((a,b)=>a+(b.retries||0),0);
-  $('kAcc').innerHTML = B.length ? `${(B.length/tries*100).toFixed(0)}<small>%</small>` : '–';
-  $('kAccSub').innerHTML = B.length ? `<em>${B.length}</em> placed in <em>${tries}</em> pick tries` : 'No bricks placed yet';
-  const cyc = B.map(b=>b.cycle_s).filter(x=>x!=null);
-  const med = median(cyc);
-  $('kCycle').innerHTML = med!=null ? `${med.toFixed(1)}<small>s</small>` : '–';
-  $('kCycleSub').innerHTML = med!=null ? `Median, <em>${(60/med).toFixed(1)}</em> bricks per minute` : '&nbsp;';
+  $('kSortedSub').innerHTML = `<em>${good}</em> to green, <em>${bad}</em> to blue`;
+  $('kRec').textContent = bad;
+  $('kRecSub').innerHTML = B.length ? `of <em>${B.length}</em> bricks, sent to the blue plate` : 'No bricks yet';
+  const cyc = B.map(b=>b.cycle_s).filter(x=>x!=null), med = median(cyc);
+  $('kCycle').innerHTML = med!=null ? `${med.toFixed(0)}<small>s</small>` : '–';
+  $('kCycleSub').innerHTML = med!=null ? `median, pick to plate · <em>${(3600/med).toFixed(0)}</em>/hour` : 'pick → inspect → place';
   const ins = s.inspection, L = ins ? ins.latency_ms||{} : {};
-  const ms = ins ? (ins.ms ?? Object.values(L).reduce((a,x)=>a+(x||0),0)) : null;
-  const dev = ins ? (ins.device||{}).patchcore : null;
-  $('kLat').innerHTML = ms!=null ? `${ms.toFixed(1)}<small>ms</small>` : '–';
-  $('kLatSub').innerHTML = dev ? `PatchCore per view on <em>${dev==='GPU'?'iGPU':dev}</em>` : '&nbsp;';
-  const ej = B.map(b=>b.energy_j).filter(x=>x!=null);   // same measure as /efficiency: run average
-  const e = ej.length ? ej.reduce((a,x)=>a+x,0)/ej.length : null;
-  $('kEnergy').innerHTML = e!=null ? `${e.toFixed(0)}<small>J</small>` : '–';
-  const row = s.devices && s.devices.table && dev ? s.devices.table[dev] : null;
-  $('kEnergySub').innerHTML = e!=null ? `Run average, whole laptop chip incl. idle; inspection <em>${row&&row.mj!=null?fmt(row.mj,0)+' mJ':'–'}</em>` : 'Needs telemetry.py running';
-  const nb = B.filter(b=>b.verdict==='bad').length;
-  $('kRec').textContent = nb;
-  $('kRecSub').innerHTML = B.length ? `sent to the blue plate, of <em>${B.length}</em> bricks` : 'No bricks yet';
+  const T = (s.devices||{}).table||{}, dev = ins ? (ins.device||{}).patchcore : null;
+  const now = L.patchcore, cpu = T.CPU && T.CPU.p50_ms, eng = d => d==='GPU'?'iGPU':d;
+  $('kLat').innerHTML = now!=null ? (cpu && dev!=='CPU' ? `<span class="was">${cpu.toFixed(0)}→</span>` : '') + `${now.toFixed(0)}<small>ms</small>` : '–';
+  $('kLatSub').innerHTML = now!=null ? (cpu && dev!=='CPU' ? `CPU before → <em>${eng(dev)}</em> now (live)` : `live, on <em>${eng(dev)}</em>`) : 'PatchCore, one camera view';
+  const views = 4, mjC = T.CPU && T.CPU.mj, mjN = dev && T[dev] && T[dev].mj;
+  $('kEnergy').innerHTML = mjN ? (mjC && dev!=='CPU' ? `<span class="was">${(mjC*views/1000).toFixed(1)}→</span>` : '') + `${(mjN*views/1000).toFixed(1)}<small>J</small>` : '–';
+  const ej = B.map(b=>b.energy_j).filter(x=>x!=null), e = ej.length ? ej.reduce((a,x)=>a+x,0)/ej.length : null;
+  $('kEnergySub').innerHTML = mjN ? `4 views, CPU → <em>${eng(dev)}</em>${mjC?`: <em>${(mjC/mjN).toFixed(0)}×</em> less`:''}` : 'needs the per-device bench';
+  const t0 = s.run_start;
+  if(t0){ const ended = ['DONE','STOP','ESTOP'].includes((s.state||{}).current), el = Math.max(0, ((ended && s.state.since) || s.now || Date.now()/1000) - t0), m = Math.floor(el/60), sec = Math.floor(el%60);
+    $('kAcc').innerHTML = `${m}<small>min</small> ${String(sec).padStart(2,'0')}<small>s</small>`;
+    $('kAccSub').innerHTML = `started ${new Date(t0*1000).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', hour12:false})}`; }
+  else { $('kAcc').textContent = '–'; $('kAccSub').textContent = 'waiting for a run'; }
 }
 
 /* ---------- devices ---------- */
