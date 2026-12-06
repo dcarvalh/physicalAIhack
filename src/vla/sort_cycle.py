@@ -17,7 +17,9 @@ One cycle (dashboard states in capitals, see INTERFACES.md):
            is the anomaly map's max ON THE BRICK, [decision] score = "brick", so the gripper doesn't count).
            Verdict: --min-bad-views (default 1) defective views -> defect, else any uncertain ->
            [decision] uncertain_route, else good. The full side frame of every view is saved for retraining.
-           No brick in the crop in any view = dropped -> back to PRESENT.
+           No drop check after inspection by default (Peter, 6 Dec): a pick that ended "lifted" (gripper stopped
+           in the holding range) goes on to place. --drop-check brings back the old rule: no brick in the crop in
+           any view = dropped -> back to PRESENT (too strict: off-centre bricks poke out of the fixed box).
   UNROTATE wrist back, settle onto the place demos' start pose from below (as settle_place_start.py).
   PLACE    place model with "place the brick on the green plate" (good) or "... blue plate" (defect),
            until PlaceJudge says released and still.
@@ -484,7 +486,7 @@ def cycle(arm, side, inspector, pick, place, args, n: int, out: Path, log) -> No
         if not ok:
             rec["retries"] += 1
             continue
-        rec["inspect"] = inspect(arm, side, inspector, args.views, out, n, not args.no_drop_check,
+        rec["inspect"] = inspect(arm, side, inspector, args.views, out, n, args.drop_check,
                                  args.min_bad_views)
         live_cam(True)   # heatmaps done: back to the live overhead camera
         if rec["inspect"]["dropped"]:
@@ -562,7 +564,9 @@ def main() -> None:
     ap.add_argument("--pick-timeout", type=float, default=40.0)
     ap.add_argument("--place-timeout", type=float, default=20.0)
     ap.add_argument("--max-rel", type=float, default=25.0, help="per-step joint cap for model actions (0 = off)")
-    ap.add_argument("--no-drop-check", action="store_true", help="don't treat 'no brick in the crop' as dropped")
+    ap.add_argument("--drop-check", action="store_true",
+                    help="opt-in: treat 'no brick fully inside the crop box in any view' as dropped -> pick again")
+    ap.add_argument("--no-drop-check", action="store_true", help="(default now; kept so old commands still work)")
     ap.add_argument("--out", type=Path, default=HERE.parent.parent / "runs" / "sort" / datetime.now().strftime("%m%d-%H%M"))
     ap.add_argument("--live-cam", default="overhead",
                     help="camera on the dashboard's live panel (overhead / wrist / none); the other is inset")

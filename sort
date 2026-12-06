@@ -70,7 +70,8 @@ LOOP OPTIONS (after --, passed to src/vla/sort_cycle.py; the most useful ones)
   --pick-timeout S    seconds before a pick try gives up (default 40)
   --place-timeout S   seconds before a place gives up (default 20)
   --min-bad-views N   defective views needed to call a brick defect (default 1)
-  --no-drop-check     don't treat "no brick seen at inspection" as a drop
+  --drop-check        opt-in: if no view shows the brick fully inside the crop box, call it dropped and pick
+                      again (off by default: it threw away bricks held off-centre)
   --live-cam none     no camera feed on the dashboard
   All of them: run src/vla/sort_cycle.py --help with Studio's Python.
 
