@@ -1,0 +1,17 @@
+{
+ "run": "runs b1_pi05_sync",
+ "bricks": 4,
+ "cycle_s": 60.0,
+ "pick_s": null,
+ "place_s": 6.0,
+ "policy_ms": 228.8,
+ "inspect_ms": 76.4,
+ "compute_s": 1.68,
+ "share": 0.028,
+ "stall_ms": 214.5,
+ "async": false,
+ "late_ticks": 0,
+ "j_per_brick_run_avg": 611.5,
+ "avg_watts": 9.3,
+ "max_temp_c": 81.0
+}
