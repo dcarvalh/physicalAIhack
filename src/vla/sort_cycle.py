@@ -299,16 +299,21 @@ def judged(judge, prefix: str, args):
 
 
 def run_model(arm: Arm, pol: Policy, task: str, judge, timeout_s: float, exec_steps: int,
-              async_lead: int = 0) -> tuple[bool, dict]:
+              async_lead: int = 0, ticks_csv: Path | None = None) -> tuple[bool, dict]:
     """Predict a chunk, run its first exec_steps actions at 30 Hz, repeat until the judge says done or timeout.
 
     async_lead > 0 (--async-chunks): async_lead ticks before the current chunk runs out, start the next prediction on a
     worker thread from the observation of that tick, keep moving, then skip the first async_lead actions of the new
     chunk (the arm already covered that time). The arm no longer stands still while the iGPU predicts.
-    stall_ms = how long the arm waited for each new chunk after the first (sync: the whole prediction)."""
+    stall_ms = how long the arm waited for each new chunk after the first (sync: the whole prediction).
+    ticks_csv: every tick's measured joints, commanded joints and judge status go there (written even on a stop),
+    to measure how much the arm jitters after a lift (pick judge rules, 6 Dec)."""
     pol.model.reset()
     t0, lat, stalls, late = time.perf_counter(), [], [], 0
-    status, _ = judge.update(arm.state())   # the judge's start = the pose before the first action
+    q = arm.state()
+    status, _ = judge.update(q)   # the judge's start = the pose before the first action
+    ticks = [(0.0, status, q, arm.cmd.copy())]
+    timeline = [[0.0, status]]    # judge status changes: [s, status]
     acts, ms = pol.chunk(arm.obs, task)
     lat.append(ms)
     pool = ThreadPoolExecutor(1, thread_name_prefix="policy") if async_lead > 0 else None
@@ -318,9 +323,14 @@ def run_model(arm: Arm, pol: Policy, task: str, judge, timeout_s: float, exec_st
             for i, a in enumerate(steps):
                 t = time.perf_counter()
                 arm.send(a)
-                status, done = judge.update(arm.state())
+                q = arm.state()
+                status, done = judge.update(q)
+                ticks.append((t - t0, status, q, arm.cmd.copy()))
+                if status != timeline[-1][1]:
+                    timeline.append([round(t - t0, 2), status])
                 if done or t - t0 > timeout_s:
                     info = {"task": task, "s": round(t - t0, 2), "chunks": len(lat), "status": status,
+                            "gripper_end": round(float(q[GRIP]), 2), "timeline": timeline,
                             "policy_ms": round(float(np.mean(lat)), 1),
                             "stall_ms": round(float(np.mean(stalls)), 1) if stalls else None,
                             "late_ticks": late, "async_lead": async_lead}
@@ -344,6 +354,19 @@ def run_model(arm: Arm, pol: Policy, task: str, judge, timeout_s: float, exec_st
     finally:
         if pool:
             pool.shutdown(wait=True)   # at most one prediction in flight
+        if ticks_csv is not None:
+            write_ticks(ticks_csv, ticks)
+
+
+def write_ticks(path: Path, ticks: list) -> None:
+    """One row per 30 Hz tick: time, judge status, measured joints (s_*), commanded joints (c_*)."""
+    import csv
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["t_s", "status", *[f"s_{j}" for j in JOINTS], *[f"c_{j}" for j in JOINTS]])
+        for t, st, q, cmd in ticks:
+            w.writerow([f"{t:.3f}", st, *[f"{v:.2f}" for v in q], *[f"{v:.2f}" for v in cmd]])
 
 
 class SideCamera:
@@ -381,7 +404,7 @@ class SideCamera:
 
 
 def inspect(arm: Arm, side: SideCamera, inspector, views: int, out: Path, n: int, check_drop: bool,
-            min_bad: int = 1) -> dict:
+            min_bad: int = 1, t: int = 0) -> dict:
     """FREEZE + INSPECT. Returns verdict info; 'dropped' if no view shows a brick in the crop."""
     import cv2
     from inspect_pose import find_brick
@@ -413,7 +436,7 @@ def inspect(arm: Arm, side: SideCamera, inspector, views: int, out: Path, n: int
         arm.hold(0.35)
         rgb = side.frame()
         bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
-        cv2.imwrite(str(frames / f"{out.name}_b{n:03d}_v{k:02d}_roll{roll:+05.0f}.png"), bgr)   # as data/raw/good
+        cv2.imwrite(str(frames / f"{out.name}_t{t:03d}_b{n:03d}_v{k:02d}_roll{roll:+05.0f}.png"), bgr)   # as data/raw/good
         if hasattr(inspector, "run_frame"):   # --detector v5: own crop centred on the brick, per-view threshold
             crop, ins, amap = inspector.run_frame(bgr, roll)
         else:                                 # MVP inspector (default)
@@ -424,7 +447,7 @@ def inspect(arm: Arm, side: SideCamera, inspector, views: int, out: Path, n: int
         b = find_brick(bgr, side.fx, crop=tuple(CROP_BOX[:3]))
         in_crop += bool(b and b["in_crop"])
         vis = overlay(crop, amap, mask)
-        cv2.imwrite(str(out / f"b{n:03d}_v{k:02d}_{ins.outcome}_{ins.score:.3f}.jpg"), vis)
+        cv2.imwrite(str(out / f"t{t:03d}_b{n:03d}_v{k:02d}_{ins.outcome}_{ins.score:.3f}.jpg"), vis)
         emit("frame", cv2.imencode(".jpg", vis)[1].tobytes())
         per_view.append({"roll": round(float(roll), 1), "outcome": ins.outcome, "score": round(ins.score, 4),
                          "kind": getattr(ins, "kind", "image"), "image_score": getattr(ins, "image_score", None),
@@ -448,10 +471,10 @@ def inspect(arm: Arm, side: SideCamera, inspector, views: int, out: Path, n: int
             "hold_cmd": insp}
 
 
-def pick_or_hand(arm: Arm, pick: Policy | None, args, n: int) -> tuple[bool, dict]:
+def pick_or_hand(arm: Arm, pick: Policy | None, args, n: int, t: int, out: Path) -> tuple[bool, dict]:
     from record_pick import PickJudge
 
-    emit("state", "PRESENT", brick=n)
+    emit("state", "PRESENT", brick=n, note=f"try {t}")
     if pick is None:   # --hand-pick: the arm waits at the inspect pose with the gripper open
         pose = INSPECT.copy()
         pose[GRIP] = GRIP_OPEN
@@ -473,39 +496,47 @@ def pick_or_hand(arm: Arm, pick: Policy | None, args, n: int) -> tuple[bool, dic
     arm.glide(START, min_s=3.0)
     arm.hold(0.5)
     return run_model(arm, pick, args.pick_task, judged(PickJudge(), "lifted", args), args.pick_timeout, args.exec_steps,
-                     args.async_lead if args.async_chunks else 0)
+                     args.async_lead if args.async_chunks else 0, ticks_csv=out / "ticks" / f"t{t:03d}_pick.csv")
 
 
-def cycle(arm, side, inspector, pick, place, args, n: int, out: Path, log) -> None:
+FAILED_TRIES = [0]   # failed tries since the last placed brick (the dashboard's "retries" of the next brick)
+
+
+def cycle(arm, side, inspector, pick, place, args, t: int, n: int, out: Path, log) -> bool:
+    """One TRY: pick -> inspect -> place. t = try number (every pick attempt), n = the brick number it would get.
+    Only a placed brick counts as a brick (--bricks N = stop after N placed). A failed pick is just a try: its brick
+    is let go at the start pose (the next try's glide opens the gripper) and the next try picks whatever is there."""
     from record_pick import PlaceJudge
 
     t0 = time.time()
-    rec = {"brick": n, "retries": 0}
-    for attempt in range(args.retries + 1):
-        ok, rec["pick"] = pick_or_hand(arm, pick, args, n)
-        if not ok:
-            rec["retries"] += 1
-            continue
-        rec["inspect"] = inspect(arm, side, inspector, args.views, out, n, args.drop_check,
-                                 args.min_bad_views)
-        live_cam(True)   # heatmaps done: back to the live overhead camera
-        if rec["inspect"]["dropped"]:
-            print("  no brick in the inspection crop: dropped? back to the pick", flush=True)
-            rec["retries"] += 1
-            continue
-        break
-    else:
-        print(f"brick {n}: no brick after {args.retries + 1} tries, skipping", flush=True)
-        emit("log", f"brick {n}: pick failed {args.retries + 1} times")
-        log.write(json.dumps({**rec, "result": "pick failed"}, default=str) + "\n")
+    rec = {"try": t, "brick": None}
+
+    def done(result: str) -> bool:
+        rec.update({"result": result, "cycle_s": round(time.time() - t0, 1)})
+        log.write(json.dumps(rec, default=str) + "\n")
         log.flush()
-        return
+        return result == "placed"
+
+    ok, rec["pick"] = pick_or_hand(arm, pick, args, n, t, out)
+    if not ok:
+        FAILED_TRIES[0] += 1
+        why = rec["pick"].get("status", "")
+        print(f"try {t}: no grasp ({why}, gripper {rec['pick'].get('gripper_end')}): next try", flush=True)
+        emit("log", f"try {t}: no grasp ({why})")
+        return done("no grasp")
+    rec["inspect"] = inspect(arm, side, inspector, args.views, out, n, args.drop_check, args.min_bad_views, t)
+    live_cam(True)   # heatmaps done: back to the live overhead camera
+    if rec["inspect"]["dropped"]:   # only with --drop-check
+        FAILED_TRIES[0] += 1
+        print(f"try {t}: no brick in the inspection crop (--drop-check): next try", flush=True)
+        emit("log", f"try {t}: dropped? (no brick in the crop)")
+        return done("dropped")
 
     verdict = rec["inspect"].pop("verdict")
     hold_cmd = rec["inspect"].pop("hold_cmd")
     task = TASK_PLACE_BLUE if verdict == "bad" else TASK_PLACE_GREEN
     plate = "blue" if verdict == "bad" else "green"
-    print(f"brick {n}: verdict {verdict.upper()} (worst view {rec['inspect']['worst']}, max score "
+    print(f"try {t}: verdict {verdict.upper()} (worst view {rec['inspect']['worst']}, max score "
           f"{rec['inspect']['max_score']}) -> {plate} plate", flush=True)
 
     emit("state", "UNROTATE", brick=n)
@@ -517,8 +548,9 @@ def cycle(arm, side, inspector, pick, place, args, n: int, out: Path, log) -> No
     rec["place_start_error"] = round(arm.settle(target), 2)
 
     emit("state", "PLACE", brick=n)
-    ok, rec["place"] = run_model(arm, place, task, judged(PlaceJudge(), "released", args), args.place_timeout, args.exec_steps,
-                                 args.async_lead if args.async_chunks else 0)
+    ok, rec["place"] = run_model(arm, place, task, judged(PlaceJudge(), "released", args), args.place_timeout,
+                                 args.exec_steps, args.async_lead if args.async_chunks else 0,
+                                 ticks_csv=out / "ticks" / f"t{t:03d}_place.csv")
 
     emit("state", "RETURN", brick=n)
     arm.cmd = arm.state()   # start the scripted moves from where the model left the arm
@@ -529,13 +561,20 @@ def cycle(arm, side, inspector, pick, place, args, n: int, out: Path, log) -> No
     pose[GRIP] = START[GRIP] if pick is not None else GRIP_OPEN
     arm.glide(pose, min_s=2.0)
 
-    rec.update({"verdict": verdict, "plate": plate, "placed": ok, "cycle_s": round(time.time() - t0, 1)})
-    log.write(json.dumps(rec, default=str) + "\n")
-    log.flush()
+    rec.update({"verdict": verdict, "plate": plate})
+    if not ok:   # the place judge never saw a release: not counted as a brick
+        FAILED_TRIES[0] += 1
+        print(f"try {t}: PLACE TIMEOUT ({plate} plate): not counted as a brick", flush=True)
+        emit("log", f"try {t}: place timeout ({plate} plate)")
+        return done("place timeout")
+    rec["brick"] = n
+    placed = done("placed")
     ms = [p["policy_ms"] for p in (rec["pick"], rec["place"]) if p.get("policy_ms")]
-    emit("brick", n, verdict, plate=plate, cycle_s=rec["cycle_s"], retries=rec["retries"],
+    emit("brick", n, verdict, plate=plate, cycle_s=rec["cycle_s"], retries=FAILED_TRIES[0],
          policy_ms=float(np.mean(ms)) if ms else None)
-    print(f"brick {n}: {plate} plate, {'placed' if ok else 'PLACE TIMEOUT'}, cycle {rec['cycle_s']} s", flush=True)
+    FAILED_TRIES[0] = 0
+    print(f"try {t}: brick {n} placed on the {plate} plate, try took {rec['cycle_s']} s", flush=True)
+    return placed
 
 
 def main() -> None:
@@ -550,8 +589,9 @@ def main() -> None:
     ap.add_argument("--views", type=int, default=4, help="wrist angles to inspect (1 = no rotation)")
     ap.add_argument("--min-bad-views", type=int, default=1,
                     help="defective views needed for a defect verdict (a mark is usually seen in 1-2 of 4 views)")
-    ap.add_argument("--bricks", type=int, default=0, help="bricks to sort (0 = until Ctrl+C / STOP)")
-    ap.add_argument("--retries", type=int, default=2, help="extra pick tries per brick")
+    ap.add_argument("--bricks", type=int, default=0,
+                    help="stop after N bricks PLACED (0 = until Ctrl+C / STOP); failed tries don't count")
+    ap.add_argument("--retries", type=int, default=2, help="(unused since 6 Dec: every pick is a try, no limit)")
     ap.add_argument("--async-chunks", action="store_true",
                     help="predict the next chunk while the arm moves (no pause per chunk); default off")
     ap.add_argument("--async-lead", type=int, default=5,
@@ -561,7 +601,7 @@ def main() -> None:
                          "instead of waiting for 1 s of stillness")
     ap.add_argument("--event-s", type=float, default=0.3, help="with --end-on-event: how long the event must hold")
     ap.add_argument("--exec-steps", type=int, default=25, help="actions run from each 50-action chunk")
-    ap.add_argument("--pick-timeout", type=float, default=40.0)
+    ap.add_argument("--pick-timeout", type=float, default=30.0, help="seconds before a pick try gives up")
     ap.add_argument("--place-timeout", type=float, default=20.0)
     ap.add_argument("--max-rel", type=float, default=25.0, help="per-step joint cap for model actions (0 = off)")
     ap.add_argument("--drop-check", action="store_true",
@@ -635,7 +675,7 @@ def main() -> None:
             print(f"(dashboard feed off: {e})", flush=True)
     log = (a.out / "cycles.jsonl").open("a")
     emit("state", "HOME", note="sort_cycle started")
-    n = 0
+    tries = placed = 0
     arm = None
     signal.signal(signal.SIGINT, on_sigint)   # Ctrl+C: once = stop + home, twice = freeze, 3x = quit at once
     print("Stop: Ctrl+C (or ./sort --stop) = drop the brick and go home; Ctrl+C twice (or ./sort --estop) = freeze.",
@@ -644,12 +684,12 @@ def main() -> None:
         arm = Arm(robot)
         try:
             go_start(arm, lock=not a.no_camera_lock)
-            while a.bricks == 0 or n < a.bricks:
-                n += 1
-                print(f"\n=== brick {n} ===", flush=True)
-                cycle(arm, side, inspector, pick, place, a, n, a.out, log)
+            while a.bricks == 0 or placed < a.bricks:
+                tries += 1
+                print(f"\n=== try {tries}  (brick {placed + 1}; {placed} placed so far) ===", flush=True)
+                placed += cycle(arm, side, inspector, pick, place, a, tries, placed + 1, a.out, log)
             emit("state", "DONE")
-            go_home(arm, f"{n} brick(s) done", drop=False)
+            go_home(arm, f"{placed} brick(s) placed in {tries} tries", drop=False)
         except (Stop, KeyboardInterrupt) as e:
             emit("state", "STOP", note=str(e) or "Ctrl+C")
             go_home(arm, str(e) or "Ctrl+C")

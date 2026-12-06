@@ -197,7 +197,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--real", action="store_true", help="really run the arm (default: dry run, nothing moves)")
     ap.add_argument("--hand-pick", action="store_true", help="no pick model: hand the brick in")
-    ap.add_argument("--bricks", type=int, default=1, help="bricks to sort (0 = until Ctrl+C / STOP); default 1")
+    ap.add_argument("--bricks", type=int, default=1, help="bricks to PLACE (0 = until Ctrl+C / STOP); default 1")
     ap.add_argument("--views", type=int, default=4, help="wrist angles to inspect (sort_cycle default 4)")
     ap.add_argument("--device", default="GPU", help="OpenVINO device for both policies (GPU = iGPU)")
     ap.add_argument("--no-dashboard", action="store_true", help="don't start the live dashboard server")

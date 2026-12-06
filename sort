@@ -55,7 +55,7 @@ MANAGE THE LISTS
 
 RUN OPTIONS (passed to src/vla/sort_master.py: checks, then the arm glides to the start pose, locks the cameras, starts)
   --real              really move the arm (default: dry run)
-  --bricks N          brick cycles, then home (default 0 = forever; a failed pick counts as a cycle)
+  --bricks N          stop after N bricks PLACED, then home (default 0 = forever); failed tries don't count
   --views N           wrist angles to inspect (default 4)
   --device DEV        OpenVINO device for both policies: GPU (iGPU, default) or CPU
   --no-dashboard      don't start the live dashboard (http://localhost:8765)
@@ -66,8 +66,7 @@ RUN OPTIONS (passed to src/vla/sort_master.py: checks, then the arm glides to th
 LOOP OPTIONS (after --, passed to src/vla/sort_cycle.py; the most useful ones)
   --end-on-event      end the pick/place as soon as the brick is held/released for 0.3 s
   --async-chunks      compute the next chunk of moves while the arm is still moving
-  --retries N         extra pick tries per brick (default 2)
-  --pick-timeout S    seconds before a pick try gives up (default 40)
+  --pick-timeout S    seconds before a pick try gives up (default 30)
   --place-timeout S   seconds before a place gives up (default 20)
   --min-bad-views N   defective views needed to call a brick defect (default 1)
   --drop-check        opt-in: if no view shows the brick fully inside the crop box, call it dropped and pick
