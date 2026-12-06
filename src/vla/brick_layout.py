@@ -132,5 +132,40 @@ def main():
                 break
 
 
+# ---- used by record_pick.py --pick-only --layout (live overlay on the recorder's overhead view) ----
+
+def next_layout(rng, n_min=1, n_max=5, touch_p=0.15, colours=("red", "yellow", "orange")):
+    """New balanced layout; updates the shared cell counts and logs it (same files as the window above)."""
+    OUT.mkdir(parents=True, exist_ok=True)
+    counts = load_counts()
+    bricks = make_layout(rng, counts, int(rng.integers(n_min, n_max + 1)), touch_p, list(colours))
+    for br in bricks:
+        counts[br["cell"]] += 1
+    (OUT / "counts.json").write_text(json.dumps(counts.tolist()))
+    with open(OUT / "layouts.jsonl", "a") as f:
+        f.write(json.dumps({"t": time.strftime("%Y%m%d-%H%M%S"), "bricks": bricks}) + "\n")
+    return bricks
+
+
+def draw_live(tile, scale, bricks, li):
+    """Outlines of the layout on a live overhead tile (BGR, scaled from 1280x720): picked = grey,
+    next = thick green, later = colour outline. Numbers = pick order (closest to the base first)."""
+    for i, br in enumerate(bricks):
+        box = (cv2.boxPoints(((br["x"], br["y"]), (BRICK_PX, BRICK_PX), br["angle"])) * scale).astype(np.int32)
+        col = (150, 150, 150) if i < li else (0, 230, 0) if i == li else COLOURS.get(br["colour"], (255, 255, 255))
+        cv2.polylines(tile, [box], True, col, 3 if i == li else 2, cv2.LINE_AA)
+        txt = f"{i + 1}{' ' + br['colour'] if i >= li else ''}"
+        cv2.putText(tile, txt, (int(br["x"] * scale) - 8, int(br["y"] * scale) - int(BRICK_PX * scale / 2) - 4),
+                    0, 0.45, col, 2, cv2.LINE_AA)
+    cv2.putText(tile, f"NEXT: #{min(li + 1, len(bricks))} of {len(bricks)}", (8, 18), 0, 0.55, (0, 230, 0), 2,
+                cv2.LINE_AA)
+
+
+def log_episode(path, episode, bricks, li):
+    """Which layout and brick each kept pick episode used (bricks on the table = bricks[li:])."""
+    with open(path, "a") as f:
+        f.write(json.dumps({"episode": episode, "picked": li, "bricks": bricks}) + "\n")
+
+
 if __name__ == "__main__":
     main()
