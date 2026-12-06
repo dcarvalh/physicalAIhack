@@ -1,0 +1,121 @@
+# Phase A conditions (2026-12-06 04:37)
+- git: 5fae15f
+- AC power: 1 (1 = plugged in)
+- power profile: balanced
+- RAPL readable: yes
+- Studio backend running: YES-stop-it
+- sort loop running: no
+- pick: /home/intel/vla-models/pi05_pick_2cam_v1/exports/openvino
+- place: /home/intel/vla-models/pi05_place_2cam_v1/exports/openvino
+- int8: --int8 pick=/home/intel/int8_variants/pi05_pick/openvino_int8 --int8 place=/home/intel/int8_variants/pi05_place/openvino_int8
+- OpenVINO: 2026.5.0-23836-f36b4c17f38-releases/2026/5
+[04:37:21] WARNING: something else is running (see above); numbers will be skewed. Ctrl+C within 10 s to stop.
+[04:37:31] START A3_bench: /home/intel/physical-ai-studio/application/backend/.venv/bin/python -m metrics.bench_models --pick-model /home/intel/vla-models/pi05_pick_2cam_v1/exports/openvino --place-model /home/intel/vla-models/pi05_place_2cam_v1/exports/openvino --int8 pick=/home/intel/int8_variants/pi05_pick/openvino_int8 --int8 place=/home/intel/int8_variants/pi05_place/openvino_int8 --n-policy 20 --idle-s 20 --md docs/efficiency_20261205/pi05/RESULTS_PI05.md
+Intel(R) Core(TM) Ultra X9 388H; OpenVINO 2026.5.0-23836-f36b4c17f38-releases/2026/5; devices ['CPU', 'GPU', 'NPU']; measuring idle power for 20 s (keep the laptop idle)
+2026-12-06 04:37:52.295 +01:00 | INFO     | physicalai.inference.model:__init__:136 - Loading policy from /home/intel/vla-models/pi05_pick_2cam_v1/exports/openvino
+2026-12-06 04:37:52.295 +01:00 | INFO     | physicalai.inference.model:__init__:163 - Loaded manifest: policy=pi05, backend=openvino, device=CPU
+2026-12-06 04:37:52.295 +01:00 | INFO     | physicalai.inference.model:__init__:173 - Compiling openvino model on CPU...
+2026-12-06 04:38:02.117 +01:00 | INFO     | physicalai.inference.model:__init__:175 - Model compiled in 9.8s
+2026-12-06 04:38:02.201 +01:00 | INFO     | physicalai.inference.model:__init__:198 - Loaded 4 preprocessors, 1 postprocessors, 0 callbacks
+2026-12-06 04:38:02.201 +01:00 | INFO     | physicalai.inference.model:__init__:211 - InferenceModel ready (chunk_size=1, total 9.9s)
+{"part": "policy", "model": "pi05_pick", "variant": "fp16", "device": "CPU", "path": "/home/intel/vla-models/pi05_pick_2cam_v1/exports/openvino", "size_mb": 6523.8, "load_s": 9.9, "n": 6, "p50_ms": 10636.46, "p95_ms": 10930.52, "p99_ms": 10972.16, "mean_ms": 10661.25, "watts": 20.0, "mj_per_inf": 212709.5, "net_mj_per_inf": 155200.7, "temp_start_c": 73.0, "temp_end_c": 70.0, "chunk_shape": [50, 6], "finite": true}
+2026-12-06 04:39:44.691 +01:00 | INFO     | physicalai.inference.model:__init__:136 - Loading policy from /home/intel/vla-models/pi05_pick_2cam_v1/exports/openvino
+2026-12-06 04:39:44.691 +01:00 | INFO     | physicalai.inference.model:__init__:163 - Loaded manifest: policy=pi05, backend=openvino, device=GPU
+2026-12-06 04:39:44.692 +01:00 | INFO     | physicalai.inference.model:__init__:173 - Compiling openvino model on GPU...
+2026-12-06 04:40:02.215 +01:00 | INFO     | physicalai.inference.model:__init__:175 - Model compiled in 17.5s
+2026-12-06 04:40:02.263 +01:00 | INFO     | physicalai.inference.model:__init__:198 - Loaded 4 preprocessors, 1 postprocessors, 0 callbacks
+2026-12-06 04:40:02.263 +01:00 | INFO     | physicalai.inference.model:__init__:211 - InferenceModel ready (chunk_size=1, total 17.6s)
+{"part": "policy", "model": "pi05_pick", "variant": "fp16", "device": "GPU", "path": "/home/intel/vla-models/pi05_pick_2cam_v1/exports/openvino", "size_mb": 6523.8, "load_s": 17.6, "n": 20, "p50_ms": 183.46, "p95_ms": 190.06, "p99_ms": 191.58, "mean_ms": 184.21, "watts": 35.9, "mj_per_inf": 6617.3, "net_mj_per_inf": 5623.5, "temp_start_c": 64.0, "temp_end_c": 66.0, "chunk_shape": [50, 6], "finite": true}
+2026-12-06 04:40:17.377 +01:00 | INFO     | physicalai.inference.model:__init__:136 - Loading policy from /home/intel/int8_variants/pi05_pick/openvino_int8
+2026-12-06 04:40:17.378 +01:00 | INFO     | physicalai.inference.model:__init__:163 - Loaded manifest: policy=pi05, backend=openvino, device=CPU
+2026-12-06 04:40:17.379 +01:00 | INFO     | physicalai.inference.model:__init__:173 - Compiling openvino model on CPU...
+{"part": "policy", "model": "pi05_pick", "variant": "openvino_int8", "device": "CPU", "path": "/home/intel/int8_variants/pi05_pick/openvino_int8", "size_mb": 3810.3, "error": "Exception from src/inference/src/cpp/core.cpp:117:"}
+2026-12-06 04:40:36.133 +01:00 | INFO     | physicalai.inference.model:__init__:136 - Loading policy from /home/intel/int8_variants/pi05_pick/openvino_int8
+2026-12-06 04:40:36.133 +01:00 | INFO     | physicalai.inference.model:__init__:163 - Loaded manifest: policy=pi05, backend=openvino, device=GPU
+2026-12-06 04:40:36.134 +01:00 | INFO     | physicalai.inference.model:__init__:173 - Compiling openvino model on GPU...
+2026-12-06 04:40:54.016 +01:00 | INFO     | physicalai.inference.model:__init__:175 - Model compiled in 17.9s
+2026-12-06 04:40:54.062 +01:00 | INFO     | physicalai.inference.model:__init__:198 - Loaded 4 preprocessors, 1 postprocessors, 0 callbacks
+2026-12-06 04:40:54.063 +01:00 | INFO     | physicalai.inference.model:__init__:211 - InferenceModel ready (chunk_size=1, total 17.9s)
+{"part": "policy", "model": "pi05_pick", "variant": "openvino_int8", "device": "GPU", "path": "/home/intel/int8_variants/pi05_pick/openvino_int8", "size_mb": 3810.3, "load_s": 17.9, "n": 20, "p50_ms": 142.31, "p95_ms": 147.33, "p99_ms": 147.47, "mean_ms": 142.6, "watts": 36.6, "mj_per_inf": 5218.7, "net_mj_per_inf": 4449.4, "temp_start_c": 61.0, "temp_end_c": 63.0, "chunk_shape": [50, 6], "finite": true}
+2026-12-06 04:41:07.812 +01:00 | INFO     | physicalai.inference.model:__init__:136 - Loading policy from /home/intel/vla-models/pi05_place_2cam_v1/exports/openvino
+2026-12-06 04:41:07.813 +01:00 | INFO     | physicalai.inference.model:__init__:163 - Loaded manifest: policy=pi05, backend=openvino, device=CPU
+2026-12-06 04:41:07.813 +01:00 | INFO     | physicalai.inference.model:__init__:173 - Compiling openvino model on CPU...
+2026-12-06 04:41:18.388 +01:00 | INFO     | physicalai.inference.model:__init__:175 - Model compiled in 10.6s
+2026-12-06 04:41:18.436 +01:00 | INFO     | physicalai.inference.model:__init__:198 - Loaded 4 preprocessors, 1 postprocessors, 0 callbacks
+2026-12-06 04:41:18.436 +01:00 | INFO     | physicalai.inference.model:__init__:211 - InferenceModel ready (chunk_size=1, total 10.6s)
+{"part": "policy", "model": "pi05_place", "variant": "fp16", "device": "CPU", "path": "/home/intel/vla-models/pi05_place_2cam_v1/exports/openvino", "size_mb": 6523.8, "load_s": 10.6, "n": 6, "p50_ms": 10681.42, "p95_ms": 11411.79, "p99_ms": 11605.57, "mean_ms": 10813.29, "watts": 20.0, "mj_per_inf": 215858.7, "net_mj_per_inf": 157530.0, "temp_start_c": 73.0, "temp_end_c": 72.0, "chunk_shape": [50, 6], "finite": true}
+2026-12-06 04:43:04.374 +01:00 | INFO     | physicalai.inference.model:__init__:136 - Loading policy from /home/intel/vla-models/pi05_place_2cam_v1/exports/openvino
+2026-12-06 04:43:04.375 +01:00 | INFO     | physicalai.inference.model:__init__:163 - Loaded manifest: policy=pi05, backend=openvino, device=GPU
+2026-12-06 04:43:04.375 +01:00 | INFO     | physicalai.inference.model:__init__:173 - Compiling openvino model on GPU...
+2026-12-06 04:43:22.090 +01:00 | INFO     | physicalai.inference.model:__init__:175 - Model compiled in 17.7s
+2026-12-06 04:43:22.140 +01:00 | INFO     | physicalai.inference.model:__init__:198 - Loaded 4 preprocessors, 1 postprocessors, 0 callbacks
+2026-12-06 04:43:22.140 +01:00 | INFO     | physicalai.inference.model:__init__:211 - InferenceModel ready (chunk_size=1, total 17.8s)
+{"part": "policy", "model": "pi05_place", "variant": "fp16", "device": "GPU", "path": "/home/intel/vla-models/pi05_place_2cam_v1/exports/openvino", "size_mb": 6523.8, "load_s": 17.8, "n": 20, "p50_ms": 193.89, "p95_ms": 207.93, "p99_ms": 210.0, "mean_ms": 195.74, "watts": 37.0, "mj_per_inf": 7241.7, "net_mj_per_inf": 6185.8, "temp_start_c": 63.0, "temp_end_c": 66.0, "chunk_shape": [50, 6], "finite": true}
+2026-12-06 04:43:37.466 +01:00 | INFO     | physicalai.inference.model:__init__:136 - Loading policy from /home/intel/int8_variants/pi05_place/openvino_int8
+2026-12-06 04:43:37.467 +01:00 | INFO     | physicalai.inference.model:__init__:163 - Loaded manifest: policy=pi05, backend=openvino, device=CPU
+2026-12-06 04:43:37.467 +01:00 | INFO     | physicalai.inference.model:__init__:173 - Compiling openvino model on CPU...
+{"part": "policy", "model": "pi05_place", "variant": "openvino_int8", "device": "CPU", "path": "/home/intel/int8_variants/pi05_place/openvino_int8", "size_mb": 3810.3, "error": "Exception from src/inference/src/cpp/core.cpp:117:"}
+2026-12-06 04:43:56.148 +01:00 | INFO     | physicalai.inference.model:__init__:136 - Loading policy from /home/intel/int8_variants/pi05_place/openvino_int8
+2026-12-06 04:43:56.149 +01:00 | INFO     | physicalai.inference.model:__init__:163 - Loaded manifest: policy=pi05, backend=openvino, device=GPU
+2026-12-06 04:43:56.149 +01:00 | INFO     | physicalai.inference.model:__init__:173 - Compiling openvino model on GPU...
+2026-12-06 04:44:14.092 +01:00 | INFO     | physicalai.inference.model:__init__:175 - Model compiled in 17.9s
+2026-12-06 04:44:14.141 +01:00 | INFO     | physicalai.inference.model:__init__:198 - Loaded 4 preprocessors, 1 postprocessors, 0 callbacks
+2026-12-06 04:44:14.141 +01:00 | INFO     | physicalai.inference.model:__init__:211 - InferenceModel ready (chunk_size=1, total 18.0s)
+{"part": "policy", "model": "pi05_place", "variant": "openvino_int8", "device": "GPU", "path": "/home/intel/int8_variants/pi05_place/openvino_int8", "size_mb": 3810.3, "load_s": 18.0, "n": 20, "p50_ms": 148.86, "p95_ms": 150.96, "p99_ms": 156.43, "mean_ms": 149.29, "watts": 36.7, "mj_per_inf": 5477.9, "net_mj_per_inf": 4672.5, "temp_start_c": 62.0, "temp_end_c": 64.0, "chunk_shape": [50, 6], "finite": true}
+{"part": "patchcore", "model": "/home/intel/physicalAIhack/models/patchcore/model.xml", "variant": "fp16", "device": "CPU", "size_mb": 114.7, "compile_s": 0.14, "n": 200, "p50_ms": 40.91, "p95_ms": 44.23, "p99_ms": 45.24, "mean_ms": 40.92, "watts": 39.8, "mj_per_inf": 1629.9, "net_mj_per_inf": 1409.1, "temp_start_c": 71.0, "temp_end_c": 77.0}
+{"part": "patchcore", "model": "/home/intel/physicalAIhack/models/patchcore/model.xml", "variant": "fp16", "device": "GPU", "size_mb": 114.7, "compile_s": 0.4, "n": 200, "p50_ms": 8.27, "p95_ms": 10.42, "p99_ms": 10.85, "mean_ms": 8.46, "watts": 39.9, "mj_per_inf": 337.6, "net_mj_per_inf": 292.0, "temp_start_c": 63.0, "temp_end_c": 69.0}
+{"part": "patchcore", "model": "/home/intel/physicalAIhack/models/patchcore/model.xml", "variant": "fp16", "device": "NPU", "size_mb": 114.7, "compile_s": 0.07, "n": 200, "p50_ms": 29.15, "p95_ms": 29.61, "p99_ms": 29.95, "mean_ms": 29.13, "watts": 10.7, "mj_per_inf": 312.5, "net_mj_per_inf": 155.3, "temp_start_c": 51.0, "temp_end_c": 51.0}
+2026-12-06 04:45:16.112 +01:00 | INFO     | physicalai.inference.model:__init__:136 - Loading policy from /home/intel/vla-models/pi05_pick_2cam_v1/exports/openvino
+2026-12-06 04:45:16.114 +01:00 | INFO     | physicalai.inference.model:__init__:163 - Loaded manifest: policy=pi05, backend=openvino, device=GPU
+2026-12-06 04:45:16.115 +01:00 | INFO     | physicalai.inference.model:__init__:173 - Compiling openvino model on GPU...
+2026-12-06 04:45:34.310 +01:00 | INFO     | physicalai.inference.model:__init__:175 - Model compiled in 18.2s
+2026-12-06 04:45:34.355 +01:00 | INFO     | physicalai.inference.model:__init__:198 - Loaded 4 preprocessors, 1 postprocessors, 0 callbacks
+2026-12-06 04:45:34.355 +01:00 | INFO     | physicalai.inference.model:__init__:211 - InferenceModel ready (chunk_size=1, total 18.2s)
+{"part": "concurrent", "device": "GPU+NPU", "seconds": 30.2, "policy_n": 120, "policy_p50_ms": 281.4, "policy_p99_ms": 304.65, "patchcore_n": 547, "patchcore_p50_ms": 37.95, "patchcore_p99_ms": 85.61, "watts": 25.7, "net_watts": 20.3, "temp_end_c": 59.0}
+wrote runs/bench/models-1206-044605.json and bench-1206-044605.json
+wrote docs/efficiency_20261205/pi05/RESULTS_PI05.md
+[04:46:06] OK A3_bench
+[04:46:06] START A4_soak: /home/intel/physical-ai-studio/application/backend/.venv/bin/python -m metrics.bench_models --only soak --soak 600 --pick-model /home/intel/vla-models/pi05_pick_2cam_v1/exports/openvino --idle-s 10 --md docs/efficiency_20261205/pi05/SOAK_PI05.md
+Intel(R) Core(TM) Ultra X9 388H; OpenVINO 2026.5.0-23836-f36b4c17f38-releases/2026/5; devices ['CPU', 'GPU', 'NPU']; measuring idle power for 10 s (keep the laptop idle)
+2026-12-06 04:46:16.839 +01:00 | INFO     | physicalai.inference.model:__init__:136 - Loading policy from /home/intel/vla-models/pi05_pick_2cam_v1/exports/openvino
+2026-12-06 04:46:16.840 +01:00 | INFO     | physicalai.inference.model:__init__:163 - Loaded manifest: policy=pi05, backend=openvino, device=GPU
+2026-12-06 04:46:16.840 +01:00 | INFO     | physicalai.inference.model:__init__:173 - Compiling openvino model on GPU...
+2026-12-06 04:46:34.840 +01:00 | INFO     | physicalai.inference.model:__init__:175 - Model compiled in 18.0s
+2026-12-06 04:46:34.924 +01:00 | INFO     | physicalai.inference.model:__init__:198 - Loaded 4 preprocessors, 1 postprocessors, 0 callbacks
+2026-12-06 04:46:34.924 +01:00 | INFO     | physicalai.inference.model:__init__:211 - InferenceModel ready (chunk_size=1, total 18.1s)
+{"minute": 1, "policy_p50_ms": 200.1, "policy_p99_ms": 206.91, "patchcore_p50_ms": 48.84, "patchcore_p99_ms": 59.67, "temp_c": 56.0, "throttles": 0}
+{"minute": 2, "policy_p50_ms": 202.92, "policy_p99_ms": 275.89, "patchcore_p50_ms": 52.29, "patchcore_p99_ms": 61.66, "temp_c": 56.0, "throttles": 0}
+{"minute": 3, "policy_p50_ms": 204.91, "policy_p99_ms": 235.8, "patchcore_p50_ms": 49.85, "patchcore_p99_ms": 59.57, "temp_c": 57.0, "throttles": 0}
+{"minute": 4, "policy_p50_ms": 217.35, "policy_p99_ms": 272.21, "patchcore_p50_ms": 52.6, "patchcore_p99_ms": 66.19, "temp_c": 56.0, "throttles": 0}
+{"minute": 5, "policy_p50_ms": 209.26, "policy_p99_ms": 259.8, "patchcore_p50_ms": 52.53, "patchcore_p99_ms": 67.32, "temp_c": 57.0, "throttles": 0}
+{"minute": 6, "policy_p50_ms": 206.54, "policy_p99_ms": 285.07, "patchcore_p50_ms": 52.52, "patchcore_p99_ms": 71.97, "temp_c": 56.0, "throttles": 0}
+{"minute": 7, "policy_p50_ms": 207.58, "policy_p99_ms": 258.74, "patchcore_p50_ms": 52.44, "patchcore_p99_ms": 64.98, "temp_c": 56.0, "throttles": 0}
+{"minute": 8, "policy_p50_ms": 207.49, "policy_p99_ms": 306.81, "patchcore_p50_ms": 52.59, "patchcore_p99_ms": 74.99, "temp_c": 57.0, "throttles": 0}
+{"minute": 9, "policy_p50_ms": 191.99, "policy_p99_ms": 249.1, "patchcore_p50_ms": 51.43, "patchcore_p99_ms": 60.86, "temp_c": 55.0, "throttles": 0}
+{"minute": 10, "policy_p50_ms": 190.95, "policy_p99_ms": 250.27, "patchcore_p50_ms": 50.31, "patchcore_p99_ms": 60.82, "temp_c": 57.0, "throttles": 0}
+{"part": "soak", "device": "GPU+NPU", "seconds": 600, "csv": "runs/bench/soak-1206-044634.csv", "avg_watts": 19.3, "idle_watts": 4.6, "max_temp_c": 57.0, "throttles": 0, "crit_c": 100.0, "headroom_c": 43.0}
+wrote runs/bench/models-1206-045635.json
+wrote docs/efficiency_20261205/pi05/SOAK_PI05.md
+[04:56:35] OK A4_soak
+[04:56:35] START A5_bapp: /home/intel/physical-ai-studio/application/backend/.venv/bin/python -m metrics.ov_benchmark_app --seconds 15 --md docs/efficiency_20261205/pi05/BENCHMARK_APP.md
+{"model": "patchcore/model.xml", "device": "CPU", "cmd": "benchmark_app -m /home/intel/physicalAIhack/models/patchcore/model.xml -d CPU -hint latency -t 15 -shape [1,3,256,256]", "wall_s": 15.6, "median_ms": 64.72, "avg_ms": 63.62, "min_ms": 35.97, "max_ms": 84.93, "fps": 15.68}
+{"model": "patchcore/model.xml", "device": "GPU", "cmd": "benchmark_app -m /home/intel/physicalAIhack/models/patchcore/model.xml -d GPU -hint latency -t 15 -shape [1,3,256,256] -infer_precision f32", "wall_s": 15.9, "median_ms": 12.46, "avg_ms": 12.83, "min_ms": 8.18, "max_ms": 19.4, "fps": 77.66}
+{"model": "patchcore/model.xml", "device": "NPU", "cmd": "benchmark_app -m /home/intel/physicalAIhack/models/patchcore/model.xml -d NPU -hint latency -t 15 -shape [1,3,256,256]", "wall_s": 15.5, "median_ms": 28.9, "avg_ms": 29.22, "min_ms": 27.58, "max_ms": 54.17, "fps": 34.02}
+wrote runs/bench/benchmark_app-1206-045722.json
+wrote docs/efficiency_20261205/pi05/BENCHMARK_APP.md
+[04:57:22] OK A5_bapp
+[04:57:22] START A5_cache5: /home/intel/physical-ai-studio/application/backend/.venv/bin/python -m metrics.bench_models --only compile --pick-model /home/intel/vla-models/pi05_pick_2cam_v1/exports/openvino --place-model /home/intel/vla-models/pi05_place_2cam_v1/exports/openvino --idle-s 0 --md docs/efficiency_20261205/pi05/COMPILE_PI05.md
+Intel(R) Core(TM) Ultra X9 388H; OpenVINO 2026.5.0-23836-f36b4c17f38-releases/2026/5; devices ['CPU', 'GPU', 'NPU']; measuring idle power for 0 s (keep the laptop idle)
+{"part": "compile", "model": "pi05_pick", "device": "GPU", "xml": "pi05.xml", "size_mb": 6488.8, "cold_s": 18.11, "first_with_cache_s": 19.62, "cached_s": 1.94, "speedup": 9.3}
+{"part": "compile", "model": "pi05_place", "device": "GPU", "xml": "pi05.xml", "size_mb": 6488.8, "cold_s": 18.1, "first_with_cache_s": 19.63, "cached_s": 1.52, "speedup": 11.9}
+wrote runs/bench/models-1206-045842.json
+wrote docs/efficiency_20261205/pi05/COMPILE_PI05.md
+[04:58:42] OK A5_cache5
+[04:58:42] START A5_cacheS: /home/intel/physical-ai-studio/application/backend/.venv/bin/python -m metrics.bench_models --only compile --idle-s 0 --md docs/efficiency_20261205/pi05/COMPILE_SMOLVLA.md
+Intel(R) Core(TM) Ultra X9 388H; OpenVINO 2026.5.0-23836-f36b4c17f38-releases/2026/5; devices ['CPU', 'GPU', 'NPU']; measuring idle power for 0 s (keep the laptop idle)
+{"part": "compile", "model": "smolvla_pick", "device": "GPU", "xml": "smolvla.xml", "size_mb": 793.6, "cold_s": 7.3, "first_with_cache_s": 7.31, "cached_s": 0.27, "speedup": 27.0}
+{"part": "compile", "model": "smolvla_place", "device": "GPU", "xml": "smolvla.xml", "size_mb": 793.6, "cold_s": 6.78, "first_with_cache_s": 7.11, "cached_s": 0.26, "speedup": 26.1}
+wrote runs/bench/models-1206-045912.json
+wrote docs/efficiency_20261205/pi05/COMPILE_SMOLVLA.md
+[04:59:12] OK A5_cacheS
+[04:59:12] files: BENCHMARK_APP.md COMPILE_PI05.md COMPILE_SMOLVLA.md CONDITIONS.md RESULTS_PI05.md SOAK_PI05.md bench-1206-044605.json benchmark_app-1206-045722.json models-1206-044605.json models-1206-045635.json models-1206-045842.json models-1206-045912.json run_phase_a.log soak-1206-044634.csv 

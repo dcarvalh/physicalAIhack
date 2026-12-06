@@ -1,0 +1,11 @@
+# Phase A conditions (2026-12-06 04:37)
+- git: 5fae15f
+- AC power: 1 (1 = plugged in)
+- power profile: balanced
+- RAPL readable: yes
+- Studio backend running: YES-stop-it
+- sort loop running: no
+- pick: /home/intel/vla-models/pi05_pick_2cam_v1/exports/openvino
+- place: /home/intel/vla-models/pi05_place_2cam_v1/exports/openvino
+- int8: --int8 pick=/home/intel/int8_variants/pi05_pick/openvino_int8 --int8 place=/home/intel/int8_variants/pi05_place/openvino_int8
+- OpenVINO: 2026.5.0-23836-f36b4c17f38-releases/2026/5

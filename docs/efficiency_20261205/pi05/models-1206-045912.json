@@ -1,0 +1,38 @@
+{
+ "meta": {
+  "time": "2026-12-06 04:58",
+  "cpu": "Intel(R) Core(TM) Ultra X9 388H",
+  "openvino": "2026.5.0-23836-f36b4c17f38-releases/2026/5",
+  "devices": [
+   "CPU",
+   "GPU",
+   "NPU"
+  ],
+  "idle_w": null,
+  "kernel": "7.0.0-30-generic"
+ },
+ "rows": [
+  {
+   "part": "compile",
+   "model": "smolvla_pick",
+   "device": "GPU",
+   "xml": "smolvla.xml",
+   "size_mb": 793.6,
+   "cold_s": 7.3,
+   "first_with_cache_s": 7.31,
+   "cached_s": 0.27,
+   "speedup": 27.0
+  },
+  {
+   "part": "compile",
+   "model": "smolvla_place",
+   "device": "GPU",
+   "xml": "smolvla.xml",
+   "size_mb": 793.6,
+   "cold_s": 6.78,
+   "first_with_cache_s": 7.11,
+   "cached_s": 0.26,
+   "speedup": 26.1
+  }
+ ]
+}
