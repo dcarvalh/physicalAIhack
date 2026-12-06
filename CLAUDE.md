@@ -59,6 +59,16 @@ python3 src/vla/sort_master.py --real --hand-pick   # real, brick handed in (Ent
 python3 src/vla/sort_master.py --real --bricks 3    # real, full cycle with the pick model
 ```
 
+**Choose the models per part with `./sort`** (repo root, 6 Dec): one name per part, from `config/models/pick.toml`, `place.toml`, `detector.toml` (one file per part; add a model there, `default` = used when the option is left out). It calls `sort_master.py` unchanged, with the chosen paths after `--`, and logs to `runs/sort/<time>_<pick>-<place>-<detector>/` with `selection.json`:
+
+```bash
+./sort --list                                        # models per part, * = default, MISSING if the folder is gone
+./sort --pick v2 --place pi05 --detector v5          # dry run with these models
+./sort --real --bricks 3                             # real run with the defaults (type "go")
+./sort --real --pick mvp --place mvp --detector mvp  # the frozen MVP setup
+./sort --real --bricks 3 -- --end-on-event           # options after -- go to sort_cycle.py
+```
+
 Rules: the arm moves only with `--real`, and only after the human types `go`. Stop with Ctrl+C or `touch src/vla/STOP` (the arm holds its pose). Live view: `--real` starts `src/dashboard/server.py --live` (nice 10, left running) and opens http://localhost:8765; the loop streams the overhead camera with the wrist inset at 4 fps from its own thread (no measurable lag: 30 Hz loop p99 33.5 ms with and without), heatmaps during INSPECT. `--no-dashboard` / `-- --live-cam none` turn it off. Plan and status page: https://claude.ai/artifact/EwiEoJZmpY2aDD7ZwajE3E. How each model was run and checked on the arm: `docs/PLACE_RUN_HANDOFF.md`. Never run a model through a Studio session without the wrong-arm check (`docs/STUDIO_BUGS.md` #1).
 
 ## SO-101 SAGE capture

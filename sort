@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""./sort - run the brick-sort loop with the models you choose, one name per part.
+
+  ./sort --list                                        # what is available (config/models/*.toml)
+  ./sort                                               # DRY RUN with the defaults: checks only, nothing moves
+  ./sort --pick v2 --place pi05 --detector v5          # dry run with these models
+  ./sort --real --bricks 3                             # REAL run with the defaults (type "go")
+  ./sort --real --pick mvp --place mvp --detector mvp  # the frozen MVP setup
+  ./sort --real --pick hand                            # no pick model: hand the brick in
+
+The model names come from config/models/pick.toml, place.toml and detector.toml (one file per part; add a model
+there). Parts you leave out use the file's `default`. Each run logs to runs/sort/<time>_<pick>-<place>-<detector>/
+with selection.json (what was chosen) next to cycles.jsonl.
+
+All other options go to src/vla/sort_master.py unchanged (it runs the checks, locks the cameras, starts the
+dashboard and asks for "go"): --real, --bricks N, --views N, --no-dashboard, --no-telemetry, --voice, --device.
+Options after `--` go to src/vla/sort_cycle.py, e.g. `./sort --real -- --end-on-event --async-chunks`.
+Stop a run: Ctrl+C or `touch src/vla/STOP`.
+
+Run it from the main checkout (~/physicalAIhack): models/ and data/ are not in git. ROOT=<path> overrides it.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import tomllib
+from datetime import datetime
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = Path(os.environ.get("ROOT", HERE)).expanduser().resolve()
+CONFIG = HERE / "config" / "models"
+PARTS = ("pick", "place", "detector")
+
+
+def load(part: str) -> tuple[str, dict[str, dict]]:
+    f = CONFIG / f"{part}.toml"
+    data = tomllib.loads(f.read_text())
+    default = data.pop("default")
+    models = {k: v for k, v in data.items() if isinstance(v, dict)}
+    if default not in models:
+        sys.exit(f"{f}: default '{default}' is not one of {', '.join(models)}")
+    return default, models
+
+
+def path_of(part: str, entry: dict) -> Path | None:
+    if entry.get("hand"):
+        return None
+    p = Path(entry["path"]).expanduser()
+    return p if p.is_absolute() else ROOT / p
+
+
+def problem(part: str, entry: dict) -> str | None:
+    """Why this model can't be used, or None."""
+    p = path_of(part, entry)
+    if p is None:
+        return None
+    if part == "detector":
+        return None if p.is_dir() else f"missing folder {p}"
+    return None if (p / "manifest.json").is_file() else f"missing {p}/manifest.json"
+
+
+def show_list(cfg) -> None:
+    for part in PARTS:
+        default, models = cfg[part]
+        print(f"\n{part.upper()}  (config/models/{part}.toml, --{part} <name>)")
+        for name, e in models.items():
+            bad = problem(part, e)
+            mark = "*" if name == default else " "
+            print(f" {mark} {name:<13} {'MISSING ' if bad else ''}{e.get('note', '')}")
+            if bad:
+                print(f"   {'':<13} ({bad})")
+    print("\n* = default when the option is not given")
+
+
+def main() -> None:
+    argv = sys.argv[1:]
+    cut = argv.index("--") if "--" in argv else len(argv)
+    own, cycle_extra = argv[:cut], argv[cut + 1:]
+
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0], add_help=False)
+    ap.add_argument("-h", "--help", action="store_true")
+    ap.add_argument("--list", action="store_true", help="show the models per part and exit")
+    for part in PARTS:
+        ap.add_argument(f"--{part}", metavar="NAME")
+    ap.add_argument("--out", help="log folder (default runs/sort/<time>_<pick>-<place>-<detector>)")
+    a, master_args = ap.parse_known_args(own)
+    if a.help:
+        print(__doc__)
+        return
+
+    cfg = {part: load(part) for part in PARTS}
+    if a.list:
+        show_list(cfg)
+        return
+
+    chosen = {}
+    for part in PARTS:
+        default, models = cfg[part]
+        name = getattr(a, part) or default
+        if name not in models:
+            sys.exit(f"unknown {part} '{name}'. Choose one of: {', '.join(models)}  (./sort --list)")
+        bad = problem(part, models[name])
+        if bad:
+            sys.exit(f"{part} '{name}' can't be used: {bad}")
+        chosen[part] = (name, models[name])
+
+    (pick, pe), (place, le), (det, de) = chosen["pick"], chosen["place"], chosen["detector"]
+    out = a.out or f"runs/sort/{datetime.now():%m%d-%H%M}_{pick}-{place}-{det}"
+
+    if pe.get("hand"):
+        master_args = [*master_args, "--hand-pick"]
+    cycle = [] if pe.get("hand") else ["--pick-model", str(path_of("pick", pe))]
+    cycle += ["--place-model", str(path_of("place", le)), "--detector", de["kind"], "--out", out]
+    cycle += cycle_extra   # last: the user's own sort_cycle options win
+
+    real = "--real" in master_args
+    print(f"== ./sort  {'REAL RUN' if real else 'DRY RUN (nothing moves)'}")
+    print(f"   pick      {pick:<13} {pe.get('note', '')}")
+    print(f"   place     {place:<13} {le.get('note', '')}")
+    print(f"   detector  {det:<13} {de.get('note', '')}")
+    print(f"   logs      {out}")
+    print(f"   master    {' '.join(master_args) or '(no options)'}")
+    print(f"   loop      {' '.join(cycle)}")
+    print("   (sort_master's own messages below still say SmolVLA/PatchCore: the choice above is what runs)\n",
+          flush=True)
+
+    if real:
+        d = ROOT / out
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "selection.json").write_text(json.dumps({
+            "time": datetime.now().isoformat(timespec="seconds"),
+            **{part: {"name": n, "path": str(path_of(part, e) or ""), "note": e.get("note", "")}
+               for part, (n, e) in chosen.items()},
+            "master_args": master_args, "cycle_args": cycle,
+        }, indent=2) + "\n")
+
+    master = ROOT / "src" / "vla" / "sort_master.py"
+    os.chdir(ROOT)
+    os.execv(sys.executable, [sys.executable, str(master), *master_args, "--", *cycle])
+
+
+if __name__ == "__main__":
+    main()

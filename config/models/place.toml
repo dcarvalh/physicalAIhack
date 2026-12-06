@@ -1,0 +1,22 @@
+# PLACE models for ./sort (--place <name>). One model places on both plates (task text picks green or blue).
+#   path = the model's OpenVINO export folder (must hold manifest.json); ~ is allowed
+#   note = shown by ./sort --list
+# Add a model: copy a section, give it a new [name]. `default` is used when --place is not given.
+
+default = "pi05"
+
+[pi05]
+path = "~/vla-models/pi05_place_2cam_v1/exports/openvino"
+note = "Pi0.5 place v1. ~6 s per place, used in every Pi0.5 run on 6 Dec"
+
+[pi05_int8]
+path = "~/int8_variants/pi05_place/openvino_int8"
+note = "INT8 copy of Pi0.5 place v1: 4/4 placed in Phase B, 184 vs 229 ms per chunk (passed the keep rule)"
+
+[mvp]
+path = "~/.local/share/physicalai/models/cee317ce-d36e-421a-84d5-c0b5e4ab2abb/exports/openvino"
+note = "SmolVLA place, frozen MVP (tag mvp-v1). 7.5-14.5 s per place"
+
+[mvp_int8]
+path = "~/int8_variants/place/openvino_int8"
+note = "INT8 copy of the MVP SmolVLA place (accuracy = FP16 in the bench)"

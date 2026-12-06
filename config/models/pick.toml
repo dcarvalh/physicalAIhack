@@ -1,0 +1,35 @@
+# PICK models for ./sort (--pick <name>). One section per model.
+#   path = the model's OpenVINO export folder (must hold manifest.json); ~ is allowed
+#   note = shown by ./sort --list
+#   hand = true: no model, you hand the brick in at the inspect pose
+# Add a model: copy a section, give it a new [name]. `default` is used when --pick is not given.
+
+default = "v2_e3"
+
+[v2_e3]
+path = "~/vla-models/pi05_pick_2cam_v2_e3/exports/openvino"
+note = "Pi0.5, multi-brick data, 3 epochs (val 4.96). Best so far: 3/3 first try, 41-46 s/brick (6 Dec 06:39)"
+
+[v2]
+path = "~/vla-models/pi05_pick_2cam_v2/exports/openvino"
+note = "Pi0.5, multi-brick data, 8 epochs (val 4.95). One run: 4 bricks, brick 4 needed 3 retries (6 Dec 08:46)"
+
+[v1]
+path = "~/vla-models/pi05_pick_2cam_v1/exports/openvino"
+note = "Pi0.5, single-brick data. 3/3 picked, one retry (6 Dec 00:33)"
+
+[pi05_v1_int8]
+path = "~/int8_variants/pi05_pick/openvino_int8"
+note = "INT8 copy of Pi0.5 pick v1 (efficiency tests only, never run in the sort loop)"
+
+[mvp]
+path = "~/.local/share/physicalai/models/8a4d0568-99a6-4d08-97e7-2f7dbe269040/exports/openvino"
+note = "SmolVLA pick, frozen MVP (tag mvp-v1)"
+
+[mvp_int8]
+path = "~/int8_variants/pick/openvino_int8"
+note = "INT8 copy of the MVP SmolVLA pick (accuracy = FP16 in the bench)"
+
+[hand]
+hand = true
+note = "No pick model: the arm waits open at the inspect pose, you hand the brick in"
