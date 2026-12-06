@@ -62,6 +62,8 @@ RUN OPTIONS (passed to src/vla/sort_master.py: checks, then the arm glides to th
   --no-telemetry      don't log power and temperature
   --voice             spoken feedback
   --out DIR           log folder (default runs/sort/<time>_<pick>-<place>-<detector>/)
+  --no-log            don't save the terminal output (default: real runs -> <log folder>/sort.log,
+                      dry runs -> runs/sort/dry_runs/<name>.log, every line time-stamped)
 
 LOOP OPTIONS (after --, passed to src/vla/sort_cycle.py; the most useful ones)
   --end-on-event      end the pick/place as soon as the brick is held/released for 0.3 s
@@ -83,8 +85,9 @@ STOP (checked every 30 Hz tick)
   A finished --bricks N run also glides home (no drop).
 
 LOGS
-  runs/sort/<time>_<pick>-<place>-<detector>/: cycles.jsonl (one line per brick), inspection photos,
-  frames/, and selection.json (which models were chosen). Run from ~/physicalAIhack (models/ and data/
+  runs/sort/<time>_<pick>-<place>-<detector>/: sort.log (everything printed, time-stamped), cycles.jsonl (one
+  line per try), ticks/ (every joint reading of every pick and place), inspection photos, frames/, and
+  selection.json (which models were chosen). Jitter after each lift: python3 src/vla/pick_jitter.py <run folder>. Run from ~/physicalAIhack (models/ and data/
   are not in git); ROOT=<path> overrides the checkout.
 """
 
@@ -171,6 +174,7 @@ def main() -> None:
     for part in PARTS:
         ap.add_argument(f"--{part}", metavar="NAME")
     ap.add_argument("--out")
+    ap.add_argument("--no-log", action="store_true")
     ap.add_argument("--stop", action="store_true")
     ap.add_argument("--estop", action="store_true")
     a, master_args = ap.parse_known_args(own)
@@ -240,7 +244,52 @@ def main() -> None:
 
     master = ROOT / "src" / "vla" / "sort_master.py"
     os.chdir(ROOT)
-    os.execv(sys.executable, [sys.executable, str(master), *master_args, "--", *cycle])
+    cmd = [sys.executable, str(master), *master_args, "--", *cycle]
+    if a.no_log:
+        os.execv(sys.executable, cmd)
+    log_path = ROOT / out / "sort.log" if real else ROOT / "runs" / "sort" / "dry_runs" / f"{Path(out).name}.log"
+    sys.exit(run_logged(cmd, log_path, chosen, master_args, cycle))
+
+
+def run_logged(cmd: list[str], log_path: Path, chosen: dict, master_args: list[str], cycle: list[str]) -> int:
+    """Run sort_master as a child: everything it (and sort_cycle) prints goes to this terminal unchanged AND to
+    log_path with a time stamp per line. stdin is the terminal's (hand-pick prompts, typing work). Ctrl+C reaches the
+    child from the terminal (once = home, twice = freeze); this process only keeps logging until the child exits."""
+    import subprocess
+    import time
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    env = {**os.environ, "PYTHONUNBUFFERED": "1"}
+    with log_path.open("a", buffering=1) as log:
+        stamp = lambda: datetime.now().strftime("%H:%M:%S.%f")[:-3]  # noqa: E731
+        log.write(f"[{stamp()}] ./sort {' '.join(sys.argv[1:])}\n")
+        for part, (n, e) in chosen.items():
+            log.write(f"[{stamp()}] {part}: {n} = {path_of(e) or 'hand'}\n")
+        log.write(f"[{stamp()}] master: {' '.join(master_args)}\n[{stamp()}] loop: {' '.join(cycle)}\n")
+        print(f"   log       {log_path.relative_to(ROOT) if log_path.is_relative_to(ROOT) else log_path}\n", flush=True)
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
+        fd, at_line_start = proc.stdout.fileno(), True
+        while True:
+            try:
+                chunk = os.read(fd, 4096)
+            except KeyboardInterrupt:      # the child got the same Ctrl+C and handles it: keep logging
+                continue
+            if not chunk:
+                break
+            sys.stdout.buffer.write(chunk)
+            sys.stdout.buffer.flush()
+            text = chunk.decode("utf-8", "replace")
+            for piece in text.splitlines(keepends=True):
+                log.write((f"[{stamp()}] " if at_line_start else "") + piece)
+                at_line_start = piece.endswith("\n")
+        while True:
+            try:
+                rc = proc.wait()
+                break
+            except KeyboardInterrupt:
+                continue
+        log.write(f"{'' if at_line_start else chr(10)}[{stamp()}] exit code {rc}\n")
+        time.sleep(0)
+    return rc
 
 
 if __name__ == "__main__":
