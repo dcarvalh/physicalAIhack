@@ -174,7 +174,10 @@ class Live:
             "watts": fnum(last.get(pkg)) if pkg else None,
             "temp_c": fnum(last.get("pkg_C")) or fnum(last.get("hot_C")),
             "npu_pct": fnum(last.get("npu_pct")), "gpu_pct": fnum(last.get("gpu_pct")),
-            "gpu_mhz": fnum(last.get("gpu_mhz")), "throttles": fnum(last.get("throttles")),
+            "gpu_mhz": fnum(last.get("gpu_mhz")),
+            # the CSV holds the kernel's since-boot counter: show only what happened during this file
+            "throttles": (lambda a, z: None if a is None or z is None else max(0, z - a))(
+                fnum(allrows[0].get("throttles")), fnum(last.get("throttles"))),
             "history": [fnum(r.get(pkg)) for r in rows] if pkg else [],
             "temp_history": [fnum(r.get("pkg_C")) for r in rows],
             "_series": [(fnum(r.get("t")), fnum(r.get(pkg_j))) for r in allrows] if pkg_j else [],

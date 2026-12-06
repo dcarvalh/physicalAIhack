@@ -267,7 +267,7 @@ footer .stackline{display:flex;gap:14px}
         <div class="dsub">PatchCore, one inspection view</div>
         <table class="dev"><thead><tr><th>Device</th><th>p50</th><th>p99</th><th>mJ</th><th class="barc" style="text-align:left">Energy</th></tr></thead><tbody id="devBody"></tbody></table>
         <div class="note" id="devNote">From runs/bench/bench-*.json (OpenVINO bench.py, RAPL energy)</div>
-        <div class="dsub">VLA pick policy, one 50-action chunk</div>
+        <div class="dsub" id="polSub">VLA pick policy, one 50-action chunk</div>
         <table class="dev"><thead><tr><th>Device</th><th>p50</th><th>p99</th><th>mJ</th><th class="barc" style="text-align:left">vs CPU</th></tr></thead><tbody id="polBody"></tbody></table>
         <div class="note" id="effNote"></div>
       </div>
@@ -442,7 +442,7 @@ function renderInspection(s){
   const plate = ins.route==='good' ? 'green' : 'blue';
   $('flow').innerHTML = `<div class="fn"><div class="k">Crop</div><div class="v">Side D415<br><b>brick crop</b></div></div>
     <div class="fn hot"><div class="k">PatchCore ${eg(pc)}</div><div class="v">score <b>${fmt(ins.score,2)}</b> ${ins.score>=th?'≥':'<'} ${fmt(th,2)}<br><b>${fmt(L.patchcore,1)}</b> ms</div></div>
-    <div class="fn route ${ins.outcome}"><div class="k">This view</div><div class="v">${ins.outcome==='uncertain'?'Unsure':WORD[ins.outcome]}<br><b>any defect view → blue</b></div></div>`;
+    <div class="fn route ${ins.outcome}"><div class="k">This view</div><div class="v">${ins.outcome==='uncertain'?'Unsure':WORD[ins.outcome]}<br><b>${ins.outcome==='bad'?'brick → blue plate':'all 4 good → green'}</b></div></div>`;
   const key = (ins.time||'')+ins.brick+ins.score;
   if(key !== lastHeatKey){
     lastHeatKey = key;
@@ -497,7 +497,7 @@ function renderKPIs(s){
   const e = median(ej);
   $('kEnergy').innerHTML = e!=null ? `${e.toFixed(0)}<small>J</small>` : '–';
   const row = s.devices && s.devices.table && dev ? s.devices.table[dev] : null;
-  $('kEnergySub').innerHTML = e!=null ? `Whole package; inspection <em>${row&&row.mj!=null?fmt(row.mj,0)+' mJ':'–'}</em>` : 'Needs telemetry.py running';
+  $('kEnergySub').innerHTML = e!=null ? `Median, whole package; inspection <em>${row&&row.mj!=null?fmt(row.mj,0)+' mJ':'–'}</em>` : 'Needs telemetry.py running';
   const rt = B.reduce((a,b)=>a+(b.retries||0),0), ri = B.reduce((a,b)=>a+(b.reinspections||0),0);
   $('kRec').textContent = rt+ri;
   $('kRecSub').innerHTML = `<em>${rt}</em> grasp retries, <em>${ri}</em> re-inspections`;
@@ -522,6 +522,7 @@ function renderDevices(s){
 function renderEfficiency(s){
   const E = s.efficiency||{}, P0 = E.policy||[], P = P0.some(r=>String(r.model).endsWith('_pick')) ? P0.filter(r=>String(r.model).endsWith('_pick')) : P0, base = E.torch_chunk_ms||1500;
   const cpu = (P.find(r=>r.device==='CPU'&&r.variant==='fp16')||{}).p50_ms;
+  const fam = P.length ? String(P[0].model||'') : ''; $('polSub').textContent = (fam.startsWith('pi05') ? 'Pi0.5' : fam.startsWith('smolvla') ? 'SmolVLA' : 'VLA') + (fam.includes('place') ? ' place' : ' pick') + ' policy, one 50-action chunk';
   $('polBody').innerHTML = P.length ? P.map(r=>`<tr><td><span class="eng ${r.device}">${r.device==='GPU'?'iGPU':r.device}</span> <small>${r.variant==='fp16'?'FP16':String(r.variant).toUpperCase()}</small></td>
     <td>${fmt(r.p50_ms,0)}</td><td>${fmt(r.p99_ms,0)}</td><td>${fmt(r.mj,0)}</td>
     <td style="text-align:left">${r.p50_ms&&cpu&&r.device!=='CPU'?`<b>${(cpu/r.p50_ms).toFixed(1)}×</b> faster`:''}</td></tr>`).join('')
@@ -585,7 +586,7 @@ function renderTelemetry(s){
   $('tN').innerHTML = t.npu_pct!=null ? `${fmt(t.npu_pct,0)}<small>%</small>` : '–';
   $('tG').innerHTML = t.gpu_pct!=null ? `${fmt(t.gpu_pct,0)}<small>%</small>` : '–';
   lineChart($('spark'), (t.history||[]).slice(-120), {n:120, min:0, max:20, unit:'W', xl:'60 s', empty:'Start telemetry.py to see live package power'});
-  $('pwTag').textContent = t.throttles ? `RAPL, ${t.throttles} throttle events` : 'RAPL, last 60 s, no throttling';
+  $('pwTag').textContent = t.throttles ? `RAPL, ${t.throttles} throttle events this run` : 'RAPL, last 60 s, no throttling this run';
 }
 function renderPlates(s){
   const B = s.bricks||[];
