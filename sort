@@ -36,7 +36,8 @@ EXAMPLES
   ./sort --real --mvp --detector patchcore_v5     MVP models but the v5 detector
   ./sort --real --pick hand                       no pick model: you hand each brick in
   ./sort --set-default pick pi05_v3               make pi05_v3 the default pick
-  ./sort --real --bricks 3 -- --end-on-event      pass a loop option (after --)
+  ./sort --real --bricks 3 --sync                 old synchronous loop (arm waits for each chunk)
+  ./sort --real --bricks 3 -- --pick-timeout 40   pass a loop option (after --)
 
 CHOOSE THE MODELS (names come from config/models/<part>.toml; a part you leave out uses its default)
   --pick NAME         pick model
@@ -65,6 +66,8 @@ RUN OPTIONS (passed to src/vla/sort_master.py: checks, then the arm glides to th
                       The whole model is never put on the NPU: its FP16 maths flips good/bad verdicts
                       (docs/efficiency_20261205/DETECTOR_V5_NPU.md). The MVP detector ignores this flag.
   --detector-cpu      same as --detector-device CPU
+  --sync              turn OFF the default fast loop options (--async-chunks --async-lead 9 --end-on-event):
+                      the arm waits for every chunk and pick/place end after 1 s of stillness
   --no-dashboard      don't start the live dashboard (http://localhost:8765)
   --no-telemetry      don't log power and temperature
   --voice             spoken feedback
@@ -73,8 +76,11 @@ RUN OPTIONS (passed to src/vla/sort_master.py: checks, then the arm glides to th
                       dry runs -> runs/sort/dry_runs/<name>.log, every line time-stamped)
 
 LOOP OPTIONS (after --, passed to src/vla/sort_cycle.py; the most useful ones)
+  ON BY DEFAULT (./sort adds them; --sync removes them). 6 Dec 12:50, 3 bricks: arm wait per chunk
+  ~230 -> 0 ms, cycle 43-54 -> 34 s, ~870 -> ~360 J per brick (runs/sort/1206-1250_*):
   --end-on-event      end the pick/place as soon as the brick is held/released for 0.3 s
   --async-chunks      compute the next chunk of moves while the arm is still moving
+  --async-lead N      start the next chunk N 30 Hz ticks early (./sort: 9 = 300 ms; a Pi0.5 chunk takes ~180-250)
   --pick-timeout S    seconds before a pick try gives up (default 30)
   --place-timeout S   seconds before a place gives up (default 20)
   --min-bad-views N   defective views needed to call a brick defect (default 1)
@@ -168,6 +174,9 @@ def set_default(cfg, part: str, name: str) -> None:
     print(f"{part} default: {default} -> {real}  ({f.relative_to(HERE)})")
 
 
+FAST_LOOP = ["--async-chunks", "--async-lead", "9", "--end-on-event"]
+
+
 def main() -> None:
     argv = sys.argv[1:]
     cut = argv.index("--") if "--" in argv else len(argv)
@@ -183,6 +192,7 @@ def main() -> None:
     ap.add_argument("--out")
     ap.add_argument("--detector-device", type=str.upper, choices=["NPU", "GPU", "CPU"])
     ap.add_argument("--detector-cpu", action="store_true")
+    ap.add_argument("--sync", action="store_true")
     ap.add_argument("--no-log", action="store_true")
     ap.add_argument("--stop", action="store_true")
     ap.add_argument("--estop", action="store_true")
@@ -231,6 +241,8 @@ def main() -> None:
     det_dev = "CPU" if a.detector_cpu else a.detector_device
     if det_dev:
         cycle += ["--detector-device", det_dev]
+    if not a.sync:   # fast loop by default (see LOOP OPTIONS); a later --async-lead after -- still wins
+        cycle += FAST_LOOP
     cycle += cycle_extra   # last: the user's own sort_cycle options win
 
     real = "--real" in master_args
