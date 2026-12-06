@@ -430,3 +430,6 @@
 ## 2026-12-06 ~13:20 CET: Efficiency page, live + before→after, animated state machine (thread "Plan a rubric-optimized pitch")
 - efficiency.html: each live tile (power, temp, policy ms, inspection ms, time per brick) now has a "how we got here" box: before → after, factor, what we changed (CPU→iGPU 10,636→183 ms; 155→5.6 J/chunk; CPU→NPU 1,409→155 mJ/view; soak 57 °C/0 throttles; async place 6.0→3.5 s, cache 18→2 s). Optimisation chain moved into the Q&A details.
 - Control-loop diagram rebuilt as animated SVG: pulsing active state with timer, flowing edge into it, moving token, retry loop (no grasp), 4 live view dots in INSPECT, verdict fork to the good/defect plate, next-brick loop, STOP/E-STOP banner. Sim run: 0 JS errors. Screenshot /mnt/project-files/dashboard/sim_efficiency_v6_2026-12-06.png.
+
+## 2026-12-06 ~13:12 CET: Reverted animated state diagram (thread "Plan a rubric-optimized pitch")
+- Peter preferred the previous box-row diagram; efficiency.html state diagram restored, before→after boxes under the live tiles kept.
