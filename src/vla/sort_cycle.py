@@ -318,8 +318,11 @@ def inspect(arm: Arm, side: SideCamera, inspector, views: int, out: Path, n: int
         rgb = side.frame()
         bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
         cv2.imwrite(str(frames / f"{out.name}_b{n:03d}_v{k:02d}_roll{roll:+05.0f}.png"), bgr)   # as data/raw/good
-        crop = cut(rgb, CROP_BOX, inspector.size)
-        ins, amap = inspector.run([crop])
+        if hasattr(inspector, "run_frame"):   # --detector v5: own crop centred on the brick, per-view threshold
+            crop, ins, amap = inspector.run_frame(bgr, roll)
+        else:                                 # MVP inspector (default)
+            crop = cut(rgb, CROP_BOX, inspector.size)
+            ins, amap = inspector.run([crop])
         mask = getattr(inspector, "last_mask", None)
         _log(ins, crop, amap, f"b{n:03d}v{k:02d}", inspector.cfg, mask)    # runs/inspect/decisions.jsonl
         b = find_brick(bgr, side.fx, crop=tuple(CROP_BOX[:3]))
@@ -461,6 +464,9 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=HERE.parent.parent / "runs" / "sort" / datetime.now().strftime("%m%d-%H%M"))
     ap.add_argument("--live-cam", default="overhead",
                     help="camera on the dashboard's live panel (overhead / wrist / none); the other is inset")
+    ap.add_argument("--detector", choices=["mvp", "v5"], default="mvp",
+                    help="defect detector: mvp (default: vision.toml PatchCore, the frozen MVP) or v5 "
+                         "(models/patchcore_v5_tight_grey, vision/detector_v5.py, per-view thresholds)")
     ap.add_argument("--dry-run", action="store_true", help="print the settings and check the files, no hardware")
     a = ap.parse_args()
 
@@ -481,6 +487,9 @@ def main() -> None:
     rolls = [INSPECT[ROLL]] if a.views <= 1 else np.linspace(ROLL_LO, ROLL_HI, a.views).round(1).tolist()
     print(f"inspect: {a.views} view(s) at wrist_roll {rolls}, crop {CROP_BOX}, PatchCore {pc} on "
           f"{vcfg['models']['device']}, classifier {vcfg['models'].get('classifier') or 'off'}")
+    if a.detector == "v5":
+        print("detector: v5 per-view (models/patchcore_v5_tight_grey, 330 px crop on the brick, CPU); "
+              "the PatchCore line above is the MVP default, not used in this run")
     print(f"dashboard live camera: {a.live_cam}" + ("" if a.live_cam == "none" else " (+ inset), 4 fps"))
     print(f"tasks: pick {'(by hand)' if a.hand_pick else repr(a.pick_task)}; place {TASK_PLACE_GREEN!r} / "
           f"{TASK_PLACE_BLUE!r}; policies on {a.policy_device}; logs -> {a.out}")
@@ -497,7 +506,11 @@ def main() -> None:
     from run_policy import make_robot
     from vision.inspector import Inspector
 
-    inspector = Inspector(vcfg)
+    if a.detector == "v5":
+        from vision.detector_v5 import V5Inspector
+        inspector = V5Inspector()
+    else:
+        inspector = Inspector(vcfg)
     place = Policy(a.place_model, a.policy_device, place_cams)
     pick = None if a.hand_pick else Policy(a.pick_model, a.policy_device, pick_cams)
     side = SideCamera()
