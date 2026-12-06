@@ -98,7 +98,7 @@ footer{display:flex;gap:16px;color:var(--ink3);font-size:12px;margin-top:auto}
       <div class="note" id="concNote"></div>
     </div>
     <div class="panel">
-      <div class="ph"><h2>VLA policy, one 50-action chunk</h2><span class="tag">FP16 vs INT8 weights (NNCF), per device</span></div>
+      <div class="ph"><h2>VLA policy, one 50-action chunk</h2><span class="tag" id="polTag">FP16 vs INT8 weights (NNCF), per device</span></div>
       <table><thead><tr><th>Model</th><th>Device</th><th class="n">p50</th><th class="n">p99</th><th style="width:28%">ms</th><th class="n">mJ</th><th class="n">MB</th></tr></thead><tbody id="pol"></tbody></table>
       <div class="note" id="polNote"></div>
     </div>
@@ -188,6 +188,9 @@ function render(E){
   $('place').innerHTML = plc.map(([w,e,ms,j,why])=>`<tr><td>${w}</td><td><span class="eng ${e}">${dev(e)}</span></td><td class="n">${fmt(ms,ms>20?0:1)}</td><td class="n">${fmt(j,0)}</td><td class="why">${why}</td></tr>`).join('');
   const C = E.concurrent;
   $('concNote').innerHTML = C ? `Both at once (as in the loop): policy <b>${fmt(C.policy_p50_ms,0)} ms</b>${gpu?` (alone ${fmt(gpu.p50_ms,0)})`:''}, PatchCore <b>${fmt(C.patchcore_p50_ms,1)} ms</b>${npu?` (alone ${fmt(npu.p50_ms,1)})`:''}, package ${fmt(C.watts,1)} W. ${gpu&&npu&&(C.policy_p50_ms>gpu.p50_ms*1.15||C.patchcore_p50_ms>npu.p50_ms*1.15)?'Stress test with both running flat out: they share memory bandwidth and CPU pre-processing, so both slow down. In the loop they take turns (inspect while the policy is idle), so each runs at its solo speed.':'Separate engines, so they barely slow each other down.'}` : '';
+
+  // provenance: which model and when, so nobody mistakes a stand-in number for the demo model's
+  $('polTag').textContent = P.length ? `${[...new Set(P.map(r=>NAME(r.model)))].join(' + ')} · FP16 vs INT8 (NNCF) · measured ${(E.meta||{}).time||'?'}` : 'FP16 vs INT8 weights (NNCF), per device';
 
   // policy table
   const maxms = Math.max(1, ...P.map(r=>r.p50_ms));

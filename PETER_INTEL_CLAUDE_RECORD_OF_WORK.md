@@ -391,3 +391,8 @@
 
 ## 2026-12-06 ~04:25 CET: Plan while the new pick model trains
 - New docs/PLAN_WHILE_PICK_TRAINS.md: Phase A no-arm Pi0.5 INT8/accuracy/bench/soak/step 9 (~75 min, +7), Phase B arm with --hand-pick (Pi0.5 place sync vs async+end-on-event, INT8 place, PatchCore breakdown; ~40 min, +4), Phase C cloud (PPP fix, dashboard/slides), Phase D when the pick model lands (check, runs, robustness, video, freeze ~12:30). Key point: same-architecture retrain = same latency/energy, so benchmark now with the current Pi0.5 pick.
+
+## 2026-12-06 ~04:35 CET: Plan v2 + runners
+- docs/PLAN_WHILE_PICK_TRAINS.md v2: measurement rules (conditions, p50/p99, idle-subtracted RAPL, model+time labels, repeat if >10 %, keep/drop rules fixed before runs), timeline to 14:00, phases A–D, failure table, demo + Q&A script.
+- New src/metrics/run_phase_a.sh (unattended Phase A: CONDITIONS.md, Pi0.5 bench FP16+INT8, soak, benchmark_app, compile cache, commit/push/message; QUICK=1 smoke run cleans up), collect_run.sh (copy an arm run + telemetry, prints stall_ms, late ticks, J/brick), live_devices.py (judge demo: PatchCore CPU/iGPU/NPU live ms/W/mJ). All tested in the cloud with stand-ins.
+- /efficiency policy panel now labels which model and when it was measured.
