@@ -415,3 +415,7 @@
 - 5 KPIs (policy step FP16 as deployed, inspection ms+mJ, J/brick, thermal headroom, inference share); removed throughput KPI, cost panel, separate PatchCore panel, 8-row VLA table, concurrent stress-test note, voice row, soak latency lines (×5 scaling).
 - New "Same model, each engine" bars (policy CPU/iGPU FP16/INT8; PatchCore mJ CPU/iGPU/NPU); sync vs async table shows arm wait + place time; soak chart = package °C vs critical line.
 - server.py: J/brick falls back to newest collect_run.sh SUMMARY.json (b3: 660 J, 183 Wh/1,000 bricks).
+
+## 2026-12-06 ~12:40 CET: Dashboard accuracy pass before judging (thread "Plan a rubric-optimized pitch")
+- Commit 8938999 (src/dashboard): shows only the current sort run (events + PatchCore decisions since the newest "sort_cycle started"), Isaac Sim view removed, HOMING/ESTOP no longer scramble the control-loop boxes, camera label = overhead + wrist inset (side D415 heat map during INSPECT), classifier/P(defect) fields (not in the loop) replaced by "view n of 4" and score type, "Sort accuracy" (no ground truth logged) replaced by pick success = placed / pick tries.
+- Checked with a fake old + current run under Playwright: old run hidden, no JS errors. Needs a dashboard server restart on the laptop.
