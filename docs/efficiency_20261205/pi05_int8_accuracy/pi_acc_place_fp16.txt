@@ -1,0 +1,23 @@
+2026-12-06 04:30:40.274 +01:00 | INFO     | physicalai.inference.model:__init__:136 - Loading policy from /home/intel/vla-models/pi05_place_2cam_v1/exports/openvino
+2026-12-06 04:30:40.275 +01:00 | INFO     | physicalai.inference.model:__init__:163 - Loaded manifest: policy=pi05, backend=openvino, device=GPU
+2026-12-06 04:30:40.275 +01:00 | INFO     | physicalai.inference.model:__init__:173 - Compiling openvino model on GPU...
+2026-12-06 04:30:59.104 +01:00 | INFO     | physicalai.inference.model:__init__:175 - Model compiled in 18.8s
+2026-12-06 04:30:59.181 +01:00 | INFO     | physicalai.inference.model:__init__:198 - Loaded 4 preprocessors, 1 postprocessors, 0 callbacks
+2026-12-06 04:30:59.181 +01:00 | INFO     | physicalai.inference.model:__init__:211 - InferenceModel ready (chunk_size=1, total 18.9s)
+load s 18.9
+                                    task_index
+task                                          
+place the brick on the green plate           0
+place the brick on the blue plate            1
+ep0 ' green plate' f0/133 360p 441ms  err/joint [3.8 8.5 8.  2.  0.1 1.5]  mean 4.0
+ep0 ' green plate' f0/133 720p 198ms  err/joint [1.5 6.6 5.2 2.3 0.1 2.3]  mean 3.0
+ep0 ' green plate' f44/133 360p 189ms  err/joint [0.3 4.2 4.3 2.1 0.2 4. ]  mean 2.5
+ep0 ' green plate' f44/133 720p 204ms  err/joint [0.8 4.6 4.4 1.7 0.2 7.1]  mean 3.1
+ep0 ' green plate' f88/133 360p 188ms  err/joint [0.3 2.2 2.6 1.6 0.1 2.1]  mean 1.5
+ep0 ' green plate' f88/133 720p 195ms  err/joint [0.4 1.3 2.8 0.4 0.  4.6]  mean 1.6
+ep30 ' green plate' f0/127 360p 197ms  err/joint [4.6 0.7 1.8 0.7 0.1 0.6]  mean 1.4
+ep30 ' green plate' f0/127 720p 198ms  err/joint [4.  1.9 2.5 0.9 0.1 0.8]  mean 1.7
+ep30 ' green plate' f42/127 360p 194ms  err/joint [1.1 1.  1.4 1.3 0.1 3.3]  mean 1.4
+ep30 ' green plate' f42/127 720p 205ms  err/joint [1.9 0.6 1.4 1.6 0.1 4.4]  mean 1.7
+ep30 ' green plate' f84/127 360p 196ms  err/joint [0.4 0.6 0.6 1.1 0.1 1.1]  mean 0.6
+ep30 ' green plate' f84/127 720p 200ms  err/joint [0.9 0.5 0.5 0.3 0.1 2.8]  mean 0.9

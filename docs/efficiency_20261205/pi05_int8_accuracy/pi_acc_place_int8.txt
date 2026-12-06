@@ -1,0 +1,23 @@
+2026-12-06 04:31:03.074 +01:00 | INFO     | physicalai.inference.model:__init__:136 - Loading policy from /home/intel/int8_variants/pi05_place/openvino_int8
+2026-12-06 04:31:03.075 +01:00 | INFO     | physicalai.inference.model:__init__:163 - Loaded manifest: policy=pi05, backend=openvino, device=GPU
+2026-12-06 04:31:03.075 +01:00 | INFO     | physicalai.inference.model:__init__:173 - Compiling openvino model on GPU...
+2026-12-06 04:31:21.191 +01:00 | INFO     | physicalai.inference.model:__init__:175 - Model compiled in 18.1s
+2026-12-06 04:31:21.269 +01:00 | INFO     | physicalai.inference.model:__init__:198 - Loaded 4 preprocessors, 1 postprocessors, 0 callbacks
+2026-12-06 04:31:21.269 +01:00 | INFO     | physicalai.inference.model:__init__:211 - InferenceModel ready (chunk_size=1, total 18.2s)
+load s 18.2
+                                    task_index
+task                                          
+place the brick on the green plate           0
+place the brick on the blue plate            1
+ep0 ' green plate' f0/133 360p 400ms  err/joint [2.8 9.3 8.8 2.  0.1 1.2]  mean 4.0
+ep0 ' green plate' f0/133 720p 146ms  err/joint [1.4 7.3 5.9 2.6 0.1 1.7]  mean 3.2
+ep0 ' green plate' f44/133 360p 145ms  err/joint [0.3 2.1 3.3 0.7 0.2 5.8]  mean 2.1
+ep0 ' green plate' f44/133 720p 147ms  err/joint [0.5 3.4 1.3 0.7 0.1 3.9]  mean 1.6
+ep0 ' green plate' f88/133 360p 147ms  err/joint [0.3 0.8 1.6 1.  0.  1.7]  mean 0.9
+ep0 ' green plate' f88/133 720p 149ms  err/joint [0.3 2.2 2.8 0.4 0.1 1.4]  mean 1.2
+ep30 ' green plate' f0/127 360p 152ms  err/joint [1.2 1.9 2.3 0.7 0.1 0.6]  mean 1.1
+ep30 ' green plate' f0/127 720p 151ms  err/joint [8.8 4.1 3.8 0.9 0.1 2.1]  mean 3.3
+ep30 ' green plate' f42/127 360p 150ms  err/joint [1.4 0.8 0.8 1.2 0.  3. ]  mean 1.2
+ep30 ' green plate' f42/127 720p 152ms  err/joint [1.3 0.9 1.3 1.9 0.1 1.7]  mean 1.2
+ep30 ' green plate' f84/127 360p 152ms  err/joint [0.3 0.4 0.8 0.5 0.1 1.4]  mean 0.6
+ep30 ' green plate' f84/127 720p 149ms  err/joint [0.5 0.5 0.3 0.3 0.  1.3]  mean 0.5
