@@ -26,7 +26,8 @@ Stop: Ctrl+C once, `touch src/vla/STOP` or `./sort --stop`: the gripper opens wh
 arm raises and glides slowly to the pick start pose ("home" in the messages), torque on. The same glide home ends a finished
 batch (without the drop). E-STOP: Ctrl+C twice, `touch src/vla/ESTOP` or `./sort --estop`: the arm freezes where it
 is (measured position commanded), torque on. Ctrl+C a third time quits at once. Both are checked every 30 Hz tick.
-Before: close Studio (it holds the arm and the cameras) and run src/vla/lock_cameras.sh (overhead + wrist).
+Before: close Studio (it holds the arm and the cameras). At start the loop raises the arm, glides to the pick start
+pose, runs src/vla/lock_cameras.sh there (overhead + wrist; the side D415 keeps the PatchCore lock) and waits 1 s, then begins (go_start).
 The side D415 gets the same lock as the PatchCore photos: data/camera_lock.json if it exists, else
 vision.collect_sweep.PICK_LOCK (the same rule collect_sweep.py uses).
 Logs: runs/sort/<time>/cycles.jsonl, heatmap per view (green = brick mask), full side frames in frames/
@@ -43,6 +44,7 @@ import argparse
 import json
 import os
 import signal
+import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -219,6 +221,25 @@ def go_home(arm: Arm, why: str, drop: bool = True) -> None:
     arm.hold(0.5)
     emit("state", "HOME", note=f"stopped: {why}")
     print("at home (torque on).", flush=True)
+
+
+def go_start(arm: Arm, lock: bool = True) -> None:
+    """Run start: raise, glide slowly to the pick START pose, lock the cameras there (lock_cameras.sh), let the wrist
+    camera's auto white balance settle on the table view, then the cycle begins. Stoppable like any move."""
+    print("\nmoving to the start pose before the first cycle ...", flush=True)
+    emit("state", "HOME", note="moving to the start pose")
+    arm.cmd = arm.state()
+    up = arm.cmd.copy()
+    up[LIFT] = max(-100.0, up[LIFT] - RAISE)
+    arm.glide(up, speed=SPEED / 2, min_s=1.0)
+    arm.glide(START, speed=SPEED / 2, min_s=3.0)
+    arm.hold(0.5)
+    if lock:
+        print("== locking cameras at the start pose (src/vla/lock_cameras.sh)", flush=True)
+        # overhead + wrist only: SideCamera() already gave the side D415 the PatchCore photo lock
+        subprocess.call(["bash", str(HERE / "lock_cameras.sh")], env={**os.environ, "SKIP_INSPECT": "1"})
+    arm.hold(1.0)   # wrist white balance stays auto: let it settle on the table, not on whatever it saw before
+    print("at the start pose: starting the cycle.", flush=True)
 
 
 def freeze(arm: Arm, why: str) -> None:
@@ -548,6 +569,8 @@ def main() -> None:
     ap.add_argument("--detector", choices=["mvp", "v5"], default="mvp",
                     help="defect detector: mvp (default: vision.toml PatchCore, the frozen MVP) or v5 "
                          "(models/patchcore_v5_tight_grey, vision/detector_v5.py, per-view thresholds)")
+    ap.add_argument("--no-camera-lock", action="store_true",
+                    help="don't run lock_cameras.sh at the start pose (./sort --real -- --no-camera-lock)")
     ap.add_argument("--dry-run", action="store_true", help="print the settings and check the files, no hardware")
     a = ap.parse_args()
 
@@ -616,6 +639,7 @@ def main() -> None:
     try:
         arm = Arm(robot)
         try:
+            go_start(arm, lock=not a.no_camera_lock)
             while a.bricks == 0 or n < a.bricks:
                 n += 1
                 print(f"\n=== brick {n} ===", flush=True)

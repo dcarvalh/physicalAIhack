@@ -53,7 +53,7 @@ MANAGE THE LISTS
                       The files are in git: commit the change if it should stay for everyone.
   Add a model: copy a section in config/models/<part>.toml and give it a new [name].
 
-RUN OPTIONS (passed to src/vla/sort_master.py, which runs the checks, locks the cameras, then starts)
+RUN OPTIONS (passed to src/vla/sort_master.py: checks, then the arm glides to the start pose, locks the cameras, starts)
   --real              really move the arm (default: dry run)
   --bricks N          brick cycles, then home (default 0 = forever; a failed pick counts as a cycle)
   --views N           wrist angles to inspect (default 4)

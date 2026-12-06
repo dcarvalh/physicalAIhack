@@ -6,7 +6,8 @@
 
 It re-runs itself with Studio's venv Python (physicalai, lerobot, openvino). Run it from the main checkout
 (~/physicalAIhack): models/ and data/ are not in git. A failed check stops it before anything is opened.
---real also locks the cameras (src/vla/lock_cameras.sh) and then starts the arm right away (no "go" prompt).
+--real then starts the arm right away (no "go" prompt): the loop first glides to the pick start pose and locks the
+cameras there (src/vla/lock_cameras.sh), so the lock never happens with the wrist camera facing elsewhere.
 Stop: Ctrl+C once or `touch src/vla/STOP`: the brick drops where the arm is, the arm glides to the pick start pose.
 E-STOP: Ctrl+C twice or `touch src/vla/ESTOP`: the arm freezes where it is (torque on). Ctrl+C 3x quits at once.
 Everything after `--` goes to sort_cycle.py unchanged, e.g. `-- --place-timeout 30`.
@@ -226,8 +227,6 @@ def main() -> None:
         print("Dry run done. Nothing was opened or moved. Real run: add --real.", flush=True)
         return
 
-    print("\n== locking cameras (src/vla/lock_cameras.sh)", flush=True)
-    subprocess.call(["bash", str(HERE / "lock_cameras.sh")])
     if not a.no_dashboard:
         start_dashboard()
     plan = "hand-fed brick" if a.hand_pick else "pick model"

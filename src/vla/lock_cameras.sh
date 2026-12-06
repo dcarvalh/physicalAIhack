@@ -21,6 +21,9 @@ INSPECT=$(color_node usb-Intel_R__RealSense_TM__Depth_Camera_415_Intel_R__RealSe
 WRIST=$(color_node usb-Sonix_Technology_Co.__Ltd._USB2.0_CAM1_USB2.0_CAM1)
 
 for n in OVERHEAD INSPECT WRIST; do [ -n "${!n}" ] || echo "WARNING: $n camera not found"; done
+# SKIP_INSPECT=1: leave the side (inspection) D415 alone. sort_cycle sets it itself (the PatchCore photo lock) and
+# runs this script afterwards at the start pose, so it must not overwrite that.
+[ -n "${SKIP_INSPECT:-}" ] && INSPECT="" && echo "side (inspection) camera skipped (SKIP_INSPECT)"
 
 if [ "${1:-}" = "--auto" ]; then
   for d in $OVERHEAD $INSPECT $WRIST; do set_ctl "$d" auto_exposure=3 white_balance_automatic=1; done
