@@ -378,3 +378,8 @@
 - 8 slide PNGs (2×): /mnt/project-files/pitch/efficiency/ (full page, KPIs, chain, SmolVLA, PatchCore, soak, placement, time budget).
 - Overnight on main: pi0.5 full loop 3/3, cycles 42–44 s, chunks 230–240 ms sync (use --async-lead 9 if it becomes the demo policy); new PatchCore v5 research (11/11 defects, 2/20 good rejected, not in loop).
 - Pending: J per brick (real run telemetry), async/end-on-event A/B, robustness, backup video.
+
+## 2026-12-06 ~04:15 CET: Pi0.5 as the main policy (Peter)
+- Peter: demo will mainly use Pi0.5. All efficiency numbers so far are SmolVLA. Pi0.5: 6.1 GB FP16, ~185 ms/chunk solo, 230–240 ms in the loop (sync), run via sort_master `-- --pick-model ~/vla-models/pi05_pick_2cam_v1/... --place-model ...`.
+- f93facd: bench_models names rows by family from the manifest (pi05_/smolvla_); dashboard reads runs/sort*/ (Pi0.5 runs live in runs/sort_pi05/, were invisible before).
+- Sent to the laptop: INT8 Pi0.5 via the NNCF hook, INT8 accuracy, bench + soak for Pi0.5 (RESULTS_PI05.md/SOAK_PI05.md), real runs with --async-chunks --async-lead 9 + --end-on-event, telemetry copied.
