@@ -44,12 +44,14 @@ Added at the robot-laptop human's request, 5 Dec 2026.
 
 | Phase | What | How |
 |---|---|---|
-| PRESENT | pick a brick | SmolVLA pick model `8a4d0568…`, task "pick up a brick" (or `--hand-pick`: a human hands the brick in) |
+| PRESENT | pick a brick | Pi0.5 pick `pi05_v3_int8` (iGPU), task "pick up a brick" (or `--pick hand`: a human hands the brick in) |
 | FREEZE | lift it to the inspection pose | script |
-| INSPECT | turn the wrist, photo per view from the side D415 | PatchCore (good bricks only), worst view decides |
+| INSPECT | turn the wrist to 4 rolls, photo per view from the side D415 | PatchCore v5 `patchcore_v5` (good bricks only; NPU backbone + CPU search), per-view thresholds, worst view decides |
 | UNROTATE | settle on the place start pose, from below | script |
-| PLACE | put it on the plate | SmolVLA place model `cee317ce…`, task "place the brick on the green plate" / "... blue plate" |
+| PLACE | put it on the plate | Pi0.5 place `pi05_v1_int8` (iGPU), task "place the brick on the green plate" / "... blue plate" |
 | RETURN | back to the start pose | script |
+
+Fast loop by default: the next action chunk is computed while the arm moves (`--async-chunks --async-lead 9`, arm wait 0 ms) and pick/place end on lift/release (`--end-on-event`); `./sort --sync` turns both off. ~34 s per brick. Models, results and efficiency: `README.md`.
 
 **Run it with the master script**, from the main checkout on the robot laptop. It checks the Python env, the models, PatchCore, the crop box, the arm and the cameras (nothing held by Studio), then starts `sort_cycle.py`:
 
@@ -63,14 +65,14 @@ python3 src/vla/sort_master.py --real --bricks 3    # real, full cycle with the 
 
 ```bash
 ./sort --list                                        # models per part, * = default, MISSING if the folder is gone
-./sort --pick pi05_v3 --place pi05_v1 --detector patchcore_v5   # dry run with these models
+./sort --pick pi05_v3 --place pi05_v1 --detector mvp          # dry run with these models
 ./sort --real --bricks 3                             # real run with the defaults (starts at once)
 ./sort --real --mvp                                  # the frozen MVP setup (smolvla_v1 / smolvla_v1 / patchcore_v1)
-./sort --set-default pick pi05_v3                    # change a part's default (edits its toml)
+./sort --set-default pick pi05_v3_int8               # change a part's default (edits its toml)
 ./sort --real --bricks 3 -- --end-on-event           # options after -- go to sort_cycle.py
 ```
 
-Rules: the arm moves only with `--real`; it starts right after the checks pass (no `go` prompt since 6 Dec, Peter's call): it first raises, glides to the pick start pose, locks the cameras there (`lock_cameras.sh`), waits 1 s, then begins the cycle. `./sort --real` loops forever (it keeps trying to pick) unless `--bricks N` (= stop after N bricks PLACED; every pick attempt is a try, logged per try in `cycles.jsonl` with the judge's status and gripper reading, and every pick/place tick's joints go to `<run>/ticks/t<try>_pick.csv`; `python3 src/vla/pick_jitter.py runs/sort/<run>` reports the jitter after each lift). Pick timeout 30 s. **Stop:** Ctrl+C once, `./sort --stop` or `touch src/vla/STOP`: the gripper opens where the arm is (a held brick drops there), the arm raises and glides slowly to the pick start pose (not the folded home: the wrist camera would face the ceiling and the next camera lock would be wrong), torque on (a finished batch also glides home, without the drop). **E-STOP:** Ctrl+C twice, `./sort --estop` or `touch src/vla/ESTOP`: the arm freezes where it is, torque on. Ctrl+C 3x quits at once. Nothing responds: unplug the follower's power. Live view: `--real` starts `src/dashboard/server.py --live` (nice 10, left running) and opens http://localhost:8765; the loop streams the overhead camera with the wrist inset at 4 fps from its own thread (no measurable lag: 30 Hz loop p99 33.5 ms with and without), heatmaps during INSPECT. `--no-dashboard` / `-- --live-cam none` turn it off. Plan and status page: https://claude.ai/artifact/EwiEoJZmpY2aDD7ZwajE3E. How each model was run and checked on the arm: `docs/PLACE_RUN_HANDOFF.md`. Never run a model through a Studio session without the wrong-arm check (`docs/STUDIO_BUGS.md` #1).
+Rules: the arm moves only with `--real`; it starts right after the checks pass (no `go` prompt since 6 Dec, Peter's call): it first raises, glides to the pick start pose, locks the cameras there (`lock_cameras.sh`), waits 1 s, then begins the cycle. `./sort --real` loops forever (it keeps trying to pick) unless `--bricks N` (= stop after N bricks PLACED; every pick attempt is a try, logged per try in `cycles.jsonl` with the judge's status and gripper reading, and every pick/place tick's joints go to `<run>/ticks/t<try>_pick.csv`; `python3 src/vla/pick_jitter.py runs/sort/<run>` reports the jitter after each lift). Pick timeout 30 s. **Stop:** Ctrl+C once, `./sort --stop` or `touch src/vla/STOP`: the gripper opens where the arm is (a held brick drops there), the arm raises and glides slowly to the pick start pose (not the folded home: the wrist camera would face the ceiling and the next camera lock would be wrong), torque on (a finished batch also glides home, without the drop). **E-STOP:** Ctrl+C twice, `./sort --estop` or `touch src/vla/ESTOP`: the arm freezes where it is, torque on. Ctrl+C 3x quits at once. Nothing responds: unplug the follower's power. Live view: `--real` starts `src/dashboard/server.py --live` (nice 10, left running) and opens http://localhost:8765; the loop streams the overhead camera with the wrist inset at 15 fps from its own thread (no measurable lag: 30 Hz loop p99 33.5 ms with and without), heatmaps during INSPECT. `--no-dashboard` / `-- --live-cam none` turn it off. Plan and status page: https://claude.ai/artifact/EwiEoJZmpY2aDD7ZwajE3E. How each model was run and checked on the arm: `docs/PLACE_RUN_HANDOFF.md`. Never run a model through a Studio session without the wrong-arm check (`docs/STUDIO_BUGS.md` #1).
 
 ## SO-101 SAGE capture
 
