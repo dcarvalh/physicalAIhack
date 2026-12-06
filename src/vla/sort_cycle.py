@@ -647,7 +647,8 @@ def main() -> None:
     print(f"inspect: {a.views} view(s) at wrist_roll {rolls}, crop {CROP_BOX}, PatchCore {pc} on "
           f"{vcfg['models']['device']}, classifier {vcfg['models'].get('classifier') or 'off'}")
     if a.detector == "v5":
-        print(f"detector: v5 per-view (models/patchcore_v5_tight_grey, 330 px crop on the brick, {a.detector_device}); "
+        print(f"detector: v5 per-view (models/patchcore_v5_tight_grey, 330 px crop on the brick, "
+              f"{vcfg['models']['device']} backbone + CPU FP32 search, all-CPU if that fails); "
               "the PatchCore line above is the MVP default, not used in this run")
     print(f"dashboard live camera: {a.live_cam}" + ("" if a.live_cam == "none" else " (+ inset), 4 fps"))
     print(f"tasks: pick {'(by hand)' if a.hand_pick else repr(a.pick_task)}; place {TASK_PLACE_GREEN!r} / "
@@ -668,7 +669,8 @@ def main() -> None:
 
     if a.detector == "v5":
         from vision.detector_v5 import V5Inspector
-        inspector = V5Inspector(device=a.detector_device)
+        inspector = V5Inspector(device=vcfg["models"]["device"])
+        print(f"detector v5 loaded on {inspector.inner.devices['patchcore']}", flush=True)
     else:
         inspector = Inspector(vcfg)
     place = Policy(a.place_model, a.policy_device, place_cams)
