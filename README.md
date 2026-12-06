@@ -39,7 +39,7 @@ rejected 2/20 good bricks. Marks hidden under the gripper fingers are not seen.
 ## Results and efficiency (robot laptop, 6 Dec 2026)
 
 Each column is one 3-brick arm run with real picks. Energy is the whole package for the whole run (start-up and
-homing included), divided by the number of bricks.
+homing included), divided by the number of bricks. The dashboard counts only between brick events (~300 J for 12:50).
 
 | | MVP (5 Dec 20:01, tag `mvp-v1`) | Pi0.5, sync loop (6 Dec 06:39) | Now (6 Dec 12:50) |
 |---|---|---|---|
