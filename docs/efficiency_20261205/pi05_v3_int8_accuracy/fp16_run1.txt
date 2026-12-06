@@ -1,0 +1,58 @@
+2026-12-06 12:41:34.674 +01:00 | INFO     | physicalai.inference.model:__init__:136 - Loading policy from /home/intel/vla-models/pi05_pick_2cam_v2/exports/openvino
+2026-12-06 12:41:34.674 +01:00 | INFO     | physicalai.inference.model:__init__:163 - Loaded manifest: policy=pi05, backend=openvino, device=GPU
+2026-12-06 12:41:34.674 +01:00 | INFO     | physicalai.inference.model:__init__:173 - Compiling openvino model on GPU...
+2026-12-06 12:41:52.222 +01:00 | INFO     | physicalai.inference.model:__init__:175 - Model compiled in 17.5s
+2026-12-06 12:41:52.300 +01:00 | INFO     | physicalai.inference.model:__init__:198 - Loaded 4 preprocessors, 1 postprocessors, 0 callbacks
+2026-12-06 12:41:52.300 +01:00 | INFO     | physicalai.inference.model:__init__:211 - InferenceModel ready (chunk_size=1, total 17.6s)
+load s 17.6
+                 task_index
+task                       
+pick up a brick           0
+ep0 'k up a brick' f0/125 360p 428ms  err/joint [0.5 2.6 1.9 2.  1.1 0.3]  mean 1.4
+ep0 'k up a brick' f0/125 720p 177ms  err/joint [0.4 1.3 2.  3.4 2.  0.8]  mean 1.6
+ep0 'k up a brick' f41/125 360p 176ms  err/joint [0.5 0.5 1.2 1.2 0.7 0.7]  mean 0.8
+ep0 'k up a brick' f41/125 720p 180ms  err/joint [0.6 0.5 0.9 1.1 0.7 0.7]  mean 0.7
+ep0 'k up a brick' f83/125 360p 181ms  err/joint [0.5 0.6 0.7 0.3 0.7 0.2]  mean 0.5
+ep0 'k up a brick' f83/125 720p 179ms  err/joint [0.6 0.3 1.7 0.3 0.5 0.3]  mean 0.6
+ep15 'k up a brick' f0/176 360p 206ms  err/joint [0.9 1.1 1.6 2.1 0.3 1.4]  mean 1.2
+ep15 'k up a brick' f0/176 720p 180ms  err/joint [0.8 1.5 1.9 2.3 0.6 0.8]  mean 1.3
+ep15 'k up a brick' f58/176 360p 178ms  err/joint [0.2 0.6 1.  1.1 0.4 1.2]  mean 0.7
+ep15 'k up a brick' f58/176 720p 180ms  err/joint [0.2 0.5 0.8 0.5 0.3 0.8]  mean 0.5
+ep15 'k up a brick' f117/176 360p 177ms  err/joint [0.5 0.6 0.8 0.9 0.4 0.3]  mean 0.6
+ep15 'k up a brick' f117/176 720p 181ms  err/joint [0.6 0.6 0.5 1.1 0.4 0.3]  mean 0.5
+ep30 'k up a brick' f0/162 360p 189ms  err/joint [1.  3.8 2.5 2.3 0.5 1.9]  mean 2.0
+ep30 'k up a brick' f0/162 720p 178ms  err/joint [0.9 3.2 2.4 1.3 1.  1.7]  mean 1.7
+ep30 'k up a brick' f54/162 360p 178ms  err/joint [0.4 0.8 1.2 0.4 0.2 1.2]  mean 0.7
+ep30 'k up a brick' f54/162 720p 179ms  err/joint [0.4 0.5 1.2 0.4 0.2 0.8]  mean 0.6
+ep30 'k up a brick' f108/162 360p 178ms  err/joint [0.6 1.2 0.9 0.4 0.3 0.2]  mean 0.6
+ep30 'k up a brick' f108/162 720p 181ms  err/joint [0.7 0.7 0.8 0.4 0.4 0.2]  mean 0.5
+ep45 'k up a brick' f0/238 360p 203ms  err/joint [1.1 1.4 1.2 1.8 1.  0.2]  mean 1.1
+ep45 'k up a brick' f0/238 720p 179ms  err/joint [1.3 0.5 1.3 2.6 0.7 0.4]  mean 1.1
+ep45 'k up a brick' f79/238 360p 175ms  err/joint [0.9 1.4 2.  1.6 0.4 1.5]  mean 1.3
+ep45 'k up a brick' f79/238 720p 178ms  err/joint [1.  1.9 2.2 1.9 0.8 0.8]  mean 1.4
+ep45 'k up a brick' f158/238 360p 180ms  err/joint [0.3 1.2 1.3 1.1 0.3 0.4]  mean 0.8
+ep45 'k up a brick' f158/238 720p 179ms  err/joint [0.4 0.6 1.1 1.6 0.3 0.4]  mean 0.7
+ep55 'k up a brick' f0/232 360p 203ms  err/joint [2.1 3.  1.6 0.4 0.4 1.1]  mean 1.4
+ep55 'k up a brick' f0/232 720p 180ms  err/joint [1.4 2.5 2.  1.1 0.6 1. ]  mean 1.4
+ep55 'k up a brick' f77/232 360p 177ms  err/joint [0.3 1.9 3.8 0.9 0.6 1.9]  mean 1.5
+ep55 'k up a brick' f77/232 720p 178ms  err/joint [0.7 1.3 3.5 0.7 1.2 2. ]  mean 1.6
+ep55 'k up a brick' f154/232 360p 178ms  err/joint [0.4 1.2 1.2 1.7 0.4 0.5]  mean 0.9
+ep55 'k up a brick' f154/232 720p 181ms  err/joint [0.2 1.9 2.3 0.9 0.3 0.5]  mean 1.0
+ep70 'k up a brick' f0/279 360p 204ms  err/joint [0.7 1.  2.4 2.8 1.3 0.2]  mean 1.4
+ep70 'k up a brick' f0/279 720p 179ms  err/joint [0.6 1.1 2.3 2.  1.4 0.3]  mean 1.3
+ep70 'k up a brick' f93/279 360p 178ms  err/joint [0.3 0.5 0.8 0.9 0.5 0.7]  mean 0.6
+ep70 'k up a brick' f93/279 720p 180ms  err/joint [0.4 0.4 0.5 0.9 0.3 1.1]  mean 0.6
+ep70 'k up a brick' f186/279 360p 177ms  err/joint [1.1 0.4 1.5 0.9 0.9 0.3]  mean 0.8
+ep70 'k up a brick' f186/279 720p 179ms  err/joint [0.7 0.4 1.1 0.6 1.1 0.4]  mean 0.7
+ep85 'k up a brick' f0/261 360p 202ms  err/joint [0.8 3.  0.7 1.4 1.6 0.5]  mean 1.3
+ep85 'k up a brick' f0/261 720p 179ms  err/joint [1.3 1.  0.7 1.2 1.5 0.8]  mean 1.1
+ep85 'k up a brick' f87/261 360p 177ms  err/joint [0.4 0.6 0.4 0.6 0.3 0.6]  mean 0.5
+ep85 'k up a brick' f87/261 720p 177ms  err/joint [0.2 0.7 0.3 0.6 0.4 0.8]  mean 0.5
+ep85 'k up a brick' f174/261 360p 175ms  err/joint [0.5 0.6 1.  0.8 0.6 0.2]  mean 0.6
+ep85 'k up a brick' f174/261 720p 182ms  err/joint [0.4 0.7 1.2 1.5 0.4 0.6]  mean 0.8
+ep100 'k up a brick' f0/221 360p 201ms  err/joint [2.3 3.2 1.4 1.2 1.1 0.8]  mean 1.7
+ep100 'k up a brick' f0/221 720p 176ms  err/joint [1.9 4.3 2.  1.5 1.4 1.1]  mean 2.0
+ep100 'k up a brick' f73/221 360p 174ms  err/joint [0.7 0.7 1.1 0.7 0.5 0.4]  mean 0.7
+ep100 'k up a brick' f73/221 720p 184ms  err/joint [0.5 0.5 0.9 0.7 0.5 0.8]  mean 0.6
+ep100 'k up a brick' f147/221 360p 186ms  err/joint [0.3 0.6 2.1 1.  0.4 0.8]  mean 0.9
+ep100 'k up a brick' f147/221 720p 184ms  err/joint [0.6 0.5 0.9 1.2 0.3 0.4]  mean 0.7
