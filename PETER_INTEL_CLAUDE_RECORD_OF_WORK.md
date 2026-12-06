@@ -383,3 +383,8 @@
 - Peter: demo will mainly use Pi0.5. All efficiency numbers so far are SmolVLA. Pi0.5: 6.1 GB FP16, ~185 ms/chunk solo, 230–240 ms in the loop (sync), run via sort_master `-- --pick-model ~/vla-models/pi05_pick_2cam_v1/... --place-model ...`.
 - f93facd: bench_models names rows by family from the manifest (pi05_/smolvla_); dashboard reads runs/sort*/ (Pi0.5 runs live in runs/sort_pi05/, were invisible before).
 - Sent to the laptop: INT8 Pi0.5 via the NNCF hook, INT8 accuracy, bench + soak for Pi0.5 (RESULTS_PI05.md/SOAK_PI05.md), real runs with --async-chunks --async-lead 9 + --end-on-event, telemetry copied.
+
+## 2026-12-06 ~04:25 CET: OpenVINO extras for the Intel-integration score
+- New src/metrics/ov_benchmark_app.py: runs OpenVINO's own benchmark_app (latency hint, static shape, f32 on GPU for PatchCore) per device, parses median/avg/min/max (us → ms), writes JSON + markdown with the exact commands. Tested on CPU with a stand-in IR.
+- bench_models `--only compile`: policy IR compile on the iGPU cold vs from CACHE_DIR (start-up cost; Pi0.5 ~8 s today). Tested on CPU.
+- TODO_LAPTOP_EFFICIENCY step 9: run both + paste PatchCore in-loop latency breakdown (62 vs 29 ms).

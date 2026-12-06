@@ -11,6 +11,7 @@ Parts (--only, comma list; default policy,patchcore,concurrent):
   policy      VLA pick + place exports (SmolVLA by default; Pi0.5 with --pick-model/--place-model) (FP16, plus any INT8 variant Studio made) on CPU and GPU (iGPU):
               ms per 50-action chunk, net mJ per chunk, load time, model size. Inputs as sort_cycle feeds them:
               raw 1280x720 uint8 frames for each camera, 6 joint values, the task text.
+  compile     start-up: each policy IR compiled on the iGPU cold, then from OpenVINO's model cache (CACHE_DIR).
   patchcore   models/patchcore (vision.toml) on CPU, GPU (f32 hint) and NPU: ms and net mJ per view.
   concurrent  policy on the iGPU and PatchCore on the NPU at the same time (the loop's device split): do they
               slow each other down?
@@ -281,6 +282,39 @@ def bench_patchcore(a, rapl, idle_w) -> list[dict]:
     return rows
 
 
+# ------------------------------------------------------------------------------------------------ compile cache
+def bench_compile(a, rapl, idle_w) -> list[dict]:
+    """Start-up cost: compile each policy IR on the iGPU cold, then again with OpenVINO's model cache (CACHE_DIR)."""
+    import tempfile
+    import openvino as ov
+    rows = []
+    for name, mid in (("pick", PICK_ID), ("place", PLACE_ID)):
+        given = getattr(a, f"{name}_model")
+        export = Path(given).expanduser() if given else MODELS / mid / "exports/openvino"
+        xmls = sorted(export.glob("*.xml"), key=lambda p: p.with_suffix(".bin").stat().st_size if p.with_suffix(".bin").exists() else 0)
+        if not xmls:
+            print(f"compile: no IR in {export}; skipped", flush=True)
+            continue
+        xml = xmls[-1]   # the network (biggest .bin), not a tokenizer
+        for dev in a.compile_devices.split(","):
+            row = {"part": "compile", "model": f"{policy_family(export)}_{name}", "device": dev, "xml": xml.name,
+                   "size_mb": round(xml.with_suffix(".bin").stat().st_size / 1e6, 1) if xml.with_suffix(".bin").exists() else None}
+            try:
+                core = ov.Core()
+                t = time.perf_counter(); core.compile_model(core.read_model(str(xml)), dev); row["cold_s"] = round(time.perf_counter() - t, 2)
+                with tempfile.TemporaryDirectory() as cache:
+                    c1 = ov.Core(); c1.set_property({"CACHE_DIR": cache})
+                    t = time.perf_counter(); c1.compile_model(str(xml), dev); row["first_with_cache_s"] = round(time.perf_counter() - t, 2)
+                    c2 = ov.Core(); c2.set_property({"CACHE_DIR": cache})
+                    t = time.perf_counter(); c2.compile_model(str(xml), dev); row["cached_s"] = round(time.perf_counter() - t, 2)
+                row["speedup"] = round(row["cold_s"] / max(row["cached_s"], 1e-3), 1)
+            except Exception as e:  # noqa: BLE001
+                row["error"] = str(e).splitlines()[0][:200] if str(e) else type(e).__name__
+            print(json.dumps(row), flush=True)
+            rows.append(row)
+    return rows
+
+
 # ------------------------------------------------------------------------------------------------ concurrent + soak
 def bench_concurrent(a, rapl, idle_w) -> list[dict]:
     """Policy on GPU and PatchCore on NPU in two threads for --concurrent-s seconds (OpenVINO releases the GIL)."""
@@ -385,6 +419,14 @@ def markdown(rows: list[dict], meta: dict) -> str:
                          f"{fmt(r['net_mj_per_inf'])} | {fmt(r['watts'])} | {r['size_mb']} | {r['load_s']} |")
         L += ["", "Before OpenVINO (5 Dec morning, PyTorch on XPU via run_policy.py): ~1000–2000 ms per chunk "
               "(docs/SORT_PLAN.md).", ""]
+    cc = [r for r in rows if r["part"] == "compile"]
+    if cc:
+        L += ["## Start-up: compile cold vs with the OpenVINO model cache (CACHE_DIR)", "",
+              "| Model | Device | IR MB | Cold s | Cached s | Faster |", "|---|---|---|---|---|---|"]
+        for r in cc:
+            L.append(f"| {r['model']} | {r['device']} | {fmt(r.get('size_mb'))} | " + (f"error: {r['error'][:60]} | | |" if "error" in r
+                     else f"{r['cold_s']} | {r['cached_s']} | {r['speedup']}× |"))
+        L.append("")
     pc = [r for r in rows if r["part"] == "patchcore"]
     if pc:
         L += ["## PatchCore inspection, one view (1×3×256×256)", "",
@@ -429,6 +471,7 @@ def main():
     ap.add_argument("--patchcore-devices", default="CPU,GPU,NPU")
     ap.add_argument("--loop-policy-device", default="GPU", help="policy device for concurrent + soak (as the loop)")
     ap.add_argument("--loop-patchcore-device", default="NPU", help="PatchCore device for concurrent + soak")
+    ap.add_argument("--compile-devices", default="GPU", help="devices for --only compile (cold vs cached compile)")
     ap.add_argument("--n-policy", type=int, default=30)
     ap.add_argument("--n-patchcore", type=int, default=200)
     ap.add_argument("--idle-s", type=float, default=20)
@@ -454,7 +497,7 @@ def main():
     meta = {"time": time.strftime("%Y-%m-%d %H:%M"), "cpu": cpu, "openvino": ov_ver, "devices": devs,
             "idle_w": None if idle_w is None else round(idle_w, 2), "kernel": platform.release()}
 
-    parts = {"policy": bench_policies, "patchcore": bench_patchcore, "concurrent": bench_concurrent, "soak": bench_soak}
+    parts = {"compile": bench_compile, "policy": bench_policies, "patchcore": bench_patchcore, "concurrent": bench_concurrent, "soak": bench_soak}
     rows = []
     for p in a.only.split(","):
         try:
@@ -473,7 +516,7 @@ def main():
     print(f"wrote runs/bench/models-{stamp}.json" + (f" and bench-{stamp}.json" if pc else ""), flush=True)
     if a.md:
         a.md.parent.mkdir(parents=True, exist_ok=True)
-        a.md.write_text(markdown([r for r in rows if "part" in r and (r["part"] in ("policy", "patchcore") or "error" not in r)], meta))
+        a.md.write_text(markdown([r for r in rows if "part" in r and (r["part"] in ("policy", "patchcore", "compile") or "error" not in r)], meta))
         print(f"wrote {a.md}", flush=True)
 
 

@@ -12,6 +12,7 @@ sudo chmod a+r /sys/class/powercap/intel-rapl:*/energy_uj     # once per boot
 |---|---|---|
 | `telemetry.py` | 1 Hz CSV: package/psys W, cumulative J, package °C, NPU and iGPU busy %, iGPU MHz, throttle count. `sort_master --real` starts it. | `runs/telemetry-*.csv` (dashboard: power, °C, J per brick) |
 | `bench.py` | any one IR on CPU/GPU/NPU: p50/p99 ms, compile time, net mJ per inference | `runs/bench/bench-*.json` |
+| `ov_benchmark_app.py` | OpenVINO's own `benchmark_app` on PatchCore (default) or any `--model path[:shape]`, per device | `runs/bench/benchmark_app-*.json`, markdown with the exact commands |
 | `bench_models.py` | **our real models**: SmolVLA pick + place (FP16, INT8 if present) on CPU/iGPU, PatchCore on CPU/GPU/NPU, policy-on-iGPU + PatchCore-on-NPU at the same time, optional thermal soak | `runs/bench/models-*.json`, `runs/bench/bench-*.json` (PatchCore rows, for the dashboard), a markdown table |
 
 Run on the robot laptop with the arm idle and Studio closed (Studio's backend uses the iGPU):

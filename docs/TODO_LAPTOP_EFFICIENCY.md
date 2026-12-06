@@ -122,4 +122,20 @@ Judges score "robustness to shifted objects and clutter" and will likely move br
 another object (a spare brick, a cable) nearby, using `sort_master.py --real --bricks 1`. Note per brick in
 NOTES.md: position, picked y/n, retries, correct plate y/n, cycle_s. 4/6 or better is a fair live-demo claim.
 
+## 9. OpenVINO extras for the Intel-integration score (no arm, ~15 min, laptop idle)
+
+```bash
+# Intel's own tool, per device (judges recognise these numbers); writes the exact commands into the doc
+PYTHONPATH=src $PY -m metrics.ov_benchmark_app --md docs/efficiency_20261205/BENCHMARK_APP.md
+# start-up: policy IR compile cold vs from the OpenVINO model cache, Pi0.5 and SmolVLA
+PYTHONPATH=src $PY -m metrics.bench_models --only compile --pick-model ~/vla-models/pi05_pick_2cam_v1/exports/openvino \
+  --place-model ~/vla-models/pi05_place_2cam_v1/exports/openvino --md docs/efficiency_20261205/COMPILE_PI05.md
+PYTHONPATH=src $PY -m metrics.bench_models --only compile --md docs/efficiency_20261205/COMPILE_SMOLVLA.md
+# why PatchCore is ~62 ms per view in the loop but 29 ms alone: paste this into NOTES.md
+tail -8 runs/inspect/decisions.jsonl | python3 -c "import sys,json;[print(json.loads(l).get('latency_ms'), json.loads(l).get('device')) for l in sys.stdin]"
+```
+
+If the new v5 detector (`research/new_detector`) becomes the inspector, also run
+`ov_benchmark_app --model models/patchcore_v5_tight_grey/model.xml:1,3,256,256` (check its input size first).
+
 If anything errors, paste the error into NOTES.md, push, and tell Peter; don't debug for more than 10 minutes.
