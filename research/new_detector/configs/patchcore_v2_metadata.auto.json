@@ -1,0 +1,29 @@
+{
+  "threshold": 0.9614681005477905,
+  "uncertain_band": 0.0,
+  "input_size": 256,
+  "device_calibrated": "CPU",
+  "n_good": 80,
+  "n_marked": 2,
+  "good_scores": [
+    0.169195756316185,
+    1.3958789110183716
+  ],
+  "marked_scores": [
+    0.5000003576278687,
+    0.9614681005477905
+  ],
+  "note": "overlapping scores, best balanced accuracy 0.681",
+  "brick_threshold": 0.4692157506942749,
+  "brick_uncertain_band": 0.0,
+  "brick_note": "overlapping scores, best balanced accuracy 0.694",
+  "brick_good_scores": [
+    0.36587750911712646,
+    0.7115463614463806
+  ],
+  "brick_marked_scores": [
+    0.4692157506942749,
+    0.4757233262062073
+  ],
+  "no_brick_found": 0
+}

@@ -1,0 +1,21 @@
+{
+ "crop": "330 px box centred on the brick (brick_mask on the [470,75,440,440] crop), resized to 256, outside brick_mask(grow_px=8) grey 128",
+ "score": "per view: mean of top 1% anomaly-map values inside brick_mask minus their median; per brick: max over the 4 views",
+ "threshold": 0.24,
+ "chosen": "2026-12-05 on 14 held-out good (0.09-0.26) and 6 defect bricks (0.263-0.638): 6/6 caught, 1/14 good rejected",
+ "per_view_thresholds": {
+  "-97": 0.277,
+  "-33": 0.183,
+  "+32": 0.25,
+  "+97": 0.237
+ },
+ "per_view_note": "2026-12-06: 0.24 x (good p90 at that angle / good p90 all angles), exact-angle good photos only; offline 11/11 defects, 2/20 good rejected. Pick the threshold of the nearest angle by wrist roll.",
+ "status": "candidate for the full pipeline (not wired into sort_cycle); MVP stays the default",
+ "results_20261206": {
+  "offline_31_bricks": "per-view: 11/11 visible defects caught, 2/20 good rejected (leave-one-out); MVP 7/11 caught, 0/20 rejected",
+  "live_tests": "orange visible marks caught 1.46x (MVP missed 0.85x); red tiny edge mark missed 0.90x (MVP 0.54x); marks fully under the fingers missed by every model",
+  "what_did_not_help": "clean outline (lost edge marks), MVP+v5 average, dark/black/speck layers, geometry augmentation (stopped), arm camera at inspect pose (brick cut off, blurry)",
+  "next": "re-grip step for marks under the fingers"
+ },
+ "tools": "tools/: v4crop.py (crop), score_pv.py (score latest round: python score_pv.py <dir>/marked|good), perview2.py (thresholds), final_compare.py, heat_round2.py"
+}

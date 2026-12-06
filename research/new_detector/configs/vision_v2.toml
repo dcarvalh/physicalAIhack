@@ -1,0 +1,42 @@
+# Detector v2 config (copy of MVP src/vision/vision.toml with the lines below changed). MVP untouched.
+# Settings for src/vision. Copy to vision.local.toml (gitignored) for station-specific values,
+# or point VISION_CONFIG at another file. Paths are relative to the repo root.
+
+[crop]
+# World point where the arm holds the brick. Keep in sync with inspection_xyz in classic/station.toml.
+inspection_xyz = [0.25, -0.015, 0.084]
+# Half width of the square crop around that point, in metres (brick is 32 mm; leave margin for grasp jitter).
+half_size_m = 0.030
+# Fixed pixel box [x, y, w, h] instead of projecting inspection_xyz. Empty = project.
+box = [470, 75, 440, 440]
+# Network input size (square). PatchCore and the classifier both use it.
+size = 256
+
+[models]
+patchcore = "/home/intel/physicalAIhack/models/patchcore_v2"   # NEW detector v2 (MVP untouched)
+classifier = ""                      # v2: PatchCore only
+device = "CPU"                      # offline scoring; NPU for runtime later
+
+[decision]
+# Which PatchCore score decides:
+#   "brick": highest anomaly-map value inside the brick (saturated-colour hull, vision.inspector.brick_mask).
+#            Ignores the gripper and the wall, where the map lit up on every good brick in the 5 Dec loop runs.
+#   "image": Anomalib's whole-crop score (also the fallback when no brick is found in the crop).
+score = "brick"
+# Brick-score threshold. 5 Dec (models/patchcore, crop [470,75,440,440]): held-out good max 0.556,
+# marked brick with the mark in view 0.714..1.22 (5 of 12 views) -> midpoint 0.635. calibrate writes it to metadata.
+brick_threshold = 0.80                # v2: see models/patchcore_v2/metadata.json
+brick_uncertain_band = 0.0
+# Whole-crop ("image") threshold. Read from models/patchcore/metadata.json when present; these are fallbacks.
+threshold = 0.5
+uncertain_band = 0.05               # |score - threshold| < band -> uncertain
+min_confidence = 0.8                # classifier top probability needed
+min_margin = 0.2                    # ... and lead over the runner-up
+defect_classes = ["defect"]         # classifier labels that mean defective (e.g. ["circle", "cross"])
+good_class = "good"
+uncertain_route = "bad"             # the classic sorter has no re-inspect loop yet: unsure -> bad (safe default)
+frames = 1                          # inspection frames averaged (the hook gets one; set >1 when a loop passes more)
+
+[log]
+dir = ""
+save_heatmaps = true
