@@ -238,6 +238,12 @@ class Live:
         if not bricks and decisions:  # no sort loop events yet: count verdicts instead
             bricks = [{"t": 0, "brick": d.get("brick"), "verdict": d.get("route"), "truth": None} for d in decisions]
         ins = decisions[-1] if decisions else None
+        views = []
+        if ins and str(ins.get("brick", "")).count("v"):
+            pre = str(ins["brick"]).rsplit("v", 1)[0]           # b005v02 -> b005: every view of the current brick
+            views = [{"v": str(d.get("brick")), "o": d.get("outcome"), "s": d.get("score")}
+                     for d in decisions if str(d.get("brick", "")).rsplit("v", 1)[0] == pre]
+            views = list({v["v"]: v for v in views}.values())   # a retried brick: keep the newest score per view
         if ins:
             lat = ins.get("latency_ms") or {}
             ins = {**ins, "image_url": f"/runs/inspect/{ins['image']}" if ins.get("image") else None,
@@ -251,6 +257,7 @@ class Live:
                       "note": cur.get("note", ""),
                       "recent": [(s["state"], s["t"]) for s in states[-40:]]},
             "inspection": ins,
+            "views": views,
             "scores": [{"s": d.get("score"), "o": d.get("outcome"), "th": d.get("threshold")} for d in decisions[-40:]],
             "defects": [{"brick": d.get("brick"), "score": d.get("score"), "time": d.get("time"),
                          "ms": (d.get("latency_ms") or {}).get("patchcore"), "device": (d.get("device") or {}).get("patchcore"),

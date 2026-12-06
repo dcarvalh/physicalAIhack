@@ -191,6 +191,21 @@ footer{display:flex;gap:16px;align-items:center;color:var(--ink3);font-size:12px
 footer .stackline{display:flex;gap:14px}
 @media (max-width:1400px){.kpis{grid-template-columns:repeat(3,1fr)}.grid{grid-template-columns:1fr 1fr}.bottomrow{grid-template-columns:1fr 1fr}}
 @media (max-width:900px){.grid,.bottomrow,.insp{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}}
+
+.heat:has(img[style*="block"]){background:#fff}
+.heat img{position:absolute}
+.heat{height:auto;aspect-ratio:1/1;min-height:0;align-self:start}
+.log{max-height:96px}
+/* projector readability + view chips (6 Dec) */
+.vchips{display:flex;gap:6px;margin-top:6px}
+.vc{flex:1;display:flex;flex-direction:column;align-items:center;padding:6px 2px;border-radius:4px;border:1px solid var(--line2);font-size:13px;color:var(--ink2);background:#fff}
+.vc b{font-size:20px;line-height:1.1}.vc i{font-style:normal;font-family:var(--mono);font-size:12px;color:var(--ink3)}
+.vc.good{border-color:var(--good);color:var(--good)}.vc.bad{border-color:var(--bad);color:#fff;background:var(--bad)}.vc.bad i{color:#fff}
+.vc.uncertain{border-color:#e09100;color:#e09100}.vc.todo{color:var(--ink3)}
+.kpi .lab{font-size:14.5px}.kpi .sub{font-size:14px}.ph .tag{font-size:13.5px}.ph h2{font-size:17px}
+.fact .k,.fn .k,.meter .row{font-size:14px}.st .nm{font-size:15px}.st .ds{font-size:13.5px}
+.verdict .big{font-size:34px}.verdict .why{font-size:14px}.plate .pl{font-size:14px}.log{font-size:13px}
+.heat .lbl{font-size:13px}.cam .now small{font-size:14px}.dh{font-size:15px}
 </style>
 </head>
 <body>
@@ -215,7 +230,7 @@ footer .stackline{display:flex;gap:14px}
     <div class="kpi"><div class="lab">Cycle time</div><div class="val" id="kCycle">–</div><div class="sub" id="kCycleSub">&nbsp;</div></div>
     <div class="kpi"><div class="lab">Inspection latency</div><div class="val" id="kLat">–</div><div class="sub" id="kLatSub">&nbsp;</div></div>
     <div class="kpi"><div class="lab">Energy per brick</div><div class="val" id="kEnergy">–</div><div class="sub" id="kEnergySub">&nbsp;</div></div>
-    <div class="kpi"><div class="lab">Retries and re-inspections</div><div class="val" id="kRec">0</div><div class="sub" id="kRecSub">&nbsp;</div></div>
+    <div class="kpi"><div class="lab">Defects caught</div><div class="val" id="kRec">0</div><div class="sub" id="kRecSub">&nbsp;</div></div>
   </section>
 
   <section class="grid">
@@ -245,13 +260,12 @@ footer .stackline{display:flex;gap:14px}
           </div>
           <div class="facts">
             <div class="fact"><div class="k">PatchCore</div><div class="v" id="fPc">–</div></div>
-            <div class="fact"><div class="k">View</div><div class="v" id="fCls">–</div></div>
-            <div class="fact"><div class="k">Score type</div><div class="v" id="fProb">–</div></div>
+            <div class="fact" style="grid-column:1/-1"><div class="k">This brick, 4 wrist angles (any defect view → blue plate)</div><div class="vchips" id="fViews">–</div></div>
             <div class="fact"><div class="k">Engine</div><div class="v" id="fDev">–</div></div>
           </div>
         </div>
       </div>
-      <div class="flow" id="flow"></div>
+      <div class="flow" id="flow" style="display:none"></div>
     </div>
 
     <div class="panel">
@@ -432,9 +446,10 @@ function renderInspection(s){
   $('mFill').style.background = `var(--${ins.outcome==='good'?'good':ins.outcome==='bad'?'bad':'warn'})`;
   const L = ins.latency_ms||{};
   $('fPc').innerHTML = `${fmt(L.patchcore,1)}<small>ms</small>`;
-  const vm = String(ins.brick||'').match(/v(\d+)$/); $('fCls').textContent = vm ? `${+vm[1]+1} of 4` : '–';
+  const V = s.views||[];
+  $('fViews').innerHTML = [0,1,2,3].map(i=>{ const v=V[i]; const o=v?v.o:'todo';
+    return `<span class="vc ${o}"><b>${v?(o==='bad'?'✗':o==='good'?'✓':'?'):'·'}</b>view ${i+1}${v&&v.s!=null?`<i>${(+v.s).toFixed(2)}</i>`:''}</span>`; }).join('');
   const p = ins.probabilities||{}; const pd = p.defect ?? Object.entries(p).filter(([k])=>k!=='good').reduce((a,[,x])=>a+x,0);
-  $('fProb').textContent = {brick:'brick only', v5:'tight crop'}[ins.kind] || ins.kind || 'whole crop';
   const dev = (ins.device||{}).patchcore || '–';
   $('fDev').innerHTML = `<span class="eng ${dev}">${dev==='GPU'?'iGPU':dev}</span>`;
   $('hdrDev').textContent = dev==='GPU'?'iGPU':dev;
@@ -498,9 +513,9 @@ function renderKPIs(s){
   $('kEnergy').innerHTML = e!=null ? `${e.toFixed(0)}<small>J</small>` : '–';
   const row = s.devices && s.devices.table && dev ? s.devices.table[dev] : null;
   $('kEnergySub').innerHTML = e!=null ? `Run average, whole laptop chip incl. idle; inspection <em>${row&&row.mj!=null?fmt(row.mj,0)+' mJ':'–'}</em>` : 'Needs telemetry.py running';
-  const rt = B.reduce((a,b)=>a+(b.retries||0),0), ri = B.reduce((a,b)=>a+(b.reinspections||0),0);
-  $('kRec').textContent = rt+ri;
-  $('kRecSub').innerHTML = `<em>${rt}</em> grasp retries, <em>${ri}</em> re-inspections`;
+  const nb = B.filter(b=>b.verdict==='bad').length;
+  $('kRec').textContent = nb;
+  $('kRecSub').innerHTML = B.length ? `sent to the blue plate, of <em>${B.length}</em> bricks` : 'No bricks yet';
 }
 
 /* ---------- devices ---------- */
@@ -586,7 +601,7 @@ function renderTelemetry(s){
   $('tN').innerHTML = t.npu_pct!=null ? `${fmt(t.npu_pct,0)}<small>%</small>` : '–';
   $('tG').innerHTML = t.gpu_pct!=null ? `${fmt(t.gpu_pct,0)}<small>%</small>` : '–';
   lineChart($('spark'), (t.history||[]).slice(-120), {n:120, min:0, max:20, unit:'W', xl:'60 s', empty:'Start telemetry.py to see live package power'});
-  $('pwTag').textContent = t.throttles ? `RAPL, ${t.throttles} throttle events this run` : 'RAPL, last 60 s, no throttling this run';
+  $('pwTag').textContent = t.throttles ? `RAPL · ${t.throttles} throttle events this run` : 'RAPL · no throttling this run';
 }
 function renderPlates(s){
   const B = s.bricks||[];
