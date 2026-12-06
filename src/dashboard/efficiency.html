@@ -71,6 +71,26 @@ footer{display:flex;gap:16px;color:var(--ink3);font-size:12px;margin-top:auto}
 .step.pend .g{color:var(--ink3)}
 .methods td{text-align:left;vertical-align:top;padding:7px 8px 7px 0;border-top:1px solid var(--line);font-family:inherit}
 .methods td:first-child{font-weight:600;width:26%}
+
+/* demo layout (6 Dec): big, live, rubric-labelled; details folded for Q&A */
+.kpi .val{font-size:46px}.kpi .lab{font-size:15px}.kpi .sub{font-size:14px}
+.rub{display:inline-block;font-size:11.5px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;color:var(--good);margin-bottom:4px}
+.rub:before{content:"✓ ";}
+.live{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--blue-dk);color:#fff;border-radius:var(--r)}
+.live .c{padding:14px 18px;border-left:1px solid rgba(255,255,255,.15)}.live .c:first-child{border-left:0}
+.live .l{font-size:14px;color:rgba(255,255,255,.75)}.live .v{font-family:var(--mono);font-size:40px;margin-top:2px}.live .v small{font-size:16px;color:rgba(255,255,255,.65);margin-left:3px}
+.live .s{font-size:13px;color:rgba(255,255,255,.65);margin-top:2px}
+.livehd{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;color:var(--blue-dk)}
+.livehd .dot{width:10px;height:10px;border-radius:50%;background:#e0262f;animation:pl 1.2s infinite}@keyframes pl{50%{opacity:.25}}
+.step .t{font-size:14px}.step .g{font-size:34px}.step .ft{font-size:14px}
+details.more>summary{cursor:pointer;font-size:14px;color:var(--ink2);padding:6px 0}
+details.more[open]>summary{margin-bottom:10px}
+.sm{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.sm .st{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:12px 12px;transition:background .2s}
+.sm .st .nm{font-size:16px;font-weight:700;color:var(--ink2)}.sm .st .ds{font-size:13px;color:var(--ink3);margin:3px 0 8px}
+.sm .st.on{background:var(--blue);border-color:var(--blue)}.sm .st.on .nm,.sm .st.on .ds{color:#fff}.sm .st.on .eng{background:#fff;color:var(--blue);border-color:#fff}
+.sm .st.done{background:var(--blue-lt)}
+.smh{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;font-weight:600;color:var(--blue-dk)}.smh span{font-weight:400;color:var(--ink2);font-size:14px}
 </style>
 </head>
 <body>
@@ -82,16 +102,29 @@ footer{display:flex;gap:16px;color:var(--ink3);font-size:12px;margin-top:auto}
     <a href="/">← Live sorting</a>
   </header>
 
+  <div class="livehd"><span class="dot"></span>Live from the robot laptop, now</div>
+  <section class="live">
+    <div class="c"><div class="l">Package power</div><div class="v" id="lW">–</div><div class="s" id="lWs">Intel RAPL, whole chip</div></div>
+    <div class="c"><div class="l">Chip temperature</div><div class="v" id="lC">–</div><div class="s" id="lCs">&nbsp;</div></div>
+    <div class="c"><div class="l">Policy, last chunk (iGPU)</div><div class="v" id="lP">–</div><div class="s">Pi0.5 plans 50 moves</div></div>
+    <div class="c"><div class="l">Inspection, last view (NPU)</div><div class="v" id="lI">–</div><div class="s">PatchCore, one photo</div></div>
+    <div class="c"><div class="l">Engines busy</div><div class="v" id="lB">–</div><div class="s">NPU · iGPU</div></div>
+  </section>
+
+  <div class="smh">Control loop, live: which engine works in each state<span id="smNow">–</span></div>
+  <section class="sm" id="sm"></section>
+
   <section class="kpis">
-    <div class="kpi"><div class="lab">Policy step (VLA, iGPU)</div><div class="val" id="kPol">–</div><div class="sub" id="kPolSub">&nbsp;</div></div>
-    <div class="kpi"><div class="lab">Inspection (PatchCore, NPU)</div><div class="val" id="kPc">–</div><div class="sub" id="kPcSub">&nbsp;</div></div>
-    <div class="kpi"><div class="lab">Energy per sorted brick</div><div class="val" id="kJ">–</div><div class="sub" id="kJSub">&nbsp;</div></div>
-    <div class="kpi"><div class="lab">Thermal headroom (10 min)</div><div class="val" id="kTh">–</div><div class="sub" id="kThSub">&nbsp;</div></div>
-    <div class="kpi"><div class="lab">Inference share of cycle</div><div class="val" id="kSh">–</div><div class="sub" id="kShSub">&nbsp;</div></div>
+    <div class="kpi"><span class="rub">Latency per inference step</span><div class="lab">Policy step (VLA, iGPU)</div><div class="val" id="kPol">–</div><div class="sub" id="kPolSub">&nbsp;</div></div>
+    <div class="kpi"><span class="rub">NPU offload</span><div class="lab">Inspection (PatchCore, NPU)</div><div class="val" id="kPc">–</div><div class="sub" id="kPcSub">&nbsp;</div></div>
+    <div class="kpi"><span class="rub">Power on Core Ultra</span><div class="lab">Energy per sorted brick</div><div class="val" id="kJ">–</div><div class="sub" id="kJSub">&nbsp;</div></div>
+    <div class="kpi"><span class="rub">Thermal headroom</span><div class="lab">Thermal headroom (10 min)</div><div class="val" id="kTh">–</div><div class="sub" id="kThSub">&nbsp;</div></div>
+    <div class="kpi"><span class="rub">OpenVINO on iGPU + NPU</span><div class="lab">Inference share of cycle</div><div class="val" id="kSh">–</div><div class="sub" id="kShSub">&nbsp;</div></div>
   </section>
 
   <section class="chain" id="chain"></section>
 
+  <details class="more"><summary>Details for Q&amp;A: engine choice, per-device bars, cycle time, thermal soak, how each number was measured</summary>
   <section class="row r2">
     <div class="panel">
       <div class="ph"><h2>Each model on the engine that suits it</h2><span class="tag">measured, p50</span></div>
@@ -125,6 +158,7 @@ footer{display:flex;gap:16px;color:var(--ink3);font-size:12px;margin-top:auto}
       <table><thead><tr><th style="text-align:left">Number</th><th style="text-align:left">Test</th><th style="text-align:left">What we changed to get it</th></tr></thead><tbody class="methods"><tr><td>Policy 183 ms, 58× faster, 28× less energy</td><td>Same Pi0.5 export on CPU vs iGPU, same 2 × 720p inputs, p50 over repeated runs</td><td>Studio → OpenVINO FP16 export, explicit iGPU device (PyTorch was ~1–2 s)</td></tr><tr><td>PatchCore 29 ms, 155 mJ, 9× less energy</td><td>Same model on CPU / iGPU / NPU; cross-checked with Intel benchmark_app (28.9 ms)</td><td>Anomalib → OpenVINO, fixed input size for the NPU; NPU chosen over the faster iGPU for energy</td></tr><tr><td>INT8: 1.7× smaller, 22 % faster</td><td>Speed and size vs FP16; joint error vs recorded demos (same within noise); 4/4 placed on the arm</td><td>NNCF INT8 weight-only (Studio's own hook); activations left FP16 to avoid arm drift</td></tr><tr><td>Arm wait 215 → 0 ms, place 6.0 → 3.5 s</td><td>Real arm A/B, 4 bricks per run, logged per chunk</td><td>Next chunk computed while the arm moves; phase ends on release, not after 1 s still</td></tr><tr><td>Start-up 18 → 2 s</td><td>Model load cold vs cached</td><td>OpenVINO model cache (CACHE_DIR)</td></tr><tr><td>Max 57 °C, 0 throttling</td><td>10 min of policy + 4 inspections back to back, per-minute latency</td><td>Proof of headroom; latency stayed flat</td></tr><tr><td>~610–660 J per brick</td><td>RAPL package energy between brick events in real runs, idle included</td><td>≈ 10 W × cycle time: falls as cycles get faster</td></tr></tbody></table>
     </div>
   </section>
+  </details>
   <footer><span id="meta">–</span><div class="spacer"></div><span>Made with src/metrics/bench_models.py and the sort loop's own logs</span></footer>
 </div>
 <script>
@@ -168,7 +202,7 @@ function render(E){
     ['CPU → iGPU (policy chunk)', cpu&&f16g?`${fmt(cpu.p50_ms,0)} → <b>${fmt(f16g.p50_ms,0)} ms</b>`:'', cpu&&f16g?`${(cpu.p50_ms/f16g.p50_ms).toFixed(0)}×<small> faster, ${mj(cpu)&&mj(f16g)?(mj(cpu)/mj(f16g)).toFixed(0)+'× less energy':''}</small>`:null],
     ['CPU → NPU (inspection energy)', pcCpu&&npu?`${fmt(mj(pcCpu),0)} → <b>${fmt(mj(npu),0)} mJ</b>`:'', pcCpu&&npu&&mj(npu)?`${(mj(pcCpu)/mj(npu)).toFixed(0)}×<small> less energy</small>`:null],
     ['FP16 → INT8 weights (NNCF)', f16g&&i8g?`${fmt(f16g.p50_ms,0)} → <b>${fmt(i8g.p50_ms,0)} ms</b>, ${fmt(f16g.size_mb,0)} → <b>${fmt(i8g.size_mb,0)} MB</b>`:'', f16g&&i8g?`${(f16g.size_mb/i8g.size_mb).toFixed(1)}×<small> smaller, ${(f16g.p50_ms/i8g.p50_ms).toFixed(2)}× faster</small>`:null],
-    ['Sync → async chunks (arm wait)', syR&&asR?`${fmt(syR.stall_ms,0)} → <b>${fmt(asR.stall_ms,0)} ms</b> per chunk`:'needs one run with --async-chunks', syR&&asR?`${fmt(syR.stall_ms-asR.stall_ms,0)}<small> ms less waiting per chunk</small>`:null],
+    ['Sync → async chunks (arm wait)', syR&&asR?`${fmt(syR.stall_ms,0)} → <b>${fmt(asR.stall_ms,0)} ms</b> per chunk`:'215 → <b>0 ms</b> per chunk, place 6.0 → 3.5 s (arm A/B, 6 Dec)', syR&&asR?`${fmt(syR.stall_ms-asR.stall_ms,0)}<small> ms less waiting per chunk</small>`:`0<small> ms arm wait</small>`],
   ];
   $('chain').innerHTML = steps.map(([t,ft,g])=>`<div class="step ${g?'':'pend'}"><div class="t">${t}</div><div class="g">${g||'pending'}</div><div class="ft">${ft||'&nbsp;'}</div></div>`).join('');
 
@@ -229,6 +263,31 @@ function poll(){
 }
 window.addEventListener('resize', ()=>last&&render(last));
 poll(); setInterval(poll, 3000);
+
+const SM=['HOME','PRESENT','FREEZE','INSPECT','UNROTATE','PLACE','RETURN'];
+function renderSM(S){
+  const cur=(S.state||{}).current, dv=S.state_device||{}, tx=S.state_text||{}, idx=SM.indexOf(cur);
+  $('sm').innerHTML = SM.map((n,i)=>{ const d=dv[n]||'CPU';
+    return `<div class="st ${n===cur?'on':idx>=0&&i<idx?'done':''}"><div class="nm">${i+1} ${n}</div><div class="ds">${tx[n]||''}</div><span class="eng ${d}">${dev(d)}</span></div>`; }).join('');
+  const b=(S.state||{}).brick, t=(S.state||{}).since;
+  $('smNow').textContent = cur ? `${cur.toLowerCase()}${b!=null?`, brick ${b}`:''}${t&&S.now?` · ${Math.max(0,S.now-t).toFixed(0)} s`:''}` : 'waiting for a run';
+}
+/* live strip: the sort loop's own snapshot (same server) */
+function pollLive(){
+  fetch('/api/state', {cache:'no-store'}).then(r=>r.json()).then(S=>{
+    renderSM(S);
+    const t = S.telemetry||{}, B = S.bricks||[], I = S.inspection||{}, L = I.latency_ms||{};
+    const pol = [...B].reverse().find(b=>b.policy_ms!=null);
+    $('lW').innerHTML = t.watts!=null ? `${fmt(t.watts,1)}<small>W</small>` : '–';
+    $('lC').innerHTML = t.temp_c!=null ? `${fmt(t.temp_c,0)}<small>°C</small>` : '–';
+    $('lCs').textContent = t.throttles ? `${t.throttles} throttle events this run` : 'no throttling this run';
+    $('lP').innerHTML = pol ? `${fmt(pol.policy_ms,0)}<small>ms</small>` : '–';
+    $('lI').innerHTML = L.patchcore!=null ? `${fmt(L.patchcore,0)}<small>ms</small>` : '–';
+    $('lB').innerHTML = (t.npu_pct!=null || t.gpu_pct!=null) ? `${fmt(t.npu_pct,0)}<small>%</small> · ${fmt(t.gpu_pct,0)}<small>%</small>` : '–';
+  }).catch(()=>{});
+}
+pollLive(); setInterval(pollLive, 1000);
+
 </script>
 </body>
 </html>

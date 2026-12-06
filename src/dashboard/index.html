@@ -152,7 +152,8 @@ footer .chip{color:var(--ink3);font-size:12px}
 .st.on.err{background:var(--bad)}
 .smnote{margin-top:8px;font-size:12.5px;color:var(--warn);min-height:16px}
 
-.bottomrow{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,1.05fr) minmax(0,.9fr);gap:14px}
+.bottomrow{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px}
+.bottomrow>div:first-child{display:none}
 table.dev{width:100%;border-collapse:collapse;font-size:13px}
 table.dev th{font-size:12px;color:var(--ink3);font-weight:500;text-align:right;padding:0 6px 8px}
 table.dev th:first-child{text-align:left;padding-left:0}
@@ -221,7 +222,7 @@ footer .stackline{display:flex;gap:14px}
     <div class="stack" title="Engine per workload">
       <span class="chip">Policy <b>iGPU</b></span><span class="chip">PatchCore <b id="hdrDev">NPU</b></span><span class="chip">Control loop <b>CPU</b></span>
     </div>
-    <a href="/efficiency" style="color:#fff;font-size:13px;text-decoration:underline;text-underline-offset:3px">Efficiency →</a>
+    <a href="/efficiency" style="color:#fff;font-size:16px;font-weight:600;text-decoration:underline;text-underline-offset:3px">Efficiency →</a>
     <span class="clock" id="clock">--:--:--</span>
   </header>
 
@@ -277,6 +278,7 @@ footer .stackline{display:flex;gap:14px}
     </div>
 
     <div class="bottomrow">
+      <div style="display:none">
       <div class="panel">
         <div class="ph"><h2>Inference by device</h2><span class="tag">ms and mJ per inference</span></div>
         <div class="dsub">PatchCore, one inspection view</div>
@@ -295,6 +297,7 @@ footer .stackline{display:flex;gap:14px}
           <div class="fact"><div class="k">iGPU busy</div><div class="v" id="tG">–</div></div>
         </div>
         <div class="spark" id="spark"></div>
+      </div>
       </div>
       <div class="panel">
         <div class="ph"><h2>Anomaly scores</h2><span class="tag">Last 40 inspections</span></div>
