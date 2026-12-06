@@ -550,7 +550,9 @@ def cycle(arm, side, inspector, pick, place, args, t: int, n: int, out: Path, lo
     back[ROLL] = PLACE_START[ROLL]
     arm.glide(back)
     target = PLACE_START.copy()
-    target[GRIP] = GRIP_HOLD
+    # never open wider than the brick is held: GRIP_HOLD (17.2) is the 2x2-flat width from the place demos, and
+    # setting it opened the fingers on thin / side-held bricks (8-12) so they fell here (run 1206-1127 try 4)
+    target[GRIP] = min(GRIP_HOLD, hold_cmd[GRIP])
     rec["place_start_error"] = round(arm.settle(target), 2)
 
     emit("state", "PLACE", brick=n)
