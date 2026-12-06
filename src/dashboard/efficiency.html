@@ -95,32 +95,6 @@ details.more[open]>summary{margin-bottom:10px}
 .ba:before{content:"▲ how we got here";position:absolute;top:-9px;left:10px;font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;color:#bfe3c8;background:var(--blue-dk);padding:0 5px}
 .ba .ft{font-family:var(--mono);font-size:17px;color:#fff}.ba .ft s{color:rgba(255,255,255,.55);text-decoration-thickness:1px}.ba .ft b{color:#9ff0b4;font-weight:600}
 .ba .x{font-size:13px;color:#9ff0b4;font-weight:600;margin-top:2px}.ba .how{font-size:12.5px;color:rgba(255,255,255,.75);margin-top:3px;line-height:1.35}
-/* animated state machine (6 Dec) */
-.smwrap{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:6px 8px 2px}
-#smsvg{width:100%;height:auto;display:block;font-family:var(--font)}
-#smsvg .nd rect.box{fill:#fff;stroke:var(--line2);stroke-width:2;transition:fill .35s,stroke .35s}
-#smsvg .nd text{transition:fill .35s}
-#smsvg .nd .nm{font-size:21px;font-weight:700;fill:var(--ink2)}
-#smsvg .nd .ds{font-size:14px;fill:var(--ink3)}
-#smsvg .nd .sn{font-size:12.5px;fill:var(--ink3)}
-#smsvg .nd.done rect.box{fill:var(--blue-lt);stroke:#b9d3ec}
-#smsvg .nd.on rect.box{fill:var(--blue);stroke:var(--blue);animation:glow 1.4s ease-in-out infinite}
-#smsvg .nd.on .nm,#smsvg .nd.on .ds,#smsvg .nd.on .sn{fill:#fff}
-#smsvg .nd .tm{font-family:var(--mono);font-size:15px;fill:#fff;opacity:0}#smsvg .nd.on .tm{opacity:.9}
-@keyframes glow{0%,100%{filter:drop-shadow(0 0 0 rgba(0,104,181,0))}50%{filter:drop-shadow(0 0 12px rgba(0,104,181,.75))}}
-#smsvg .ed{fill:none;stroke:var(--line2);stroke-width:2.5;transition:stroke .3s}
-#smsvg .ed.hot{stroke:var(--blue);stroke-dasharray:9 7;animation:flow .6s linear infinite}
-@keyframes flow{to{stroke-dashoffset:-16}}
-#smsvg .lb{font-size:13px;fill:var(--ink2)}#smsvg .lb.hot{fill:var(--blue);font-weight:700}
-#smsvg #tok{transition:transform .8s cubic-bezier(.5,0,.2,1)}
-#smsvg #tok circle.c{fill:#ffb81c;stroke:#fff;stroke-width:3}
-#smsvg #tok circle.r{fill:none;stroke:#ffb81c;stroke-width:2;animation:ring 1.4s ease-out infinite;transform-origin:0 0;transform-box:fill-box}
-@keyframes ring{0%{r:9;opacity:1}100%{r:30;opacity:0}}
-#smsvg .vw{stroke:#fff;stroke-width:1.5;fill:rgba(255,255,255,.25);transition:fill .3s}
-#smsvg .nd:not(.on) .vw{stroke:var(--line2);fill:#eef1f5}
-#smsvg .vw.good{fill:var(--good)}#smsvg .vw.bad{fill:var(--bad)}
-#smsvg .pl{stroke:var(--line2);stroke-width:2;fill:#fff;transition:fill .3s}#smsvg .pl.g.lit{fill:#2fb36b;stroke:#16834a}#smsvg .pl.b.lit{fill:#1e6fd9;stroke:#0b4fa8}
-#smsvg .ctl{font-size:15px;font-weight:700}
 </style>
 </head>
 <body>
@@ -146,8 +120,8 @@ details.more[open]>summary{margin-bottom:10px}
       <div class="ba"><div class="ft">place <s>6.0</s> → <b>3.5 s</b></div><div class="x">arm wait 215 → 0 ms per chunk</div><div class="how">Next chunk computed while the arm moves; model cache: start-up 18 → 2 s</div></div></div>
   </section>
 
-  <div class="smh">Control loop, live: the cameras and gripper decide each next state<span id="smNow">–</span></div>
-  <section class="smwrap"><svg id="smsvg" viewBox="0 0 1600 285"></svg></section>
+  <div class="smh">Control loop, live: which engine works in each state<span id="smNow">–</span></div>
+  <section class="sm" id="sm"></section>
 
   <section class="kpis">
     <div class="kpi"><span class="rub">Latency per inference step</span><div class="lab">Policy step (VLA, iGPU)</div><div class="val" id="kPol">–</div><div class="sub" id="kPolSub">&nbsp;</div></div>
@@ -299,61 +273,12 @@ window.addEventListener('resize', ()=>last&&render(last));
 poll(); setInterval(poll, 3000);
 
 const SM=['HOME','PRESENT','FREEZE','INSPECT','UNROTATE','PLACE','RETURN'];
-const SMD={HOME:['Start pose','cameras locked'],PRESENT:['Pi0.5 picks a brick','until gripper holds it'],FREEZE:['Lift to the camera','scripted pose'],
-  INSPECT:['4 wrist rolls','side camera, worst view'],UNROTATE:['Undo the roll','settle from below'],PLACE:['Pi0.5 places it','until it lets go'],RETURN:['Back to start','log the brick']};
-const SMX = i => 30 + i*224, SMY = 70, NW = 196, NH = 128;
-const ENGC = {CPU:'var(--cpu)', GPU:'var(--gpu)', NPU:'var(--npu)'};
-let smBuilt=false, smPrev=null;
-function buildSM(dv){
-  const g=[]; const cx=i=>SMX(i)+NW/2;
-  // forward edges
-  for(let i=0;i<6;i++) g.push(`<path class="ed" id="e${i+1}" d="M${SMX(i)+NW} ${SMY+NH/2} L${SMX(i+1)-6} ${SMY+NH/2}" marker-end="url(#ar)"/>`);
-  // retry loop over PRESENT, verdict fork INSPECT -> PLACE plates, next brick loop RETURN -> PRESENT
-  g.push(`<path class="ed" id="eRetry" d="M${cx(1)+40} ${SMY} C${cx(1)+60} ${SMY-58}, ${cx(1)-60} ${SMY-58}, ${cx(1)-40} ${SMY-4}" marker-end="url(#ar)"/>`);
-  g.push(`<text class="lb" id="lRetry" x="${cx(1)}" y="${SMY-48}" text-anchor="middle">no grasp → try again</text>`);
-  g.push(`<path class="ed" id="eNext" d="M${cx(6)} ${SMY+NH} C${cx(6)} ${SMY+NH+80}, ${cx(1)} ${SMY+NH+80}, ${cx(1)} ${SMY+NH+6}" marker-end="url(#ar)"/>`);
-  g.push(`<text class="lb" id="lNext" x="${(cx(1)+cx(6))/2}" y="${SMY+NH+56}" text-anchor="middle">next brick</text>`);
-  g.push(`<path class="ed" id="eFork" d="M${cx(3)} ${SMY} C${cx(3)} ${SMY-50}, ${cx(5)} ${SMY-50}, ${cx(5)} ${SMY-6}" marker-end="url(#ar)"/>`);
-  g.push(`<text class="lb" id="lFork" x="${(cx(3)+cx(5))/2}" y="${SMY-42}" text-anchor="middle">verdict picks the plate</text>`);
-  SM.forEach((n,i)=>{ const x=SMX(i), d=dv[n]||'CPU', [a,b]=SMD[n];
-    g.push(`<g class="nd" id="n${n}"><rect class="box" x="${x}" y="${SMY}" width="${NW}" height="${NH}" rx="10"/>
-      <text class="nm" x="${x+14}" y="${SMY+30}">${n}</text><text class="tm" id="tm${n}" x="${x+NW-12}" y="${SMY+29}" text-anchor="end"></text>
-      <text class="ds" x="${x+14}" y="${SMY+54}">${a}</text><text class="sn" x="${x+14}" y="${SMY+73}">${b}</text>
-      <rect x="${x+14}" y="${SMY+NH-34}" width="52" height="22" rx="4" fill="${ENGC[d]}"/><text x="${x+40}" y="${SMY+NH-18}" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">${dev(d)}</text>
-      ${n==='INSPECT'?[0,1,2,3].map(k=>`<circle class="vw" id="vw${k}" cx="${x+92+k*26}" cy="${SMY+NH-23}" r="9"/>`).join(''):''}
-      ${n==='PLACE'?`<rect class="pl g" id="plG" x="${x+82}" y="${SMY+NH-34}" width="46" height="22" rx="4"/><text x="${x+105}" y="${SMY+NH-18}" font-size="12" text-anchor="middle" fill="var(--ink2)">good</text>
-                     <rect class="pl b" id="plB" x="${x+134}" y="${SMY+NH-34}" width="46" height="22" rx="4"/><text x="${x+157}" y="${SMY+NH-18}" font-size="12" text-anchor="middle" fill="var(--ink2)">defect</text>`:''}
-    </g>`); });
-  g.push(`<g id="tok" style="transform:translate(${SMX(0)+NW/2}px,${SMY+NH+16}px)"><circle class="r" r="9"/><circle class="c" r="9"/></g>`);
-  g.push(`<text class="ctl" id="smCtl" x="1580" y="24" text-anchor="end"></text>`);
-  $('smsvg').innerHTML = `<defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#9aa7b8"/></marker></defs>`+g.join('');
-  smBuilt=true;
-}
 function renderSM(S){
-  const st=S.state||{}, cur=st.current, idx=SM.indexOf(cur), dv=S.state_device||{};
-  if(!smBuilt) buildSM(dv);
-  SM.forEach((n,i)=>{ $('n'+n).setAttribute('class','nd'+(n===cur?' on':idx>=0&&i<idx?' done':'')); $('tm'+n).textContent=''; });
-  if(idx>=0 && st.since && S.now) $('tm'+cur).textContent = `${Math.max(0,S.now-st.since).toFixed(0)} s`;
-  for(let i=1;i<=6;i++) $('e'+i).setAttribute('class','ed'+(i===idx?' hot':''));
-  const tryN = +((String(st.note||'').match(/try (\d+)/)||[])[1]||0);
-  const retry = cur==='PRESENT' && /no grasp|dropped/.test((S.log||[]).at(-1)||'') && tryN>1;
-  const nxt = cur==='PRESENT' && !retry && (S.bricks||[]).length>0 && smPrev==='RETURN' || cur==='PRESENT' && smPrev==='RETURN';
-  $('eRetry').setAttribute('class','ed'+(retry?' hot':'')); $('lRetry').setAttribute('class','lb'+(retry?' hot':''));
-  $('eNext').setAttribute('class','ed'+(cur==='RETURN'||nxt?' hot':'')); $('lNext').setAttribute('class','lb'+(cur==='RETURN'||nxt?' hot':''));
-  // inspection views of the current brick, then the plate the verdict picked
-  const V=(S.views||[]).slice(-4), anyBad=V.some(v=>v.o==='bad');
-  [0,1,2,3].forEach(k=>{ const v=V[k]; $('vw'+k).setAttribute('class','vw'+(v&&idx>=3?(v.o==='bad'?' bad':' good'):'')); });
-  const decided = idx>=3 && V.length>0;
-  $('eFork').setAttribute('class','ed'+(cur==='INSPECT'&&V.length?' hot':'')); $('lFork').setAttribute('class','lb'+(decided?' hot':''));
-  $('lFork').textContent = decided ? (anyBad?`a view saw a defect → defect plate`:`all views clean → good plate`) : 'verdict picks the plate';
-  $('plG').setAttribute('class','pl g'+(decided&&!anyBad&&idx>=4?' lit':'')); $('plB').setAttribute('class','pl b'+(decided&&anyBad&&idx>=4?' lit':''));
-  // moving token: sits under the active state
-  if(idx>=0) $('tok').style.transform=`translate(${SMX(idx)+NW/2}px,${SMY+NH+16}px)`;
-  const ctl={HOMING:['var(--warn)','STOP: gliding to the start pose'],ESTOP:['var(--bad)','E-STOP: arm frozen'],DONE:['var(--good)','Batch done'],STOP:['var(--warn)','Stopped'],ERROR:['var(--bad)','Error']}[cur];
-  $('smCtl').textContent = ctl?ctl[1]:''; if(ctl) $('smCtl').setAttribute('fill',ctl[0]);
-  const b=st.brick;
-  $('smNow').textContent = cur ? `${cur.toLowerCase()}${b!=null?`, brick ${b}`:''}${tryN>1?`, try ${tryN}`:''}` : 'waiting for a run';
-  if(cur && cur!==smPrev) smPrev=cur;
+  const cur=(S.state||{}).current, dv=S.state_device||{}, tx=S.state_text||{}, idx=SM.indexOf(cur);
+  $('sm').innerHTML = SM.map((n,i)=>{ const d=dv[n]||'CPU';
+    return `<div class="st ${n===cur?'on':idx>=0&&i<idx?'done':''}"><div class="nm">${i+1} ${n}</div><div class="ds">${tx[n]||''}</div><span class="eng ${d}">${dev(d)}</span></div>`; }).join('');
+  const b=(S.state||{}).brick, t=(S.state||{}).since;
+  $('smNow').textContent = cur ? `${cur.toLowerCase()}${b!=null?`, brick ${b}`:''}${t&&S.now?` · ${Math.max(0,S.now-t).toFixed(0)} s`:''}` : 'waiting for a run';
 }
 /* live strip: the sort loop's own snapshot (same server) */
 function pollLive(){
