@@ -11,8 +11,6 @@ Reads (all under runs/, all optional, re-read twice a second):
     runs/telemetry-*.csv          power / temperature / NPU+iGPU busy from openvino telemetry.py
     runs/bench/bench-*.json       per-device ms and mJ from openvino bench.py
     runs/bench_inspect.json       per-device ms from vision.bench_inspect
-    runs/dashboard/sim.jpg        latest Isaac Sim frame from dashboard.emit.sim_frame, else
-    docs/videos/isaac*.mp4        newest Isaac Sim recording (make one with src/dashboard/sim_video.py)
 """
 from __future__ import annotations
 
@@ -38,13 +36,25 @@ from dashboard.emit import STATES  # noqa: E402
 RUNS = ROOT / "runs"
 DEVICES = ["CPU", "GPU", "NPU"]
 # Which engine does each state's heavy lifting (shown as a tag on each state box).
-STATE_DEVICE = {"PICK": "GPU", "GLIDE": "CPU", "SETTLE": "CPU", "HOME": "CPU", "PRESENT": "GPU", "FREEZE": "CPU", "INSPECT": "NPU",
+STATE_DEVICE = {"HOMING": "CPU", "ESTOP": "CPU", "PICK": "GPU", "GLIDE": "CPU", "SETTLE": "CPU", "HOME": "CPU", "PRESENT": "GPU", "FREEZE": "CPU", "INSPECT": "NPU",
                 "UNROTATE": "CPU", "PLACE": "GPU", "RETURN": "CPU"}
-STATE_TEXT = {"PICK": "Policy picks a brick", "GLIDE": "Move to inspection pose",
+STATE_TEXT = {"HOMING": "Glide back to the start pose", "ESTOP": "Emergency stop, arm frozen", "PICK": "Policy picks a brick", "GLIDE": "Move to inspection pose",
               "SETTLE": "Let the arm settle", "HOME": "Move to start pose", "PRESENT": "Policy picks a brick",
               "FREEZE": "Hold pose", "INSPECT": "Rotate + PatchCore",
               "UNROTATE": "Undo wrist roll", "PLACE": "Policy places on plate",
               "RETURN": "Back home, log brick"}
+
+
+# Stop/homing states sort_cycle.py also emits; shown as the current state but not as boxes in the loop.
+CONTROL_STATES = ("ERROR", "STOP", "DONE", "HOMING", "ESTOP")
+
+
+def stamp_t(stamp) -> float | None:
+    """vision.inspector decision time '20261206-123456-789' (local time) -> epoch seconds."""
+    try:
+        return time.mktime(time.strptime(stamp[:15], "%Y%m%d-%H%M%S")) + int(stamp[16:19]) / 1000
+    except (TypeError, ValueError):
+        return None
 
 
 def jsonl(path: Path, limit: int = 2000) -> list[dict]:
@@ -196,8 +206,14 @@ class Live:
         return {"table": dev, "active": active}
 
     def snapshot(self) -> dict:
-        events = jsonl(RUNS / "dashboard/events.jsonl")
-        decisions = jsonl(RUNS / "inspect/decisions.jsonl", 500)
+        events = jsonl(RUNS / "dashboard/events.jsonl", 20000)
+        decisions = jsonl(RUNS / "inspect/decisions.jsonl", 2000)
+        # Show only the current run: from the newest "sort_cycle started" event on (the logs keep every run).
+        t0 = next((e["t"] for e in reversed(events) if e.get("type") == "state"
+                   and str(e.get("note", "")).startswith("sort_cycle started")), None)
+        if t0 is not None:
+            events = [e for e in events if (e.get("t") or 0) >= t0]
+            decisions = [d for d in decisions if (stamp_t(d.get("time")) or 0) >= t0 - 1]
         tel = self.telemetry()
         states = [e for e in events if e.get("type") == "state"]
         bricks = [e for e in events if e.get("type") == "brick"]
@@ -224,7 +240,7 @@ class Live:
             ins = {**ins, "image_url": f"/runs/inspect/{ins['image']}" if ins.get("image") else None,
                    "ms": round(sum(v for v in lat.values() if v), 2)}
         live_jpg = RUNS / "dashboard/live.jpg"
-        seen = list(dict.fromkeys(e["state"] for e in states if e.get("state") not in ("ERROR", "STOP", "DONE")))
+        seen = list(dict.fromkeys(e["state"] for e in states if e.get("state") not in CONTROL_STATES))
         order = STATES if set(seen) <= set(STATES) else seen  # SortCycle phases or any other names: show them as seen
         return {
             "source": "live", "states": order,
@@ -245,7 +261,6 @@ class Live:
             "camera_url": "/runs/dashboard/live.jpg" if live_jpg.exists() else None,
             "camera_stream": "/stream/live.mjpg" if live_jpg.exists() else None,
             "joints": read_json(RUNS / "dashboard/joints.json"),
-            **sim_source(),
         }
 
 
@@ -429,7 +444,6 @@ class Mock:
             "bricks": self.bricks[-200:],
             "log": self.log[-8:],
             "camera_url": "assets/camera_mock.jpg",
-            **sim_source(mock=True),
         }
 
 
@@ -553,8 +567,8 @@ class App:
         snap = self.mock.snapshot() if use_mock else self.live.snapshot()
         snap.setdefault("states", STATES)
         snap.update(now=time.time(), started=APP_START,
-                    state_device={k: STATE_DEVICE.get(k, "CPU") for k in snap["states"]},
-                    state_text={k: STATE_TEXT.get(k, "") for k in snap["states"]})
+                    state_device={**STATE_DEVICE, **{k: STATE_DEVICE.get(k, "CPU") for k in snap["states"]}},
+                    state_text={**STATE_TEXT, **{k: STATE_TEXT.get(k, "") for k in snap["states"]}})
         return snap
 
 

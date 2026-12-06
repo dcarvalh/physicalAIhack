@@ -211,7 +211,7 @@ footer .stackline{display:flex;gap:14px}
 
   <section class="kpis">
     <div class="kpi"><div class="lab">Bricks sorted</div><div class="val" id="kSorted">0</div><div class="sub" id="kSortedSub">&nbsp;</div></div>
-    <div class="kpi"><div class="lab">Sort accuracy</div><div class="val" id="kAcc">–</div><div class="sub" id="kAccSub">&nbsp;</div></div>
+    <div class="kpi"><div class="lab">Pick success</div><div class="val" id="kAcc">–</div><div class="sub" id="kAccSub">&nbsp;</div></div>
     <div class="kpi"><div class="lab">Cycle time</div><div class="val" id="kCycle">–</div><div class="sub" id="kCycleSub">&nbsp;</div></div>
     <div class="kpi"><div class="lab">Inspection latency</div><div class="val" id="kLat">–</div><div class="sub" id="kLatSub">&nbsp;</div></div>
     <div class="kpi"><div class="lab">Energy per brick</div><div class="val" id="kEnergy">–</div><div class="sub" id="kEnergySub">&nbsp;</div></div>
@@ -221,20 +221,18 @@ footer .stackline{display:flex;gap:14px}
   <section class="grid">
     <div class="panel">
       <div class="ph"><h2 id="viewTitle">Live camera</h2>
-        <div class="seg" id="seg"><button data-m="camera" class="on">Camera</button><button data-m="twin">3D twin</button><button data-m="isaac">Isaac Sim</button></div></div>
+        <div class="seg" id="seg"><button data-m="camera" class="on">Camera</button><button data-m="twin">3D twin</button></div></div>
       <div class="cam" id="cam">
         <div class="layer L-main" id="Lcam"><img id="camImg" alt=""><div class="empty" id="camEmpty">No frame yet: the sort loop sends frames with dashboard.emit.frame()</div>
-          <div class="tag2">Inspection camera · RealSense D415</div></div>
+          <div class="tag2" id="camTag">Overhead D415 + wrist camera</div></div>
         <div class="layer L-pip" id="Ltwin"><div class="tag2">3D twin · <span id="twinSrc">loading</span></div><div class="twinhint">drag to orbit</div></div>
-        <div class="layer L-off" id="Lsim"><img id="simImg" alt=""><video id="simVid" muted loop autoplay playsinline></video>
-          <div class="tag2">Isaac Sim 6.2 · <span id="simKind"></span></div></div>
         <div class="hud"><span class="pill rec"><span class="dot"></span>Live</span><span class="pill" id="camBrick">brick –</span></div>
         <div class="bottom"><div class="now" id="camState">–<small id="camStateTxt">&nbsp;</small></div><span id="camEng" class="eng CPU">CPU</span></div>
       </div>
     </div>
 
     <div class="panel">
-      <div class="ph"><h2>Inspection</h2><span class="tag" id="inspTag">Anomalib PatchCore + classifier</span></div>
+      <div class="ph"><h2>Inspection</h2><span class="tag" id="inspTag">Anomalib PatchCore · 4 wrist-roll views, worst view decides</span></div>
       <div class="insp">
         <div>
           <div class="heat" id="heatBox"><span class="held" id="heldTag" style="display:none"></span><canvas id="heatCv"></canvas><img id="heatImg" alt="" style="display:none"><div class="scale"></div><span class="lbl" id="heatLbl" style="z-index:2">Anomaly map</span></div>
@@ -247,8 +245,8 @@ footer .stackline{display:flex;gap:14px}
           </div>
           <div class="facts">
             <div class="fact"><div class="k">PatchCore</div><div class="v" id="fPc">–</div></div>
-            <div class="fact"><div class="k">Classifier</div><div class="v" id="fCls">–</div></div>
-            <div class="fact"><div class="k">P(defect)</div><div class="v" id="fProb">–</div></div>
+            <div class="fact"><div class="k">View</div><div class="v" id="fCls">–</div></div>
+            <div class="fact"><div class="k">Score type</div><div class="v" id="fProb">–</div></div>
             <div class="fact"><div class="k">Engine</div><div class="v" id="fDev">–</div></div>
           </div>
         </div>
@@ -353,6 +351,7 @@ function renderSM(s){
   $('camState').firstChild.textContent = cur ? cur[0]+cur.slice(1).toLowerCase() : 'Idle';
   $('camStateTxt').textContent = s.state_text[cur] || (cur ? '' : 'waiting for the sort loop');
   $('camEng').className = 'eng '+eng; $('camEng').textContent = (eng==='GPU'?'iGPU':eng);
+  $('camTag').textContent = cur==='INSPECT' ? 'Side D415 · PatchCore heat map per view' : 'Overhead D415 + wrist camera inset';
   $('camBrick').textContent = s.state.brick!=null ? `brick ${typeof s.state.brick==='number'?pad(s.state.brick):s.state.brick}` : 'brick –';
 }
 
@@ -433,18 +432,17 @@ function renderInspection(s){
   $('mFill').style.background = `var(--${ins.outcome==='good'?'good':ins.outcome==='bad'?'bad':'warn'})`;
   const L = ins.latency_ms||{};
   $('fPc').innerHTML = `${fmt(L.patchcore,1)}<small>ms</small>`;
-  $('fCls').innerHTML = L.classifier ? `${fmt(L.classifier,1)}<small>ms</small>` : '–';
+  const vm = String(ins.brick||'').match(/v(\d+)$/); $('fCls').textContent = vm ? `${+vm[1]+1} of 4` : '–';
   const p = ins.probabilities||{}; const pd = p.defect ?? Object.entries(p).filter(([k])=>k!=='good').reduce((a,[,x])=>a+x,0);
-  $('fProb').textContent = Object.keys(p).length ? (pd*100).toFixed(0)+'%' : '–';
+  $('fProb').textContent = {brick:'brick only', v5:'tight crop'}[ins.kind] || ins.kind || 'whole crop';
   const dev = (ins.device||{}).patchcore || '–';
   $('fDev').innerHTML = `<span class="eng ${dev}">${dev==='GPU'?'iGPU':dev}</span>`;
   $('hdrDev').textContent = dev==='GPU'?'iGPU':dev;
   const pc=(ins.device||{}).patchcore||'CPU', cl=(ins.device||{}).classifier||pc, eg=d=>`<span class="eng ${d}">${d==='GPU'?'iGPU':d}</span>`;
   const plate = ins.route==='good' ? 'green' : 'blue';
-  $('flow').innerHTML = `<div class="fn"><div class="k">Crop</div><div class="v">Inspection view<br><b>256 × 256 px</b></div></div>
+  $('flow').innerHTML = `<div class="fn"><div class="k">Crop</div><div class="v">Side D415<br><b>brick crop</b></div></div>
     <div class="fn hot"><div class="k">PatchCore ${eg(pc)}</div><div class="v">score <b>${fmt(ins.score,2)}</b> ${ins.score>=th?'≥':'<'} ${fmt(th,2)}<br><b>${fmt(L.patchcore,1)}</b> ms</div></div>
-    <div class="fn hot"><div class="k">Classifier ${L.classifier?eg(cl):''}</div><div class="v">${Object.keys(p).length?`defect <b>${(pd*100).toFixed(0)}%</b><br><b>${fmt(L.classifier,1)}</b> ms`:'not used'}</div></div>
-    <div class="fn route ${ins.outcome}"><div class="k">Route</div><div class="v">${ins.outcome==='uncertain'?'Unsure, sent to the safe side':WORD[ins.outcome]}<br><b>${plate[0].toUpperCase()+plate.slice(1)} plate</b></div></div>`;
+    <div class="fn route ${ins.outcome}"><div class="k">This view</div><div class="v">${ins.outcome==='uncertain'?'Unsure':WORD[ins.outcome]}<br><b>any defect view → blue</b></div></div>`;
   const key = (ins.time||'')+ins.brick+ins.score;
   if(key !== lastHeatKey){
     lastHeatKey = key;
@@ -483,9 +481,9 @@ function renderKPIs(s){
   $('kSorted').textContent = B.length;
   const good = B.filter(b=>b.verdict==='good').length;
   $('kSortedSub').innerHTML = `<em>${good}</em> good, <em>${B.length-good}</em> defect`;
-  const lab = B.filter(b=>b.truth), ok = lab.filter(b=>b.truth===b.verdict).length;
-  $('kAcc').innerHTML = lab.length ? `${(ok/lab.length*100).toFixed(1)}<small>%</small>` : '–';
-  $('kAccSub').innerHTML = lab.length ? `<em>${ok}</em> of <em>${lab.length}</em> labelled bricks correct` : 'No labelled bricks yet';
+  const tries = B.length + B.reduce((a,b)=>a+(b.retries||0),0);
+  $('kAcc').innerHTML = B.length ? `${(B.length/tries*100).toFixed(0)}<small>%</small>` : '–';
+  $('kAccSub').innerHTML = B.length ? `<em>${B.length}</em> placed in <em>${tries}</em> pick tries` : 'No bricks placed yet';
   const cyc = B.map(b=>b.cycle_s).filter(x=>x!=null);
   const med = median(cyc);
   $('kCycle').innerHTML = med!=null ? `${med.toFixed(1)}<small>s</small>` : '–';
@@ -494,7 +492,7 @@ function renderKPIs(s){
   const ms = ins ? (ins.ms ?? Object.values(L).reduce((a,x)=>a+(x||0),0)) : null;
   const dev = ins ? (ins.device||{}).patchcore : null;
   $('kLat').innerHTML = ms!=null ? `${ms.toFixed(1)}<small>ms</small>` : '–';
-  $('kLatSub').innerHTML = dev ? `PatchCore and classifier on <em>${dev==='GPU'?'iGPU':dev}</em>` : '&nbsp;';
+  $('kLatSub').innerHTML = dev ? `PatchCore per view on <em>${dev==='GPU'?'iGPU':dev}</em>` : '&nbsp;';
   const ej = B.slice(-10).map(b=>b.energy_j).filter(x=>x!=null);
   const e = median(ej);
   $('kEnergy').innerHTML = e!=null ? `${e.toFixed(0)}<small>J</small>` : '–';
@@ -616,45 +614,26 @@ function render(s){
   src.className = 'pill' + (s.source==='mock' ? ' mock' : '');
   $('srcTxt').textContent = s.source==='mock' ? 'Mock data' : 'Live from robot';
   const d = new Date(s.now*1000); $('clock').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-  renderSM(s); renderCam(s); renderSim(s); if(window.twin) window.twin.update(s); renderInspection(s); renderKPIs(s); renderDevices(s); renderEfficiency(s); renderTelemetry(s);
+  renderSM(s); renderCam(s); if(window.twin) window.twin.update(s); renderInspection(s); renderKPIs(s); renderDevices(s); renderEfficiency(s); renderTelemetry(s);
   scoreChart($('scores'), s.scores||[]); renderPlates(s); renderDefects(s);
 }
 
 
-/* ---------- Isaac Sim twin (picture in picture) ---------- */
-let simShown = '', simFailed = new Set();
-function renderSim(s){
-  let url = s.sim_url, kind = s.sim_kind || 'placeholder';
-  if(url && simFailed.has(url)){ url = 'assets/isaac_overhead_mock.jpg'; kind = 'placeholder'; }
-  if(!url) return;
-  $('simKind').textContent = {frame:'live render', video:'recorded episode', placeholder:'reference render (older sim look)'}[kind] || '';
-  const vid = $('simVid'), img = $('simImg');
-  if(kind === 'video'){
-    img.style.display='none'; vid.style.display='';
-    if(simShown !== url){ simShown = url; vid.onerror = () => { simFailed.add(url); last && renderSim(last); }; vid.src = url; vid.play().catch(()=>{}); }
-  } else {
-    vid.style.display='none'; if(!vid.paused) vid.pause(); img.style.display='';
-    if(kind === 'frame'){ const im = new Image(); im.onload = ()=>{img.src = im.src}; im.src = url+'?t='+Date.now(); }
-    else if(simShown !== url){ simShown = url; img.src = url; }
-  }
-}
-
-
-/* ---------- view modes: camera / 3D twin / Isaac Sim, the other one picture-in-picture ---------- */
+/* ---------- view modes: camera / 3D twin, the other one picture-in-picture ---------- */
 let viewMode = 'camera';
-const LAYOUT = {camera:{main:'Lcam', pip:'Ltwin'}, twin:{main:'Ltwin', pip:'Lcam'}, isaac:{main:'Lsim', pip:'Ltwin'}};
-const TITLE = {camera:'Live camera', twin:'3D digital twin', isaac:'Isaac Sim'};
+const LAYOUT = {camera:{main:'Lcam', pip:'Ltwin'}, twin:{main:'Ltwin', pip:'Lcam'}};
+const TITLE = {camera:'Live camera', twin:'3D digital twin'};
 function setView(m){
   viewMode = m; const L = LAYOUT[m];
-  for(const id of ['Lcam','Ltwin','Lsim']) $(id).className = 'layer ' + (id===L.main?'L-main':id===L.pip?'L-pip':'L-off');
+  for(const id of ['Lcam','Ltwin']) $(id).className = 'layer ' + (id===L.main?'L-main':id===L.pip?'L-pip':'L-off');
   document.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on', b.dataset.m===m));
   $('viewTitle').textContent = TITLE[m];
 }
 document.querySelectorAll('#seg button').forEach(b=>b.onclick=()=>setView(b.dataset.m));
-for(const id of ['Lcam','Ltwin','Lsim']) $(id).addEventListener('click', e => {
+for(const id of ['Lcam','Ltwin']) $(id).addEventListener('click', e => {
   if(!$(id).classList.contains('L-pip')) return;
   e.stopPropagation();
-  setView(id==='Ltwin' ? 'twin' : id==='Lsim' ? 'isaac' : (viewMode==='twin' ? 'camera' : 'camera'));
+  setView(id==='Ltwin' ? 'twin' : 'camera');
 });
 function mountTwin(){ if(window.twin && !$('Ltwin').contains(window.twin.el)) $('Ltwin').prepend(window.twin.el); }
 window.addEventListener('twin-ready', mountTwin); mountTwin();
@@ -720,11 +699,9 @@ function JSMock(){
       inspection:S.inspection, scores:S.scores, defects:S.defects||[],
       devices:{table:Object.fromEntries(Object.entries(BENCH).map(([k,v])=>[k,{p50_ms:v[0],p99_ms:v[1],mj:v[2],model:'patchcore'}])), active:S.device, switchable:true},
       telemetry:{watts:S.watts.at(-1), temp_c:S.temps.at(-1), npu_pct:+npu.toFixed(1), gpu_pct:+Math.min(99, gpu+U(-3,3)).toFixed(1), gpu_mhz:2050, throttles:0, history:S.watts, temp_history:S.temps},
-      bricks:S.bricks.slice(-200), log:S.log.slice(-8), camera_url:'assets/camera_mock.jpg',
-      sim_url: STATIC_SIM, sim_kind: STATIC_SIM.endsWith('.mp4') ? 'video' : 'placeholder'};
+      bricks:S.bricks.slice(-200), log:S.log.slice(-8), camera_url:'assets/camera_mock.jpg'};
   };
 }
-const STATIC_SIM = '../videos/isaac_episode.mp4';  // docs/videos/ next to docs/dashboard/ on GitHub Pages
 let mock = null;
 function setDevice(d){ if(mock) mock.setDevice(d); else fetch('/api/device?d='+d,{method:'POST'}); }
 function runStatic(){

@@ -3,7 +3,7 @@
     python src/dashboard/build_static.py        # then commit docs/dashboard/
 
 Pages: repo Settings -> Pages -> Deploy from branch -> main, /docs. URL: https://<owner>.github.io/<repo>/dashboard/
-The Isaac Sim picture-in-picture plays docs/videos/isaac_episode.mp4 if it is there (make it with sim_video.py).
+(The Isaac Sim picture-in-picture was removed on 6 Dec: the panel shows the live camera and the 3D twin only.)
 """
 import shutil
 from pathlib import Path
