@@ -8,7 +8,7 @@ Run on the robot laptop with the arm idle and Studio closed (it uses the iGPU), 
     PYTHONPATH=src $PY -m metrics.bench_models --only soak --soak 600 --md docs/efficiency_20261205/SOAK.md
 
 Parts (--only, comma list; default policy,patchcore,concurrent):
-  policy      SmolVLA pick + place exports (FP16, plus any INT8 variant Studio made) on CPU and GPU (iGPU):
+  policy      VLA pick + place exports (SmolVLA by default; Pi0.5 with --pick-model/--place-model) (FP16, plus any INT8 variant Studio made) on CPU and GPU (iGPU):
               ms per 50-action chunk, net mJ per chunk, load time, model size. Inputs as sort_cycle feeds them:
               raw 1280x720 uint8 frames for each camera, 6 joint values, the task text.
   patchcore   models/patchcore (vision.toml) on CPU, GPU (f32 hint) and NPU: ms and net mJ per view.
@@ -161,6 +161,18 @@ def policy_variants(export: Path, extra: list[str]) -> list[tuple[str, Path]]:
     return out
 
 
+def policy_family(path: Path) -> str:
+    """'pi05' / 'smolvla' / 'act' from the export's manifest (or its path)."""
+    try:
+        txt = (Path(path) / "manifest.json").read_text().lower()
+    except OSError:
+        txt = ""
+    for fam in ("pi05", "smolvla", "act"):
+        if f'"{fam}"' in txt or fam in str(path).lower():
+            return fam
+    return "policy"
+
+
 def policy_obs(cams: list[str], task: str, seed: int = 0) -> dict:
     rng = np.random.default_rng(seed)
     x = {"state": rng.uniform(-30, 30, (1, 6)).astype(np.float32), "task": [task]}
@@ -202,7 +214,7 @@ def bench_policies(a, rapl, idle_w) -> list[dict]:
                   flush=True)
         for label, path in variants:
             for dev in a.policy_devices.split(","):
-                row = {"part": "policy", "model": f"smolvla_{name}", "variant": label, "device": dev,
+                row = {"part": "policy", "model": f"{policy_family(path)}_{name}", "variant": label, "device": dev,
                        "path": str(path), "size_mb": dir_mb(path)}
                 try:
                     r = PolicyRunner(path, dev, a.cams.split(","), TASKS[name])
@@ -362,7 +374,7 @@ def markdown(rows: list[dict], meta: dict) -> str:
          "Made by `src/metrics/bench_models.py`.", ""]
     pol = [r for r in rows if r["part"] == "policy"]
     if pol:
-        L += ["## SmolVLA policy, one 50-action chunk (inputs as in the loop: 2 × 1280×720 frames)", "",
+        L += ["## VLA policy, one 50-action chunk (inputs as in the loop: 2 × 1280×720 frames)", "",
               "| Model | Weights | Device | p50 ms | p99 ms | net mJ/chunk | W | Size MB | Load s |",
               "|---|---|---|---|---|---|---|---|---|"]
         for r in pol:

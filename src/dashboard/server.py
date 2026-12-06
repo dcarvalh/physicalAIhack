@@ -238,7 +238,7 @@ class Live:
                          "image_url": f"/runs/inspect/{d['image']}" if d.get("image") else None}
                         for d in decisions if d.get("outcome") == "bad"][-12:],
             "devices": self.devices(decisions),
-            "efficiency": efficiency(newest_bench_with("policy") or newest_bench_with("soak"), newest("sort/*/cycles.jsonl")),
+            "efficiency": efficiency(newest_bench_with("policy") or newest_bench_with("soak"), newest("sort*/*/cycles.jsonl")),
             "telemetry": tel,
             "bricks": bricks[-200:],
             "log": [e.get("text") for e in events if e.get("type") == "log"][-8:],
@@ -447,7 +447,8 @@ def run_summary(path: Path) -> dict | None:
     stalls = [ph(b, p)["stall_ms"] for b in rows for p in ("pick", "place") if ph(b, p).get("stall_ms") is not None]
     leads = {ph(b, p).get("async_lead", 0) or 0 for b in rows for p in ("pick", "place")}
     mean = lambda xs: round(sum(xs) / len(xs), 1) if xs else None   # noqa: E731
-    return {"run": path.parent.name, "bricks": len(rows), "cycle_s": round(cyc / len(rows), 1),
+    return {"run": (path.parent.parent.name.replace("sort_", "") + " " if path.parent.parent.name != "sort" else "")
+            + path.parent.name, "bricks": len(rows), "cycle_s": round(cyc / len(rows), 1),
             "pick_s": mean([ph(b, "pick").get("s") for b in rows if ph(b, "pick").get("s")]),
             "place_s": mean([ph(b, "place").get("s") for b in rows if ph(b, "place").get("s")]),
             "policy_ms": mean([ph(b, p)["policy_ms"] for b in rows for p in ("pick", "place") if ph(b, p).get("policy_ms")]),
@@ -475,7 +476,8 @@ def efficiency_page(live: "Live") -> dict:
         if r:
             out["soak"] = r
             break
-    runs = [run_summary(Path(f)) for f in sorted(glob.glob(str(RUNS / "sort/*/cycles.jsonl")))]
+    runs = [run_summary(Path(f)) for f in sorted(glob.glob(str(RUNS / "sort*/*/cycles.jsonl")),
+                                                  key=lambda f: Path(f).stat().st_mtime)]
     out["runs"] = [r for r in runs if r][-8:]
     snap = live.snapshot() if live.has_data() else {}
     ej = [b["energy_j"] for b in snap.get("bricks", []) if b.get("energy_j")]

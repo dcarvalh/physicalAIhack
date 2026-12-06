@@ -269,7 +269,7 @@ footer .stackline{display:flex;gap:14px}
         <div class="dsub">PatchCore, one inspection view</div>
         <table class="dev"><thead><tr><th>Device</th><th>p50</th><th>p99</th><th>mJ</th><th class="barc" style="text-align:left">Energy</th></tr></thead><tbody id="devBody"></tbody></table>
         <div class="note" id="devNote">From runs/bench/bench-*.json (OpenVINO bench.py, RAPL energy)</div>
-        <div class="dsub">SmolVLA pick, one 50-action chunk</div>
+        <div class="dsub">VLA pick policy, one 50-action chunk</div>
         <table class="dev"><thead><tr><th>Device</th><th>p50</th><th>p99</th><th>mJ</th><th class="barc" style="text-align:left">vs CPU</th></tr></thead><tbody id="polBody"></tbody></table>
         <div class="note" id="effNote"></div>
       </div>
@@ -522,7 +522,7 @@ function renderDevices(s){
 }
 
 function renderEfficiency(s){
-  const E = s.efficiency||{}, P0 = E.policy||[], P = P0.some(r=>r.model==='smolvla_pick') ? P0.filter(r=>r.model==='smolvla_pick') : P0, base = E.torch_chunk_ms||1500;
+  const E = s.efficiency||{}, P0 = E.policy||[], P = P0.some(r=>String(r.model).endsWith('_pick')) ? P0.filter(r=>String(r.model).endsWith('_pick')) : P0, base = E.torch_chunk_ms||1500;
   const cpu = (P.find(r=>r.device==='CPU'&&r.variant==='fp16')||{}).p50_ms;
   $('polBody').innerHTML = P.length ? P.map(r=>`<tr><td><span class="eng ${r.device}">${r.device==='GPU'?'iGPU':r.device}</span> <small>${r.variant==='fp16'?'FP16':String(r.variant).toUpperCase()}</small></td>
     <td>${fmt(r.p50_ms,0)}</td><td>${fmt(r.p99_ms,0)}</td><td>${fmt(r.mj,0)}</td>

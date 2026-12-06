@@ -81,7 +81,7 @@ footer{display:flex;gap:16px;color:var(--ink3);font-size:12px;margin-top:auto}
   </header>
 
   <section class="kpis">
-    <div class="kpi"><div class="lab">Policy step (SmolVLA, iGPU)</div><div class="val" id="kPol">–</div><div class="sub" id="kPolSub">&nbsp;</div></div>
+    <div class="kpi"><div class="lab">Policy step (VLA, iGPU)</div><div class="val" id="kPol">–</div><div class="sub" id="kPolSub">&nbsp;</div></div>
     <div class="kpi"><div class="lab">Inspection (PatchCore, NPU)</div><div class="val" id="kPc">–</div><div class="sub" id="kPcSub">&nbsp;</div></div>
     <div class="kpi"><div class="lab">Energy per sorted brick</div><div class="val" id="kJ">–</div><div class="sub" id="kJSub">&nbsp;</div></div>
     <div class="kpi"><div class="lab">Throughput</div><div class="val" id="kTp">–</div><div class="sub" id="kTpSub">&nbsp;</div></div>
@@ -98,7 +98,7 @@ footer{display:flex;gap:16px;color:var(--ink3);font-size:12px;margin-top:auto}
       <div class="note" id="concNote"></div>
     </div>
     <div class="panel">
-      <div class="ph"><h2>SmolVLA, one 50-action chunk</h2><span class="tag">FP16 vs INT8 weights (NNCF), per device</span></div>
+      <div class="ph"><h2>VLA policy, one 50-action chunk</h2><span class="tag">FP16 vs INT8 weights (NNCF), per device</span></div>
       <table><thead><tr><th>Model</th><th>Device</th><th class="n">p50</th><th class="n">p99</th><th style="width:28%">ms</th><th class="n">mJ</th><th class="n">MB</th></tr></thead><tbody id="pol"></tbody></table>
       <div class="note" id="polNote"></div>
     </div>
@@ -139,12 +139,13 @@ const fmt = (v, d=1) => v==null || isNaN(v) ? '–' : Number(v).toFixed(d);
 const dev = d => d==='GPU' ? 'iGPU' : d;
 const W = {fp16:'FP16', int8:'INT8'};
 const mj = r => r.net_mj_per_inf ?? r.mj_per_inf;
+const NAME = m => ({pi05:'Pi0.5', smolvla:'SmolVLA', act:'ACT'})[String(m).split('_')[0]] || 'VLA';
 
 function render(E){
   const mock = E.source==='mock';
   $('src').className = 'pill' + (mock?' mock':''); $('srcTxt').textContent = mock ? 'MOCK DATA' : 'MEASURED';
   const P = (E.policy||[]).filter(r=>r.p50_ms!=null), PC = (E.patchcore||[]).filter(r=>r.p50_ms!=null);
-  const pick = P.filter(r=>r.model==='smolvla_pick'), pol = pick.length ? pick : P;
+  const pick = P.filter(r=>r.model.endsWith('_pick')), pol = pick.length ? pick : P;
   const gpu = pol.filter(r=>r.device==='GPU').sort((a,b)=>a.p50_ms-b.p50_ms)[0];
   const cpu = pol.find(r=>r.device==='CPU' && r.variant==='fp16');
   const npu = PC.find(r=>r.device==='NPU'), pcCpu = PC.find(r=>r.device==='CPU');
@@ -179,7 +180,7 @@ function render(E){
   // placement: the FP16 export is what the loop runs; INT8 is shown in the policy table
   const dep = pol.find(r=>r.device==='GPU'&&r.variant==='fp16') || gpu;
   const plc = [
-    ['Pick + place policy (SmolVLA' + (dep&&dep!==gpu?' FP16, as deployed)':')'), 'GPU', dep&&dep.p50_ms, dep&&mj(dep), 'Vision-language-action model: big matrix maths in FP16, the iGPU is fastest'],
+    ['Pick + place policy (' + (dep?NAME(dep.model):'VLA') + (dep&&dep!==gpu?', FP16 as deployed)':')'), 'GPU', dep&&dep.p50_ms, dep&&mj(dep), 'Vision-language-action model: big matrix maths in FP16, the iGPU is fastest'],
     ['Defect inspection (PatchCore)', 'NPU', npu&&npu.p50_ms, npu&&mj(npu), 'Static 256×256 input, runs every view: lowest energy per inference, frees the iGPU for the policy'],
     ['30 Hz control loop, cameras, judges', 'CPU', null, null, 'Serial bus, timing and safety checks: latency-critical, tiny compute'],
     ['Voice narrator (Kokoro TTS)', 'CPU', null, null, 'Rendered once with OpenVINO, played from clips: zero cost during the run'],
@@ -190,7 +191,7 @@ function render(E){
 
   // policy table
   const maxms = Math.max(1, ...P.map(r=>r.p50_ms));
-  $('pol').innerHTML = P.length ? P.map(r=>`<tr><td>${r.model.replace('smolvla_','')} <small>${W[r.variant]||r.variant}</small></td><td><span class="eng ${r.device}">${dev(r.device)}</span></td>
+  $('pol').innerHTML = P.length ? P.map(r=>`<tr><td>${NAME(r.model)} ${r.model.split('_').pop()} <small>${W[r.variant]||r.variant}</small></td><td><span class="eng ${r.device}">${dev(r.device)}</span></td>
     <td class="n">${fmt(r.p50_ms,0)}</td><td class="n">${fmt(r.p99_ms,0)}</td>
     <td><div class="bar ${r.device} ${r.variant}" style="width:${Math.max(1.5,r.p50_ms/maxms*100)}%"></div></td><td class="n">${fmt(mj(r),0)}</td><td class="n">${fmt(r.size_mb,0)}</td></tr>`).join('')
     : '<tr><td colspan="7" class="empty">Run src/metrics/bench_models.py on the robot laptop</td></tr>';
