@@ -433,3 +433,6 @@
 
 ## 2026-12-06 ~13:12 CET: Reverted animated state diagram (thread "Plan a rubric-optimized pitch")
 - Peter preferred the previous box-row diagram; efficiency.html state diagram restored, before→after boxes under the live tiles kept.
+
+## 2026-12-06 ~13:15 CET: Checked efficiency-page calculations (thread "Plan a rubric-optimized pitch")
+- Traced every number to code; Q&A table added to docs/efficiency_20261205/METHODS.md. Fixed label: J/brick is RAPL package (chip), not whole laptop. Live inspection ms includes Python preprocessing (bench 29 ms is pure inference).
