@@ -402,3 +402,8 @@
 - Pi0.5: CPU 10,636 → iGPU 183 ms/chunk (58×, 28× less energy); INT8 iGPU 142 ms, 6.5 → 3.8 GB, accuracy within noise; compile cache 18.1 → 1.5-1.9 s; PatchCore NPU 155 mJ vs CPU 1,409 (9×); soak 19.3 W, max 57 °C, 0 throttles. Arm: async wait 215 → 0 ms/chunk, place 6.0 → 3.5 s; INT8+async 4/4 placed; ~610-660 J/brick.
 - /efficiency: new first chain step "compile → OpenVINO cache"; compile rows merged across all bench files (newest per model) so Pi0.5 shows, not SmolVLA. Slide PNGs re-rendered (project files pitch/efficiency/).
 - Open: J/brick with full pick runs, Phase D when pick_2cam_v2 lands, INT8/async demo decision (both passed keep rules), 1/3 inspection miss, PatchCore pre-processing (~30 ms/view) optional.
+
+## 2026-12-06 ~12:35 CET: Pre-judging audit; detector v5 device flag
+- Audit: default detector is patchcore_v5 and runs on CPU (detector_v5.py device="CPU"), so the pitch/dashboard "PatchCore on NPU" claim does not hold for the demo config. Async chunks + INT8 place passed keep rules but are not defaults; ./sort --async-chunks alone uses lead 5, Pi0.5 needs --async-lead 9.
+- Added opt-in sort_cycle --detector-device (default CPU, unchanged) and src/vision/check_v5_device.py (scores saved frames on CPU/NPU/GPU: compiled device, ms p50, max score diff, verdict flips). Smoke-tested in cloud with stand-in model (NPU absent -> CPU fallback reported).
+- Open: run check_v5_device on a real run's frames; if 0 flips, demo with `-- --detector-device NPU --async-chunks --async-lead 9`; bench v5 per device for the dashboard.
