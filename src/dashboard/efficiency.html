@@ -153,16 +153,17 @@ function render(E){
   $('kSh').innerHTML = last ? `${fmt(last.share*100,0)}<small>%</small>` : '–';
   $('kShSub').innerHTML = last ? `${fmt(last.compute_s,1)} s of ${fmt(last.cycle_s,0)} s; the rest is motion` : '&nbsp;';
 
-  // placement
+  // placement: the FP16 export is what the loop runs; INT8 is shown in the policy table
+  const dep = pol.find(r=>r.device==='GPU'&&r.variant==='fp16') || gpu;
   const plc = [
-    ['Pick + place policy (SmolVLA)', 'GPU', gpu&&gpu.p50_ms, gpu&&mj(gpu), 'Vision-language-action model: big matrix maths in FP16, the iGPU is fastest'],
+    ['Pick + place policy (SmolVLA' + (dep&&dep!==gpu?' FP16, as deployed)':')'), 'GPU', dep&&dep.p50_ms, dep&&mj(dep), 'Vision-language-action model: big matrix maths in FP16, the iGPU is fastest'],
     ['Defect inspection (PatchCore)', 'NPU', npu&&npu.p50_ms, npu&&mj(npu), 'Static 256×256 input, runs every view: lowest energy per inference, frees the iGPU for the policy'],
     ['30 Hz control loop, cameras, judges', 'CPU', null, null, 'Serial bus, timing and safety checks: latency-critical, tiny compute'],
     ['Voice narrator (Kokoro TTS)', 'CPU', null, null, 'Rendered once with OpenVINO, played from clips: zero cost during the run'],
   ];
   $('place').innerHTML = plc.map(([w,e,ms,j,why])=>`<tr><td>${w}</td><td><span class="eng ${e}">${dev(e)}</span></td><td class="n">${fmt(ms,ms>20?0:1)}</td><td class="n">${fmt(j,0)}</td><td class="why">${why}</td></tr>`).join('');
   const C = E.concurrent;
-  $('concNote').innerHTML = C ? `Both at once (as in the loop): policy <b>${fmt(C.policy_p50_ms,0)} ms</b>${gpu?` (alone ${fmt(gpu.p50_ms,0)})`:''}, PatchCore <b>${fmt(C.patchcore_p50_ms,1)} ms</b>${npu?` (alone ${fmt(npu.p50_ms,1)})`:''}, package ${fmt(C.watts,1)} W. Separate engines, so they barely slow each other down.` : '';
+  $('concNote').innerHTML = C ? `Both at once (as in the loop): policy <b>${fmt(C.policy_p50_ms,0)} ms</b>${gpu?` (alone ${fmt(gpu.p50_ms,0)})`:''}, PatchCore <b>${fmt(C.patchcore_p50_ms,1)} ms</b>${npu?` (alone ${fmt(npu.p50_ms,1)})`:''}, package ${fmt(C.watts,1)} W. ${gpu&&npu&&(C.policy_p50_ms>gpu.p50_ms*1.15||C.patchcore_p50_ms>npu.p50_ms*1.15)?'Stress test with both running flat out: they share memory bandwidth and CPU pre-processing, so both slow down. In the loop they take turns (inspect while the policy is idle), so each runs at its solo speed.':'Separate engines, so they barely slow each other down.'}` : '';
 
   // policy table
   const maxms = Math.max(1, ...P.map(r=>r.p50_ms));

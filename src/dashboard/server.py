@@ -85,13 +85,31 @@ VIDEOS = ROOT / "docs" / "videos"
 TORCH_CHUNK_MS = 1500   # before OpenVINO: PyTorch on XPU via run_policy.py, ~1000-2000 ms per chunk (docs/SORT_PLAN.md; not re-measured)
 
 
+def newest_bench_with(part: str) -> Path | None:
+    """Newest runs/bench/models-*.json that holds a `part` row (the soak is usually its own file)."""
+    for f in sorted(glob.glob(str(RUNS / "bench/models-*.json")), key=lambda f: Path(f).stat().st_mtime, reverse=True):
+        d = read_json(Path(f))
+        if isinstance(d, dict) and any(r.get("part") == part and "error" not in r for r in d.get("rows", [])):
+            return Path(f)
+    return None
+
+
+def norm_variant(r: dict) -> dict:
+    """'openvino_int8', 'variants/int8' ... -> 'int8'; everything else stays as written (the FP16 export is 'fp16')."""
+    v = str(r.get("variant", ""))
+    return {**r, "variant": "int8" if "int8" in v.lower() else v}
+
+
 def efficiency(models_json: Path | None, cycles: Path | None) -> dict:
     """Policy per device (metrics.bench_models) and the share of each sort cycle spent on inference (cycles.jsonl)."""
     out = {"torch_chunk_ms": TORCH_CHUNK_MS}
     doc = read_json(models_json) if models_json else None
     if isinstance(doc, dict):
         rows = doc.get("rows", [])
-        out["policy"] = [{k: r.get(k) for k in ("model", "variant", "device", "p50_ms", "p99_ms", "size_mb")}
+        soak = newest_bench_with("soak")
+        rows = [r for r in rows if r.get("part") != "soak"] + [
+            r for r in ((read_json(soak) or {}).get("rows", []) if soak else []) if r.get("part") == "soak"]
+        out["policy"] = [{k: norm_variant(r).get(k) for k in ("model", "variant", "device", "p50_ms", "p99_ms", "size_mb")}
                          | {"mj": r.get("net_mj_per_inf") or r.get("mj_per_inf")}
                          for r in rows if r.get("part") == "policy" and "p50_ms" in r]
         for part in ("concurrent", "soak"):
@@ -220,7 +238,7 @@ class Live:
                          "image_url": f"/runs/inspect/{d['image']}" if d.get("image") else None}
                         for d in decisions if d.get("outcome") == "bad"][-12:],
             "devices": self.devices(decisions),
-            "efficiency": efficiency(newest("bench/models-*.json"), newest("sort/*/cycles.jsonl")),
+            "efficiency": efficiency(newest_bench_with("policy") or newest_bench_with("soak"), newest("sort/*/cycles.jsonl")),
             "telemetry": tel,
             "bricks": bricks[-200:],
             "log": [e.get("text") for e in events if e.get("type") == "log"][-8:],
@@ -442,12 +460,12 @@ def run_summary(path: Path) -> dict | None:
 def efficiency_page(live: "Live") -> dict:
     """Everything the /efficiency page shows, from runs/bench/models-*.json, runs/sort/*/cycles.jsonl, telemetry."""
     out = {"source": "live", "torch_chunk_ms": TORCH_CHUNK_MS}
-    p = newest("bench/models-*.json")
+    p = newest_bench_with("policy") or newest_bench_with("patchcore")
     doc = read_json(p) if p else None
     if isinstance(doc, dict):
         rows = doc.get("rows", [])
         out["meta"] = doc.get("meta", {})
-        out["policy"] = [r for r in rows if r.get("part") == "policy"]
+        out["policy"] = [norm_variant(r) for r in rows if r.get("part") == "policy"]
         out["patchcore"] = [r for r in rows if r.get("part") == "patchcore"]
         out["concurrent"] = next((r for r in rows if r.get("part") == "concurrent" and "error" not in r), None)
     soaks = sorted(glob.glob(str(RUNS / "bench/models-*.json")), key=lambda f: Path(f).stat().st_mtime)

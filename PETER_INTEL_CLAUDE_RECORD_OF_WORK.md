@@ -367,3 +367,8 @@
 - Layout scores (est., if tonight's bench lands): A story deck 56, B protocol walkthrough 63, C rubric scorecard 62, D demo-only 66, E live run on Intel's protocol 72 (recommended).
 - Top additions: bench + soak overnight (+6-9 eff), 10-brick robustness run with --end-on-event (+2-3 task), backup video, deck with real photos (current Canva draft uses generated images and says ACT), terminal PatchCore CPU/GPU/NPU bench as the live device proof.
 - Open: Robotics AI Suite claim unverified (repo calibration = own ChArUco + MuJoCo scripts); demo inside 4 min or not; YOLO in loop or not.
+
+## 2026-12-06 ~04:10 CET: Efficiency results turned into before/after + slide numbers
+- Laptop results (David's agent, 01:05–01:22) in docs/efficiency_20261205/. New BEFORE_AFTER.md: SmolVLA iGPU FP16 64 ms / 1.73 J vs CPU 1,867 ms / 33.4 J (29×, 19×); INT8 55 ms, 463 MB, accuracy = FP16; PatchCore NPU 29 ms / 111 mJ vs CPU 1,105 mJ (10×); soak 19.6 W, max 84 °C of 100, 0 throttles; inference 5 % of cycle. 4 slide lines.
+- Dashboard fixes: pick the newest bench file that has policy rows (the soak-only file hid them), 'openvino_int8' → INT8, concurrent text now data-driven (contention shown honestly), placement row shows deployed FP16. Checked with the real JSON in Playwright, no JS errors.
+- Missing: J per brick (needs a real run with telemetry), arm A/B + robustness + backup video.
