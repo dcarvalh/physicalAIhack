@@ -87,6 +87,12 @@ GRIP_SQUEEZE = 5.0  # carry: command this much below where the gripper stopped o
 SAG_MAX = 8.0       # max over-command to cancel gravity sag
 GRIP_HOLD = 17.2    # gripper command while holding (place demos start here)
 GRIP_OPEN = 50.0    # hand-pick: open wide
+# Pick judge for the sort loop (Peter, 6 Dec, measured on the arm): the gripper settles 0.6 above its command when
+# empty (commands 0.2-4.8 seen -> empty reads <= ~5.4), at 8.2 on a thin / side-held brick, 17 on a 2x2 held flat.
+# Holding = settled above 6 (up to 26; above 28 = open). Still = every joint within 2 units over 1 s (was 1 unit:
+# up to 3.7 s lost to small corrections after the lift). Recording (record_pick.py) keeps its own defaults.
+PICK_HOLD = (6.0, 26.0)
+PICK_STILL_TOL = 2.0
 
 
 class Stop(Exception):
@@ -495,7 +501,7 @@ def pick_or_hand(arm: Arm, pick: Policy | None, args, n: int, t: int, out: Path)
         return True, {"task": "hand", "s": 0.0}
     arm.glide(START, min_s=3.0)
     arm.hold(0.5)
-    return run_model(arm, pick, args.pick_task, judged(PickJudge(), "lifted", args), args.pick_timeout, args.exec_steps,
+    return run_model(arm, pick, args.pick_task, judged(PickJudge(hold=PICK_HOLD, still_tol=PICK_STILL_TOL), "lifted", args), args.pick_timeout, args.exec_steps,
                      args.async_lead if args.async_chunks else 0, ticks_csv=out / "ticks" / f"t{t:03d}_pick.csv")
 
 

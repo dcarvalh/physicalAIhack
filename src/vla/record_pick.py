@@ -111,8 +111,10 @@ class PickJudge:
     closes further), the arm then moves (lift), then everything is still for `still_s`.
     Checked on pick_v1: open 30, holding a Duplo 2x2 ~17, empty close 8-13."""
 
-    def __init__(self, hold=(14.0, 26.0), lift_min=6.0, still_s=1.0, fps=FPS):
-        self.hold, self.lift_min, self.n_still = hold, lift_min, int(still_s * fps)
+    def __init__(self, hold=(14.0, 26.0), lift_min=6.0, still_s=1.0, fps=FPS, still_tol=1.0):
+        # still_tol: every joint's range over still_s must be below it. Recording keeps 1.0; the sort loop passes
+        # hold=(6, 26), still_tol=2.0 (sort_cycle.PICK_HOLD / PICK_STILL_TOL, measured 6 Dec).
+        self.hold, self.lift_min, self.n_still, self.still_tol = hold, lift_min, int(still_s * fps), still_tol
         self.hist: list[np.ndarray] = []
         self.close_pose = None
         self.moved = False
@@ -135,7 +137,7 @@ class PickJudge:
             self.moved = True
         if not self.moved:
             return "holding brick: lift it", False
-        still = len(self.hist) == self.n_still and np.ptp(recent, axis=0).max() < 1.0
+        still = len(self.hist) == self.n_still and np.ptp(recent, axis=0).max() < self.still_tol
         if still:
             return "GOOD: lifted and still", True
         return "lifted: hold still", False
