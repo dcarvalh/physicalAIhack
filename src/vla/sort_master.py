@@ -7,7 +7,8 @@
 It re-runs itself with Studio's venv Python (physicalai, lerobot, openvino). Run it from the main checkout
 (~/physicalAIhack): models/ and data/ are not in git. A failed check stops it before anything is opened.
 --real also locks the cameras (src/vla/lock_cameras.sh) and waits for you to type "go" before the arm moves.
-Stop at any time: Ctrl+C or `touch src/vla/STOP` (the arm holds its pose, torque stays on).
+Stop: Ctrl+C once or `touch src/vla/STOP`: the brick drops where the arm is, the arm glides home (poses.json "home").
+E-STOP: Ctrl+C twice or `touch src/vla/ESTOP`: the arm freezes where it is (torque on). Ctrl+C 3x quits at once.
 Everything after `--` goes to sort_cycle.py unchanged, e.g. `-- --place-timeout 30`.
 --real also starts the live dashboard (src/dashboard/server.py --live, low priority, keeps running after the run so
 the results stay on screen) unless it is already up or --no-dashboard is given, and opens it in the browser.
@@ -127,6 +128,8 @@ def run_checks(a) -> None:
 
     print("\n== run", flush=True)
     stop = HERE / "STOP"
+    if (HERE / "ESTOP").exists():
+        check("WARN", "ESTOP file", "exists (sort_cycle removes it at start)")
     check("WARN" if stop.exists() else "OK", "STOP file", "exists (sort_cycle removes it at start)" if stop.exists()
           else "none")
     rapl = glob.glob("/sys/class/powercap/intel-rapl:*/energy_uj")
@@ -229,7 +232,8 @@ def main() -> None:
         start_dashboard()
     plan = "hand-fed brick" if a.hand_pick else "SmolVLA pick"
     print(f"\nTHE ARM WILL MOVE: {a.bricks or 'unlimited'} brick(s), {plan} -> {a.views}-view PatchCore -> "
-          "SmolVLA place (green = good, blue = defect).\nStop: Ctrl+C or `touch src/vla/STOP`.", flush=True)
+          "SmolVLA place (green = good, blue = defect).\nStop + go home: Ctrl+C or `touch src/vla/STOP`. "
+          "Freeze now: Ctrl+C twice or `touch src/vla/ESTOP`.", flush=True)
     if input('Type "go" to start: ').strip().lower() != "go":
         sys.exit("Not started.")
     tele = None if a.no_telemetry else start_telemetry()
@@ -238,7 +242,15 @@ def main() -> None:
         voice = subprocess.Popen([sys.executable, str(ROOT / "src/voice/narrator.py")]
                                  + (["--hand-pick"] if a.hand_pick else []), cwd=ROOT)
     try:
-        rc = subprocess.call(cmd, cwd=ROOT, env=env)
+        # Not subprocess.call: on Ctrl+C it kills the loop after 0.25 s, before the arm has glided home. The loop
+        # gets the same Ctrl+C from the terminal and handles it (once = home, twice = freeze, 3x = quit); wait for it.
+        proc = subprocess.Popen(cmd, cwd=ROOT, env=env)
+        while True:
+            try:
+                rc = proc.wait()
+                break
+            except KeyboardInterrupt:
+                continue
     finally:
         if voice:
             time.sleep(4)   # let it say "Stopping" / "Batch complete"

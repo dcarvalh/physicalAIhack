@@ -20,7 +20,8 @@ PARTS = ("pick", "place", "detector")
 HELP = """\
 ./sort - run the brick-sort loop on the SO-101: pick a brick (model) -> inspect it on 4 wrist angles
 (defect detector) -> place it (model) on the green plate (good) or the blue plate (defect). Repeat.
-Without --real it is a DRY RUN: all checks, nothing moves.
+Without --real it is a DRY RUN: all checks, nothing moves. A real run loops FOREVER (it keeps trying to pick)
+until you stop it, unless you give --bricks N.
 
 USAGE
   ./sort [model choice] [run options] [-- loop options]
@@ -28,7 +29,8 @@ USAGE
 EXAMPLES
   ./sort --list                                   what models there are, * = default
   ./sort                                          dry run with the default models
-  ./sort --real --bricks 3                        real run, 3 bricks, default models (type "go" to start)
+  ./sort --real                                   real run, forever, default models (type "go" to start)
+  ./sort --real --bricks 3                        real run, 3 bricks, then home
   ./sort --real --pick pi05_v3 --bricks 3         real run with another pick model, rest default
   ./sort --real --mvp                             real run with the frozen MVP setup
   ./sort --real --mvp --detector patchcore_v5     MVP models but the v5 detector
@@ -53,7 +55,7 @@ MANAGE THE LISTS
 
 RUN OPTIONS (passed to src/vla/sort_master.py, which runs the checks, locks the cameras and asks for "go")
   --real              really move the arm (default: dry run)
-  --bricks N          bricks to sort, 0 = until stopped (default 1)
+  --bricks N          brick cycles, then home (default 0 = forever; a failed pick counts as a cycle)
   --views N           wrist angles to inspect (default 4)
   --device DEV        OpenVINO device for both policies: GPU (iGPU, default) or CPU
   --no-dashboard      don't start the live dashboard (http://localhost:8765)
@@ -72,8 +74,13 @@ LOOP OPTIONS (after --, passed to src/vla/sort_cycle.py; the most useful ones)
   --live-cam none     no camera feed on the dashboard
   All of them: run src/vla/sort_cycle.py --help with Studio's Python.
 
-STOP
-  Ctrl+C, or `touch src/vla/STOP` from another terminal. The arm holds its pose (torque stays on).
+STOP (checked every 30 Hz tick)
+  Ctrl+C once   or  ./sort --stop    STOP: the gripper opens where the arm is (a held brick drops there),
+                                     the arm raises and glides slowly to home (folded rest pose), torque on.
+  Ctrl+C twice  or  ./sort --estop   E-STOP: the arm freezes where it is, now (torque on).
+  Ctrl+C 3x                          quit at once (the arm keeps its last command).
+  Nothing responds: unplug the follower arm's power.
+  A finished --bricks N run also glides home (no drop).
 
 LOGS
   runs/sort/<time>_<pick>-<place>-<detector>/: cycles.jsonl (one line per brick), inspection photos,
@@ -164,7 +171,16 @@ def main() -> None:
     for part in PARTS:
         ap.add_argument(f"--{part}", metavar="NAME")
     ap.add_argument("--out")
+    ap.add_argument("--stop", action="store_true")
+    ap.add_argument("--estop", action="store_true")
     a, master_args = ap.parse_known_args(own)
+
+    if a.stop or a.estop:   # from another terminal: the running loop checks these files every tick
+        f = ROOT / "src" / "vla" / ("ESTOP" if a.estop else "STOP")
+        f.touch()
+        print(f"wrote {f}: the running loop will {'FREEZE now' if a.estop else 'drop the brick and go home'}"
+              " (no loop running: the next run removes the file at start)")
+        return
 
     cfg = {part: load(part) for part in PARTS}
     if a.help:
@@ -195,6 +211,8 @@ def main() -> None:
 
     if pe.get("hand"):
         master_args = [*master_args, "--hand-pick"]
+    if not any(x == "--bricks" or x.startswith("--bricks=") for x in master_args):
+        master_args = [*master_args, "--bricks", "0"]   # default: forever, until stopped
     cycle = [] if pe.get("hand") else ["--pick-model", str(path_of(pe))]
     cycle += ["--place-model", str(path_of(le)), "--detector", de["kind"], "--out", out]
     cycle += cycle_extra   # last: the user's own sort_cycle options win

@@ -22,7 +22,10 @@ One cycle (dashboard states in capitals, see INTERFACES.md):
   PLACE    place model with "place the brick on the green plate" (good) or "... blue plate" (defect),
            until PlaceJudge says released and still.
   RETURN   raise, back to `start`.
-Stop: Ctrl+C or `touch src/vla/STOP`. The arm holds where it is (torque stays on).
+Stop: Ctrl+C once, `touch src/vla/STOP` or `./sort --stop`: the gripper opens where the arm is (the brick drops), the
+arm raises and glides slowly to poses.json "home" (folded rest pose), torque on. The same glide home ends a finished
+batch (without the drop). E-STOP: Ctrl+C twice, `touch src/vla/ESTOP` or `./sort --estop`: the arm freezes where it
+is (measured position commanded), torque on. Ctrl+C a third time quits at once. Both are checked every 30 Hz tick.
 Before: close Studio (it holds the arm and the cameras) and run src/vla/lock_cameras.sh (overhead + wrist).
 The side D415 gets the same lock as the PatchCore photos: data/camera_lock.json if it exists, else
 vision.collect_sweep.PICK_LOCK (the same rule collect_sweep.py uses).
@@ -38,6 +41,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import signal
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -65,7 +70,9 @@ PLACE_MODEL = "~/.local/share/physicalai/models/cee317ce-d36e-421a-84d5-c0b5e4ab
 TASK_PICK = "pick up a brick"          # as record_pick.py recorded the pick demos
 SIDE_SERIAL = "243722061698"           # inspection (side) D415
 SHORT_TO_STUDIO = {v: k for k, v in STUDIO_CAMERA_MAP.items()}   # overhead -> "overhead camera " etc.
-STOP_FILE = HERE / "STOP"
+STOP_FILE = HERE / "STOP"     # touch it (or ./sort --stop, or Ctrl+C once): drop the brick, go home
+ESTOP_FILE = HERE / "ESTOP"   # touch it (or ./sort --estop, or Ctrl+C twice): freeze where it is, now
+HOME = np.array([POSES["home"][j] for j in JOINTS], float)   # folded rest pose, stable under gravity
 FPS = 30
 SPEED = 40.0        # scripted glides, normalized units per second
 RAISE = 12.0        # shoulder_lift units: lift clear of the table / plate before gliding
@@ -76,7 +83,36 @@ GRIP_OPEN = 50.0    # hand-pick: open wide
 
 
 class Stop(Exception):
-    pass
+    """Stop the loop: drop the brick where the arm is, raise, glide home (go_home)."""
+
+
+class EStop(Exception):
+    """Emergency stop: hold the measured position right now (freeze), torque stays on."""
+
+
+STOP_LEVEL = [0]          # Ctrl+C count: 1 = Stop (go home), 2 = EStop (freeze), 3 = quit the process at once
+WAITING_INPUT = [False]   # --hand-pick prompt is blocking in input(): Ctrl+C must interrupt it
+
+
+def on_sigint(signum, frame) -> None:
+    """Ctrl+C only sets a flag; Arm.send acts on it at the next 30 Hz tick, so a serial write is never cut."""
+    STOP_LEVEL[0] += 1
+    if STOP_LEVEL[0] == 1:
+        print("\nCtrl+C: STOP -> drop the brick here and go home.  (Ctrl+C again = FREEZE now)", flush=True)
+    elif STOP_LEVEL[0] == 2:
+        print("\nCtrl+C again: E-STOP -> freeze now.  (Ctrl+C again = quit at once, the arm keeps its last command)",
+              flush=True)
+    else:
+        os._exit(130)
+    if WAITING_INPUT[0]:
+        raise KeyboardInterrupt
+
+
+def check_stop(homing: bool = False) -> None:
+    if STOP_LEVEL[0] >= 2 or ESTOP_FILE.exists():
+        raise EStop("Ctrl+C twice" if STOP_LEVEL[0] >= 2 else f"{ESTOP_FILE} exists")
+    if not homing and (STOP_LEVEL[0] >= 1 or STOP_FILE.exists()):
+        raise Stop("Ctrl+C" if STOP_LEVEL[0] >= 1 else f"{STOP_FILE} exists")
 
 
 FEED = None   # dashboard.emit.CameraFeed while the robot is connected
@@ -98,10 +134,11 @@ def emit(kind: str, *args, **kw) -> None:
 
 
 class Arm:
-    """Follower commands at 30 Hz. Every command checks the STOP file."""
+    """Follower commands at 30 Hz. Every command checks for a stop (Ctrl+C, STOP / ESTOP file)."""
 
     def __init__(self, robot):
         self.robot = robot
+        self.homing = False   # go_home is running: only an E-STOP may interrupt it
         self.obs = robot.get_observation()
         self.cmd = self.state()
 
@@ -114,8 +151,7 @@ class Arm:
         return q
 
     def send(self, pose) -> None:
-        if STOP_FILE.exists():
-            raise Stop(f"{STOP_FILE} exists")
+        check_stop(self.homing)
         self.cmd = np.asarray(pose, float).copy()
         self.robot.send_action({f"{j}.pos": float(v) for j, v in zip(JOINTS, self.cmd)})
 
@@ -160,6 +196,36 @@ class Arm:
             if err <= tol:
                 break
         return err
+
+
+def go_home(arm: Arm, why: str, drop: bool = True) -> None:
+    """Stop: open the gripper where the arm is (the brick drops there), raise, glide slowly to the home pose.
+    Only an E-STOP (Ctrl+C again / ESTOP file) interrupts it. Torque stays on at home."""
+    arm.homing = True
+    print(f"\nSTOP ({why}): {'dropping the brick here, ' if drop else ''}going home", flush=True)
+    emit("state", "HOMING", note=why)
+    arm.cmd = arm.state()          # start from where the arm really is (a model may have been mid-chunk)
+    pose = arm.cmd.copy()
+    if drop:
+        pose[GRIP] = GRIP_OPEN
+        arm.glide(pose, min_s=0.8)
+        arm.hold(0.5)
+    pose[LIFT] = max(-100.0, pose[LIFT] - RAISE)   # lift clear of the table / plate first
+    arm.glide(pose, speed=SPEED / 2, min_s=1.0)
+    arm.glide(HOME, speed=SPEED / 2, min_s=3.0)
+    arm.hold(0.5)
+    emit("state", "HOME", note=f"stopped: {why}")
+    print("at home (torque on).", flush=True)
+
+
+def freeze(arm: Arm, why: str) -> None:
+    """E-STOP: command the measured position, so the arm stops where it is now (no STOP checks here)."""
+    try:
+        q = arm.state()
+        arm.robot.send_action({f"{j}.pos": float(v) for j, v in zip(JOINTS, q)})
+    finally:
+        print(f"\nE-STOP ({why}): frozen where it is, torque on.", flush=True)
+        emit("state", "ESTOP", note=why)
 
 
 class Policy:
@@ -360,7 +426,15 @@ def pick_or_hand(arm: Arm, pick: Policy | None, args, n: int) -> tuple[bool, dic
         pose = INSPECT.copy()
         pose[GRIP] = GRIP_OPEN
         arm.glide(pose, min_s=2.0)
-        if input(f"brick {n}: put a brick between the fingers, Enter = go (q = quit): ").strip().lower() == "q":
+        WAITING_INPUT[0] = True
+        try:
+            answer = input(f"brick {n}: put a brick between the fingers, Enter = go (q = stop, go home): ")
+        except KeyboardInterrupt:
+            answer = ""
+        finally:
+            WAITING_INPUT[0] = False
+        check_stop()
+        if answer.strip().lower() == "q":
             raise Stop("quit")
         pose[GRIP] = GRIP_HOLD
         arm.glide(pose, min_s=1.5)
@@ -499,9 +573,10 @@ def main() -> None:
         print("dry run: nothing opened or moved")
         return
 
-    if STOP_FILE.exists():
-        STOP_FILE.unlink()
-        print(f"removed an old {STOP_FILE}", flush=True)
+    for f in (STOP_FILE, ESTOP_FILE):
+        if f.exists():
+            f.unlink()
+            print(f"removed an old {f}", flush=True)
     a.out.mkdir(parents=True, exist_ok=True)
     from run_policy import make_robot
     from vision.inspector import Inspector
@@ -527,16 +602,25 @@ def main() -> None:
     log = (a.out / "cycles.jsonl").open("a")
     emit("state", "HOME", note="sort_cycle started")
     n = 0
+    arm = None
+    signal.signal(signal.SIGINT, on_sigint)   # Ctrl+C: once = stop + home, twice = freeze, 3x = quit at once
+    print("Stop: Ctrl+C (or ./sort --stop) = drop the brick and go home; Ctrl+C twice (or ./sort --estop) = freeze.",
+          flush=True)
     try:
         arm = Arm(robot)
-        while a.bricks == 0 or n < a.bricks:
-            n += 1
-            print(f"\n=== brick {n} ===", flush=True)
-            cycle(arm, side, inspector, pick, place, a, n, a.out, log)
-        emit("state", "DONE")
-    except (Stop, KeyboardInterrupt) as e:
-        print(f"\nstopped: {e or 'Ctrl+C'}. The arm holds where it is.", flush=True)
-        emit("state", "STOP", note=str(e))
+        try:
+            while a.bricks == 0 or n < a.bricks:
+                n += 1
+                print(f"\n=== brick {n} ===", flush=True)
+                cycle(arm, side, inspector, pick, place, a, n, a.out, log)
+            emit("state", "DONE")
+            go_home(arm, f"{n} brick(s) done", drop=False)
+        except (Stop, KeyboardInterrupt) as e:
+            emit("state", "STOP", note=str(e) or "Ctrl+C")
+            go_home(arm, str(e) or "Ctrl+C")
+    except EStop as e:
+        if arm is not None:
+            freeze(arm, str(e))
     finally:
         if FEED is not None:
             FEED.stop()
