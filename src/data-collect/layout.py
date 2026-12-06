@@ -6,6 +6,10 @@ import numpy as np
 from pxr import Usd, UsdGeom
 from scipy.spatial.transform import Rotation
 
+BRICK_SHAPES = ("2-2-2", "4-2-1", "2-2-4")
+MAX_BRICKS = 16  # Six arena bricks and five bricks on each plate.
+
+
 TAPE_BOUNDS = ((0.148, -0.090), (0.355, 0.165))
 PLATE_SLOTS = {"green": (0.070, -0.189), "blue": (0.280, -0.178)}
 
@@ -17,6 +21,13 @@ PALETTE = {
     "lime": (0.24, 0.64, 0.008), "blue": (0.008, 0.065, 0.68),
     "purple": (0.30, 0.012, 0.54), "pink": (0.86, 0.012, 0.24),
 }
+
+
+def pool_shapes(shape):
+    if shape == "mixed":
+        groups = (MAX_BRICKS + len(BRICK_SHAPES) - 1) // len(BRICK_SHAPES)
+        return BRICK_SHAPES * groups
+    return (shape,) * MAX_BRICKS
 
 
 @cache
@@ -40,11 +51,22 @@ def asset_info(path):
 
 def layout(seed, assets, shape="2-2-2", brick_color=None, plate_color=None):
     rng = np.random.default_rng(seed)
+    shapes = pool_shapes(shape)
+    slots = np.arange(len(shapes))
+    if shape == "mixed":
+        shape_rng = np.random.default_rng([seed, 4])
+        # Each group has one body of each shape. Shuffle each group separately.
+        for group in slots.reshape(-1, len(BRICK_SHAPES)):
+            shape_rng.shuffle(group)
+    slot_order = iter(slots)
+
     def brick_item(color, xy):
-        asset = asset_info(assets / f"duplo-brick-{shape}.usd")
+        slot = int(next(slot_order))
+        brick_shape = shapes[slot]
+        asset = asset_info(assets / f"duplo-brick-{brick_shape}.usd")
         if color not in asset["colors"]:
             raise ValueError(f"Select a brick color from {asset['colors']}.")
-        return dict(**asset, shape=shape, color=color, xy=list(xy))
+        return dict(**asset, shape=brick_shape, pool_slot=slot, color=color, xy=list(xy))
 
     plate = asset_info(assets / "plate.usd")
     if plate_color == "light_blue":
@@ -80,7 +102,7 @@ def layout(seed, assets, shape="2-2-2", brick_color=None, plate_color=None):
             )
         )
     plate_bricks = []
-    for item in plates:
+    for plate_index, item in enumerate(plates):
         yaw = item["yaw"]
         rotation = np.array([[np.cos(yaw), -np.sin(yaw)], [np.sin(yaw), np.cos(yaw)]])
         center = np.array(item["xy"])
@@ -88,6 +110,8 @@ def layout(seed, assets, shape="2-2-2", brick_color=None, plate_color=None):
         item["drop_xy"] = (center + rotation @ drop).tolist()
         # Place bricks in the flat center of the round dish, away from its raised rim.
         count = int(plate_rng.integers(0, 6))
+        if shape == "mixed" and plate_index == 1 and len(bricks) + len(plate_bricks) == 1:
+            count = max(1, count)
         forward = drop / np.linalg.norm(drop)
         across = np.array([-forward[1], forward[0]])
         slots = [(-0.040, -0.020), (-0.040, 0.020), (0, -0.040), (0, 0), (0, 0.040)]
@@ -99,17 +123,28 @@ def layout(seed, assets, shape="2-2-2", brick_color=None, plate_color=None):
             plate_bricks.append(obj)
     orientation_rng = np.random.default_rng([seed, 3])
     boxes = []
+    placed_on_plates = []
     for brick in bricks + plate_bricks:
         rotation = Rotation.random(random_state=orientation_rng)
         half = np.abs(rotation.as_matrix()) @ np.asarray(brick["size"]) / 2
         xy = np.asarray(brick["xy"])
         bottom = brick.get("support_z", 0) + 0.005
+        if shape == "mixed" and "plate_color" in brick:
+            # Leave out a plate brick if its starting pose touches another brick.
+            if any(
+                np.all(np.abs(xy - other_xy) < half[:2] + extent[:2] + 0.003)
+                for other_xy, extent, _ in boxes
+            ):
+                continue
+            placed_on_plates.append(brick)
         for other_xy, other_half, top in boxes:
             if np.all(np.abs(xy - other_xy) < half[:2] + other_half[:2] + 0.002):
                 bottom = max(bottom, top + 0.003)
         brick["spawn_z"] = float(bottom + half[2])
         brick["spawn_quat_wxyz"] = rotation.as_quat()[[3, 0, 1, 2]].tolist()
         boxes.append((xy, half, bottom + 2 * half[2]))
+    if shape == "mixed":
+        plate_bricks = placed_on_plates
     target_plate = plate_color or str(plate_rng.choice(list(PLATE_SLOTS)))
     plates.sort(key=lambda item: item["color"] != target_plate)
 

@@ -1,6 +1,6 @@
 # Collector design
 
-The operator selects the brick and the plate by color. One demonstration gives two episodes. The arm keeps its grasp between episodes. The inspection camera can be either D415. Its role does not change the recorded streams.
+The operator selects the brick and the plate by color. Planner collection ends at presentation by default. A full transfer gives two training episodes. The arm keeps its grasp between episodes. The inspection camera can be either D415. Its role does not change the recorded streams.
 
 ```mermaid
 flowchart LR
@@ -21,7 +21,8 @@ flowchart LR
 stateDiagram-v2
   [*] --> Pick
   Pick --> Hold: Brick reaches inspection point
-  Hold --> Place: Destination is available
+  Hold --> Saved: Successful pick-only presentation
+  Hold --> Place: Full transfer requested
   Place --> Saved: Brick rests on selected plate
   Pick --> Discarded: Cancel or failed grasp
   Place --> Discarded: Cancel or failed placement

@@ -72,6 +72,10 @@ def dataset_camera_keys(features: dict) -> dict[str, str]:
         source = IMAGE_PREFIX + name
         if source in features:
             keys.setdefault(camera, source)
+    for camera in CAMERAS:
+        source = IMAGE_PREFIX + camera + "_rgb"
+        if source in features:
+            keys.setdefault(camera, source)
     return keys
 
 

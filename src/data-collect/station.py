@@ -15,10 +15,13 @@ from actuator_profile import joint_overrides
 from asset_paths import HDRI_DIR, SCENE_ASSETS, STATION_ARM_USD
 from layout import layout
 from lighting import Lighting
+from camera_randomization import sensor_rgb
+from gripper_wrench import GripperWrenches, PROFILE_LINK, pulse_schedule
 from planner import HOME
 from so101_joints import JOINT_NAMES, normalized
 from station_geometry import StationGeometry, tape_strips
 from station_pool import ObjectPool, spawn_pool
+from station_surface import TABLE_RGB, contact_material, station_materials, table_finish, table_smudges
 
 
 def box(stage, path, center, size, color):
@@ -30,14 +33,16 @@ def box(stage, path, center, size, color):
     return shape.GetPrim()
 
 
-def table(stage, path, origin, bounds):
+def table(stage, path, origin, bounds, material=None):
     surface = box(
         stage,
         path + "/Table",
         origin + [0.15, 0, -0.02],
         (1.1, 1.1, 0.04),
-        (0.66, 0.63, 0.57),
+        TABLE_RGB,
     )
+    if material is not None:
+        UsdShade.MaterialBindingAPI.Apply(surface).Bind(material, materialPurpose="physics")
     UsdPhysics.CollisionAPI.Apply(surface)
     contact = PhysxSchema.PhysxCollisionAPI.Apply(surface)
     contact.CreateContactOffsetAttr(0.001)
@@ -84,11 +89,8 @@ class Station(StationGeometry):
         self.origins[:, 1] = 3 * np.arange(self.n)
         lighting = Lighting(args.lighting, HDRI_DIR, args.seed)
         sky = lighting.spawn_global(stage)
-        material = UsdShade.Material.Define(stage, "/World/PlasticContact")
-        friction = UsdPhysics.MaterialAPI.Apply(material.GetPrim())
-        friction.CreateStaticFrictionAttr(1.2)
-        friction.CreateDynamicFrictionAttr(1.0)
-        friction.CreateRestitutionAttr(0.0)
+        material = contact_material(stage, "/World/PlasticContact", 1.2, 1.0)
+        self.surface_settings = []
         self.layouts = []
         self.camera_paths = {}
         for i, origin in enumerate(self.origins):
@@ -121,8 +123,15 @@ class Station(StationGeometry):
                     PhysxSchema.PhysxRigidBodyAPI.Apply(
                         link
                     ).CreateMaxDepenetrationVelocityAttr(5.0)
-            table(stage, path, origin, info["tape_bounds"])
-            spawn_pool(stage, path, origin, info["plates"], material, args.shape)
+            table_material = None
+            if args.domain_randomization:
+                materials, settings = station_materials(stage, path, info["seed"])
+                material = materials["Plastic"]
+                table_material = materials["Table"]
+                self.surface_settings.append(settings)
+            table(stage, path, origin, info["tape_bounds"], table_material)
+            spawn_pool(stage, path, origin, info["plates"], material, args.shape,
+                       smudges=args.domain_randomization)
             self._configure_station(args, info, path, origin, lighting, sky)
 
         self.sensors = {}
@@ -159,7 +168,20 @@ class Station(StationGeometry):
         self._configure_drives(args.actuator_profile)
         self._settle(args)
 
+    def plan_gripper_wrench(self, i, frames):
+        layout = self.layouts[i]
+        plan = pulse_schedule(layout["seed"], frames, self.fps, self.physics_hz, self.wrench_profile)
+        self.gripper_wrenches.schedule(i, plan)
+        layout["gripper_wrench"] = plan
+
     def _settle(self, args):
+        self.gripper_wrenches = None
+        if getattr(args, "gripper_wrench", False):
+            self.wrench_profile = getattr(args, "wrench_profile", "wrist")
+            link_index = self.arm.shared_metatype.link_names.index(PROFILE_LINK[self.wrench_profile])
+            self.gripper_wrenches = GripperWrenches(self.arm, link_index, self.rows)
+        if args.domain_randomization:
+            self._randomize_station()
         self.pool.reset(self.layouts)
         q = self.arm.get_dof_positions().clone()
         q[:, self.ids] = torch.as_tensor(HOME, device=self.device, dtype=q.dtype)
@@ -189,6 +211,7 @@ class Station(StationGeometry):
             "effort_limit_sim": "max_forces",
             "velocity_limit_sim": "max_velocities",
         }
+        self.gain_baselines = {}
         for field, attr in fields.items():
             getter = getattr(self.arm, "get_dof_" + attr)
             values = getter().clone()
@@ -207,7 +230,34 @@ class Station(StationGeometry):
                     )
             getattr(self.arm, "set_dof_" + attr)(values, self.rows.to(values.device))
             torch.testing.assert_close(getter(), values)
+            if field in ("stiffness", "damping"):
+                self.gain_baselines[attr] = values
         self.actuator_profile = {**profile, "actuators": overrides}
+
+    def _randomize_station(self):
+        scales = []
+        for i, (origin, info) in enumerate(zip(self.origins, self.layouts, strict=True)):
+            seed = info["seed"]
+            rng = np.random.default_rng([seed, 603])
+            scales.append(rng.uniform(0.92, 1.08, (2, len(self.ids))))
+            settings = info.setdefault("domain_randomization", {})
+            settings["contact"] = self.surface_settings[i]
+            path = f"/World/env_{i:06d}"
+            settings["table_smudges"] = table_smudges(self.stage, path, origin, seed)
+            settings["table_finish"] = table_finish(self.stage, path, seed)
+            settings["drives"] = {name: {} for name in JOINT_NAMES}
+
+        scales = np.asarray(scales)
+        for axis, (field, attr) in enumerate([("stiffness", "stiffnesses"), ("damping", "dampings")]):
+            values = self.gain_baselines[attr].clone()
+            factors = torch.as_tensor(scales[:, axis], device=values.device, dtype=values.dtype)
+            values[:, self.ids] *= factors
+            getattr(self.arm, "set_dof_" + attr)(values, self.rows.to(values.device))
+            actual = getattr(self.arm, "get_dof_" + attr)()
+            torch.testing.assert_close(actual, values)
+            for info, row in zip(self.layouts, actual[:, self.ids].cpu().tolist(), strict=True):
+                for name, value in zip(JOINT_NAMES, row, strict=True):
+                    info["domain_randomization"]["drives"][name][field] = value
 
     def _create_camera(self, path, location, quat, aperture, vertical_aperture, focal):
         name = path.rsplit("/", 1)[1]
@@ -252,16 +302,26 @@ class Station(StationGeometry):
         q = self.arm.get_dof_positions().clone()
         q[:, self.ids] = torch.as_tensor(targets, device=self.device, dtype=q.dtype)
         self.arm.set_dof_position_targets(q, self.rows)
-        SimulationManager.step(steps=self.next_physics_steps(), update_fabric=True)
+        first_tick = self.elapsed_ticks
+        steps = self.next_physics_steps()
+        if self.gripper_wrenches is None:
+            SimulationManager.step(steps=steps, update_fabric=True)
+        else:
+            for tick in range(first_tick, self.elapsed_ticks):
+                self.gripper_wrenches.apply_tick(tick)
+                SimulationManager.step(steps=1, update_fabric=True)
         self.render()
 
     def read(self, i=0):
         images = {}
         for name in self.camera_render_sizes:
             parent = "/Robot/gripper" if name == "wrist" else ""
-            index = self.camera_indices[f"/World/env_{i:06d}{parent}/{name}"]
+            path = f"/World/env_{i:06d}{parent}/{name}"
+            index = self.camera_indices[path]
             pixels = self.frames[name][index]
-            if name in self.camera_maps:
+            if path in self.camera_transforms:
+                pixels = sensor_rgb(pixels, self.camera_transforms[path], self.frame_index)
+            elif name in self.camera_maps:
                 pixels = cv2.remap(pixels, self.camera_maps[name], None, cv2.INTER_LINEAR)
             images[name + "_rgb"] = np.ascontiguousarray(pixels)
         return normalized(self.joints()[i]), images, self.truth(i)

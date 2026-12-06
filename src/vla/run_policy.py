@@ -66,8 +66,9 @@ def load_policy(model_dir: Path, device: str, rename_map: dict, n_action_steps: 
     cfg.device = device
     post_overrides = {}
     if n_action_steps:
-        if not 1 <= n_action_steps <= cfg.chunk_size:
-            raise ValueError(f"--n-action-steps must be between 1 and {cfg.chunk_size}")
+        limit = cfg.horizon - cfg.n_obs_steps + 1 if cfg.type == "diffusion" else cfg.chunk_size
+        if not 1 <= n_action_steps <= limit:
+            raise ValueError(f"--n-action-steps must be between 1 and {limit}")
         rtc_steps = getattr(cfg, "rtc_steps", 0)
         if rtc_steps and not rtc_steps <= n_action_steps <= cfg.chunk_size - rtc_steps:
             raise ValueError(f"--n-action-steps must be between {rtc_steps} and {cfg.chunk_size - rtc_steps} "
@@ -75,7 +76,13 @@ def load_policy(model_dir: Path, device: str, rename_map: dict, n_action_steps: 
         cfg.n_action_steps = n_action_steps
         if cfg.type == "g05" and cfg.use_stepwise_action_norm:
             post_overrides["g05_stepwise_unnormalizer"] = {"n_action_steps": n_action_steps}
-    policy = get_policy_class(cfg.type).from_pretrained(model_dir, config=cfg)
+    policy_cls = get_policy_class(cfg.type)
+    if cfg.type == "diffusion":
+        # The saved policy contains the complete vision backbone.
+        cfg.pretrained_backbone_weights = None
+        policy = policy_cls.from_pretrained(model_dir, config=cfg, strict=True)
+    else:
+        policy = policy_cls.from_pretrained(model_dir, config=cfg)
     policy.to(device).eval()
     overrides = {"device_processor": {"device": device}}
     if rename_map:

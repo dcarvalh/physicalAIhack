@@ -4,14 +4,11 @@ from functools import cache
 
 import numpy as np
 import torch
-from pxr import Gf, Usd, UsdGeom, UsdPhysics, UsdShade
+from pxr import Gf, Sdf, Usd, UsdGeom, UsdPhysics, UsdShade, Vt
 
 from asset_paths import SCENE_ASSETS
-from layout import PALETTE, asset_info
+from layout import PALETTE, asset_info, pool_shapes
 from station_geometry import object_prim
-
-
-MAX_BRICKS = 16  # Six bricks in the arena and five on each plate.
 
 
 def parked(slot):
@@ -19,15 +16,42 @@ def parked(slot):
     return [3.0 + slot * 0.2, 0.0, -2.0]
 
 
-def spawn_pool(stage, path, origin, plates, material, shape):
-    for slot in range(MAX_BRICKS):
+def add_smudge(stage, path, seed):
+    # Change the roughness on a small part of one face. The mark moves with the mesh.
+    mesh = UsdGeom.Mesh.Get(stage, path + "/Model/Mesh")
+    points = np.asarray(mesh.GetPointsAttr().Get())
+    low, high = points.min(axis=0), points.max(axis=0)
+    rng = np.random.default_rng(seed)
+    center = low + rng.uniform(0.30, 0.70, 3) * (high - low)
+    face = int(rng.integers(3))
+    center[face] = high[face]
+    radius = (high - low) * [0.23, 0.20, 0.24]
+    distance = np.sum(((points - center) / radius) ** 2, axis=1)
+    roughness = (0.25 + 0.16 * np.exp(-0.5 * distance)).astype(np.float32)
+    values = UsdGeom.PrimvarsAPI(mesh).CreatePrimvar(
+        "smudgeRoughness", Sdf.ValueTypeNames.FloatArray, UsdGeom.Tokens.vertex
+    )
+    values.Set(Vt.FloatArray.FromNumpy(roughness))
+    reader = UsdShade.Shader.Define(stage, path + "/Model/Plastic/Smudge")
+    reader.CreateIdAttr("UsdPrimvarReader_float")
+    reader.CreateInput("varname", Sdf.ValueTypeNames.String).Set("smudgeRoughness")
+    surface = UsdShade.Shader.Get(stage, path + "/Model/Plastic/Surface")
+    surface.GetInput("roughness").ConnectToSource(
+        reader.CreateOutput("result", Sdf.ValueTypeNames.Float)
+    )
+
+
+def spawn_pool(stage, path, origin, plates, material, shape, *, smudges=False):
+    for slot, brick_shape in enumerate(pool_shapes(shape)):
         x, y, z = parked(slot)
         item = dict(
-            asset_info(SCENE_ASSETS / f"duplo-brick-{shape}.usd"),
+            asset_info(SCENE_ASSETS / f"duplo-brick-{brick_shape}.usd"),
             color="red", xy=[x, y], spawn_z=z, spawn_quat_wxyz=[1, 0, 0, 0],
         )
         prim = f"{path}/Brick{slot}"
         object_prim(stage, prim, item, origin, True, material)
+        if smudges:
+            add_smudge(stage, prim, slot)
     for j, plate in enumerate(plates):
         prim = f"{path}/Plate{j}"
         object_prim(stage, prim, plate, origin, False, material)
@@ -54,6 +78,7 @@ class ObjectPool:
         self.rows = {path: i for i, path in enumerate(self.bricks.prim_paths)}
         self.plate_rows = {path: i for i, path in enumerate(self.plates.prim_paths)}
         self.colors = {}
+        self.slots_per_station = len(self.rows) // len(origins)
 
     def color(self, path, item):
         color = item["color"]
@@ -78,18 +103,18 @@ class ObjectPool:
             env = f"/World/env_{i:06d}"
             items = info["bricks"] + info["plate_bricks"]
             active = []
-            for slot in range(MAX_BRICKS):
+            for slot in range(self.slots_per_station):
                 path = f"{env}/Brick{slot}"
                 row = self.rows[path]
-                if slot < len(items):
-                    item = items[slot]
-                    xyz = [*item["xy"], item["spawn_z"]]
-                    quat = np.roll(item["spawn_quat_wxyz"], -1)
-                    self.color(path, item)
-                    gravity[row] = 0
-                    active.append(row)
-                else:
-                    xyz, quat = parked(slot), [0, 0, 0, 1]
+                bricks_np[row] = [*(origin + parked(slot)), 0, 0, 0, 1]
+            for item in items:
+                path = f"{env}/Brick{item['pool_slot']}"
+                row = self.rows[path]
+                xyz = [*item["xy"], item["spawn_z"]]
+                quat = np.roll(item["spawn_quat_wxyz"], -1)
+                self.color(path, item)
+                gravity[row] = 0
+                active.append(row)
                 bricks_np[row] = [*(origin + xyz), *quat]
             self.active.append(active)
             for j, item in enumerate(info["plates"]):

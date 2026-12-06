@@ -19,7 +19,8 @@ def features(data, include_masks=False):
         spec[key] = {"dtype": "string", "shape": (1,), "names": None}
     for key, dtype in (("capture_time_s", "float64"), ("capture_index", "int64")):
         spec[key] = {"dtype": dtype, "shape": (1,), "names": None}
-    streams = RGB + (DEPTH if any(name in data for name in DEPTH) else ())
+    rgb = RGB if "side_rgb" in data else ("overhead_rgb", "wrist_rgb")
+    streams = rgb + (DEPTH if any(name in data for name in DEPTH) else ())
     if include_masks:
         for name, rgb_name in zip(MASKS, RGB, strict=True):
             if name not in data:
@@ -71,6 +72,8 @@ def add_stage(dataset, data, path, stage, settings, include_masks):
             }
         )
         for name in RGB:
+            if name not in data:
+                continue
             frame[f"observation.images.{name}"] = data[name][index].transpose(2, 0, 1)
         for name in DEPTH:
             if name in data:
@@ -94,20 +97,28 @@ def export(source, output, *, include_masks=False):
     paths = sorted(Path(source).glob("episode-*.h5"))
     if not paths:
         raise ValueError(f"No complete episode files in {source}.")
-    with h5py.File(paths[0]) as data:
-        spec = features(data, include_masks)
-        fps = json.loads(data.attrs["metadata"])["fps"]
-    for path in paths[1:]:
+    spec = fps = None
+    stage_paths = {"pick": paths, "place": []}
+    for path in paths:
         with h5py.File(path) as data:
-            if (
-                features(data, include_masks) != spec
-                or json.loads(data.attrs["metadata"])["fps"] != fps
-            ):
+            settings = json.loads(data.attrs["metadata"])
+            file_spec = features(data, include_masks)
+            if spec is None:
+                spec, fps = file_spec, settings["fps"]
+            if file_spec != spec or settings["fps"] != fps:
                 raise ValueError(f"Frame rate or camera shape differs in {path}.")
+            total = len(data["timestamp"])
+            split = int(data.attrs["pick_frames"])
+            if not 0 < split <= total or (split == total) != (settings.get("task") == "pick"):
+                raise ValueError(f"The pick frame count does not match the task in {path}.")
+            if split < total:
+                stage_paths["place"].append(path)
     output.parent.mkdir(exist_ok=True, parents=True)
     with TemporaryDirectory(prefix=".export-", dir=output.parent) as temp:
         root = Path(temp)
-        for stage in ("pick", "place"):
+        for stage, sources in stage_paths.items():
+            if not sources:
+                continue
             dataset = LeRobotDataset.create(
                 f"local/{stage}",
                 fps=fps,
@@ -117,7 +128,7 @@ def export(source, output, *, include_masks=False):
                 use_videos=False,
             )
             try:
-                for path in paths:
+                for path in sources:
                     with h5py.File(path) as data:
                         settings = json.loads(data.attrs["metadata"])
                         add_stage(dataset, data, path, stage, settings, include_masks)
@@ -131,7 +142,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "source", type=Path, help="Directory with complete episode files"
     )
-    parser.add_argument("output", type=Path, help="New directory for both datasets")
+    parser.add_argument("output", type=Path, help="New directory for the stage datasets")
     parser.add_argument(
         "--include-masks", action="store_true", help="Export all three simulation masks"
     )

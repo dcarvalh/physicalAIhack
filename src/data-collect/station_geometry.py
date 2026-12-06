@@ -8,6 +8,7 @@ from layout import PALETTE, layout
 from lighting import Lighting
 from asset_paths import SCENE_ASSETS, HDRI_DIR
 from camera_calibration import CLASSIC_NAMES, inspection_point, render_projection, scale_intrinsics
+from camera_randomization import sample_camera
 from so101_joints import LOW, HIGH
 
 
@@ -129,17 +130,26 @@ class StationGeometry:
         self.calibrated_optics = {}
         self.camera_maps = {}
         self.camera_render_sizes = args.camera_sizes.copy()
-        for name, entry in args.camera_calibration.items():
-            width, height = args.camera_sizes[name]
-            intrinsics = scale_intrinsics(
-                entry["intrinsics"], entry["size"], (width, height)
-            )
-            focal, pixel_map = render_projection(
-                intrinsics, entry["distortion"], width, height
-            )
-            self.calibrated_optics[name] = (intrinsics, focal)
-            if pixel_map is not None:
+        self.camera_transforms = {}
+        for name, (width, height) in args.camera_sizes.items():
+            entry = args.camera_calibration.get(name)
+            if entry is not None:
+                intrinsics = scale_intrinsics(entry["intrinsics"], entry["size"], (width, height))
+                distortion = entry["distortion"]
+            elif args.domain_randomization:
+                vfov = args.wrist_vfov if name == "wrist" else args.d415_vfov
+                fy = height / (2 * np.tan(np.deg2rad(vfov) / 2))
+                intrinsics = [fy, fy, (width - 1) / 2, (height - 1) / 2]
+                distortion = [0.0] * 5
+            else:
+                continue
+            focal, pixel_map = render_projection(intrinsics, distortion, width, height)
+            # Leave a margin for small changes to the output intrinsics.
+            if args.domain_randomization:
+                focal *= 0.96
+            elif pixel_map is not None:
                 self.camera_maps[name] = pixel_map
+            self.calibrated_optics[name] = (intrinsics, focal)
             self.camera_render_sizes[name] = max(2, width), max(2, height)
 
     def _spawn_cameras(self, args, info, path, origin, update=False):
@@ -162,37 +172,53 @@ class StationGeometry:
             ("wrist", info["wrist_xyz"], None, [0, 1, 0], args.wrist_vfov),
         ]:
             wrist = name == "wrist"
-            width, height = args.camera_sizes[name]
+            entry = args.camera_calibration.get(name)
+            active = name in self.camera_render_sizes
+            width, height = args.camera_sizes.get(name, entry["size"] if entry else (640, 360))
             aperture = 20.955
             vertical_aperture = None
-            entry = args.camera_calibration.get(name)
-            if entry is not None:
+            if entry:
                 pos, quat = entry["pos"], entry["quat_wxyz"]
+            else:
+                if wrist:
+                    rot = Rotation.from_euler("x", -45, degrees=True)
+                    if args.domain_randomization:
+                        pos = [-0.005, 0.060, -0.062]
+                    else:
+                        rot *= Rotation.from_euler("xyz", info["wrist_rpy_deg"], degrees=True)
+                else:
+                    rot = camera_rot(pos, target, up)
+                quat = rot.as_quat()[[3, 0, 1, 2]].tolist()
+
+            parent = path + ("/Robot/gripper" if wrist else "")
+            camera_path = f"{parent}/{name}"
+            sensor = None
+            intrinsics = None
+            if name in self.calibrated_optics:
                 intrinsics, focal_px = self.calibrated_optics[name]
-                _, fy, _, cy = intrinsics
-                top = np.arctan((cy + 0.5) / fy)
-                bottom = np.arctan((height - cy - 0.5) / fy)
-                vfov = float(np.rad2deg(top + bottom))
+                distortion = entry["distortion"] if entry else [0.0] * 5
+                if args.domain_randomization:
+                    pos, quat, intrinsics, sensor, transform = sample_camera(
+                        info["seed"], name, pos, quat, intrinsics, distortion,
+                        (width, height), focal_px
+                    )
+                    self.camera_transforms[camera_path] = transform
                 render_width, render_height = self.camera_render_sizes[name]
                 focal = aperture * focal_px / render_width
                 vertical_aperture = aperture * render_height / render_width
             else:
-                # Apply mount jitter to a fixed nominal optical axis.
-                if wrist:
-                    rot = Rotation.from_euler("x", -45, degrees=True)
-                    rot *= Rotation.from_euler(
-                        "xyz", info["wrist_rpy_deg"], degrees=True
-                    )
-                else:
-                    rot = camera_rot(pos, target, up)
-                quat = rot.as_quat()[[3, 0, 1, 2]].tolist()
                 focal = aperture * height / width / (2 * np.tan(np.deg2rad(vfov) / 2))
+                if entry:
+                    intrinsics = entry["intrinsics"]
+            if intrinsics is not None:
+                _, fy, _, cy = intrinsics
+                top = np.arctan((cy + 0.5) / fy)
+                bottom = np.arctan((height - cy - 0.5) / fy)
+                vfov = float(np.rad2deg(top + bottom))
             location = pos if wrist else origin + pos
-            parent = path + ("/Robot/gripper" if wrist else "")
-            camera_path = f"{parent}/{name}"
-            if not update:
+            if active and not update:
                 self._create_camera(camera_path, location, quat, aperture, vertical_aperture, focal)
-            elif wrist and entry is None:
+            elif active and (args.domain_randomization or (wrist and entry is None)):
                 prim = self.stage.GetPrimAtPath(camera_path)
                 prim.GetAttribute("xformOp:translate").Set(Gf.Vec3d(*location))
                 prim.GetAttribute("xformOp:orient").Set(Gf.Quatf(*quat))
@@ -205,11 +231,14 @@ class StationGeometry:
                 "parent": "gripper" if wrist else "table",
             }
             if entry is not None:
-                settings.update(
-                    classic_camera=CLASSIC_NAMES[name],
-                    intrinsics=intrinsics,
-                    distortion=entry["distortion"],
-                )
+                settings["classic_camera"] = CLASSIC_NAMES[name]
+            if intrinsics is not None:
+                settings["intrinsics"] = intrinsics
+                settings["distortion"] = entry["distortion"] if entry else [0.0] * 5
+            if sensor:
+                settings["sensor"] = sensor
+            if not active:
+                settings["rendered"] = False
             info.setdefault("cameras", {})[name] = settings
         if args.camera_calibration:
             del info["wrist_xyz"], info["wrist_rpy_deg"]

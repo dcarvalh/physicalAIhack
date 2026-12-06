@@ -286,3 +286,38 @@ def test_rgb_only_capture_and_export_schema(tmp_path):
     with h5py.File(writer.finish()) as data:
         assert set(data) == {"action", "state", "timestamp", *RGB}
         assert {k.split(".")[-1] for k in features(data) if k.startswith("observation.images.")} == set(RGB)
+
+
+@pytest.mark.parametrize("with_pair", [False, True])
+def test_export_pick_only_and_legacy_episodes(tmp_path, monkeypatch, with_pair):
+    from export_lerobot import export
+    from lerobot.datasets.lerobot_dataset import LeRobotDataset
+
+    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+    monkeypatch.setenv("HF_DATASETS_OFFLINE", "1")
+    raw, output = tmp_path / "raw", tmp_path / "export"
+    writer = episode(raw, task="pick")
+    with pytest.raises(ValueError):
+        writer.finish()
+    add(writer, "pick", 0)
+    with pytest.raises(ValueError, match="pick-only"):
+        add(writer, "place", 1)
+    add(writer, "pick", 1)
+    pick = writer.finish()
+    with h5py.File(pick) as data:
+        assert json.loads(data.attrs["metadata"])["task"] == "pick"
+        assert data.attrs["pick_frames"] == len(data["timestamp"]) == 2
+
+    if with_pair:
+        pair = save_pair(raw, "sim", False)
+    export(raw, output)
+    picked = LeRobotDataset("local/pick", root=output / "pick")
+    assert len(picked) == 2 + int(with_pair)
+    assert [picked[i]["capture_index"].item() for i in range(len(picked))
+            if picked[i]["pair_id"] == pick.stem] == [0, 1]
+    if with_pair:
+        placed = LeRobotDataset("local/place", root=output / "place")
+        assert len(placed) == 1
+        assert placed[0]["pair_id"] == pair.stem
+    else:
+        assert not (output / "place").exists()

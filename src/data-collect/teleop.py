@@ -50,7 +50,13 @@ def terminal_keys():
 
 def collect(station, leader, episode, fps, poll, wait=time.sleep, idle=None, task=None):
     """Record the observation before each action. Pause both at inspection."""
+    pick_only = bool(task and task.get("task") == "pick")
+    if pick_only:
+        from planner import DISTRACTOR_TOLERANCE_M, PRESENTATION_TOLERANCE_M
+
     stage = "ready"
+    other_starts = None
+    last_action = None
     try:
         if task:
             print(
@@ -63,6 +69,7 @@ def collect(station, leader, episode, fps, poll, wait=time.sleep, idle=None, tas
                     flush=True,
                 )
         print(
+            "s = start pick, i = confirm presentation and save, x = discard" if pick_only else
             "s = start pick, i = hold for inspection, r = start place, f = finish, x = discard",
             flush=True,
         )
@@ -78,7 +85,7 @@ def collect(station, leader, episode, fps, poll, wait=time.sleep, idle=None, tas
                 stage = "pick"
                 started = tick
                 print("Recording pick.", flush=True)
-            elif key == "i" and stage == "pick":
+            elif key == "i" and stage == "pick" and not pick_only:
                 stage = "inspect"
                 print(
                     "Holding the last target. Inspect the part, then press r.",
@@ -94,12 +101,32 @@ def collect(station, leader, episode, fps, poll, wait=time.sleep, idle=None, tas
             if stage in ("pick", "place"):
                 state, images, truth = station.read()
                 timestamp = time.monotonic() - started
+                if pick_only:
+                    others = truth["other_bricks_xyz_wxyz"][:, :3]
+                    if other_starts is None:
+                        other_starts = others.copy()
+                    travel = np.linalg.norm(others - other_starts, axis=1)
+                    if not np.all(travel <= DISTRACTOR_TOLERANCE_M):
+                        print("Discarded. A distractor moved more than 12 mm.", flush=True)
+                        episode.abort()
+                        return None
+                    if key == "i":
+                        distance = np.linalg.norm(truth["brick_xyz_wxyz"][:3] - task["inspection_xyz"])
+                        if not distance <= PRESENTATION_TOLERANCE_M:
+                            print(f"Discarded. The brick is {distance:.3f} m from the inspection point.", flush=True)
+                            episode.abort()
+                            return None
+                        episode.add("pick", state, last_action, images, timestamp, truth)
+                        path = episode.finish()
+                        print(f"Saved {path}.", flush=True)
+                        return path
                 action = joint_vector(leader.get_action())
                 sent = station.step_normalized(action)
+                last_action = action if sent is None else sent
                 episode.add(
                     stage,
                     state,
-                    action if sent is None else sent,
+                    last_action,
                     images,
                     timestamp,
                     truth,
@@ -158,10 +185,8 @@ def run_sim_teleop(sim, args, metadata, idle=None):
         leader = connect_calibrated(
             stack, make_arm("leader", args.leader_port, args.leader_id)
         )
-        episode = Episode(
-            args.output,
-            {**metadata, "source": "sim-teleop", "leader_id": args.leader_id},
-        )
+        metadata = {**metadata, "source": "sim-teleop", "leader_id": args.leader_id, "task": args.task}
+        episode = Episode(args.output, metadata)
         return collect(sim, leader, episode, args.fps, poll, idle=idle, task=metadata)
 
 

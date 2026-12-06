@@ -64,3 +64,16 @@ $PY src/vla/run_policy.py --model <dir> --dry-run --duration 10                 
   venv with the LeRobot build that was used for training (`lerobot[...,g05]==0.7.0`, or the NAT revision in `common.py`).
 - Follower `use_degrees=False`, because Studio records normalized units. Pi0.5 in PyTorch on XPU took ~1.5 s per
   chunk; that is why the loop uses OpenVINO exports.
+
+For closed-loop evaluation of a pick checkpoint on seeded Isaac Sim scenes, use the [simulation evaluator](../data-collect/README.md#evaluate-a-pick-checkpoint-in-simulation).
+
+A checkpoint trained with station-calibrated simulation data must include a
+top-level `sim_joint_map` object in `vla_meta.json`. Set `format_version` to
+`1`. Set `joints` to the six action feature names in order, including their
+`.pos` suffixes. Set `scale` and `offset` to the six values from the training
+dataset. The simulator adapter converts each state with
+`policy = scale * sim + offset`. After the checkpoint action processor runs,
+the adapter converts the absolute targets with `sim = (policy - offset) / scale`.
+Both conversions limit the five arm joints to −100 through 100 and the gripper
+to 0 through 100. At a limit, the inverse can lose information. Older checkpoints
+without this object use a scale of one and an offset of zero.

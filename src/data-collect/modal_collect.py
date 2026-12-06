@@ -43,8 +43,11 @@ image = (
     .pip_install("h5py==3.15.1")
 )
 
+base_image = image
 volume = modal.Volume.from_name("so101-station-test", create_if_missing=True)
-if modal.is_local():
+
+
+def add_station_files(image):
     COLLECTOR = Path(__file__).resolve().parent
     PROJECT = COLLECTOR.parents[1]
     image = (
@@ -60,6 +63,12 @@ if modal.is_local():
             ("test_", "modal_")
         ):
             image = image.add_local_file(path, "/project/src/data-collect/" + path.name)
+
+    return image
+
+
+if modal.is_local():
+    image = add_station_files(base_image)
 
 
 @app.function(
@@ -81,3 +90,27 @@ def collect(*args: str):
         )
     finally:
         volume.commit()
+
+
+@app.function(timeout=24 * 60 * 60, volumes={"/captures": volume})
+def wrench_pair(prefix: str, seed_a: int, seed_b: int, episodes: int = 50, envs: int = 12):
+    """Run two pick collections in separate GPU containers."""
+    if Path(prefix).name != prefix or not prefix or min(episodes, envs) < 1:
+        raise ValueError("Use a folder name and positive episode and environment counts.")
+    if min(seed_a, seed_b) < 0 or abs(seed_b - seed_a) < episodes:
+        raise ValueError("Use separate seed ranges.")
+    folders = [f"{prefix}-a", f"{prefix}-b"]
+    volume.reload()
+    for folder in folders:
+        if (Path("/captures") / folder).exists():
+            raise FileExistsError(folder)
+    calls = []
+    for folder, seed in zip(folders, (seed_a, seed_b), strict=True):
+        call = collect.spawn("planner", "--profile", "cloud", "--task", "pick",
+                             "--domain-randomization", "--gripper-wrench", "--envs", str(envs),
+                             "--episodes", str(episodes), "--fps", "30", "--physics-hz", "210",
+                             "--seed", str(seed), "--output", folder)
+        calls.append(call)
+        print(f"Started {folder} at seed {seed}, GPU call {call.object_id}", flush=True)
+    for call in calls:
+        call.get()

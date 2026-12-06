@@ -162,3 +162,81 @@ def test_continuous_planner_replaces_rejected_scenes(monkeypatch):
     assert events == [
         ("start", 7, 2), ("reset", 9, 2), ("reset", 11, 1),
     ]
+
+
+@pytest.mark.parametrize("target_error,other_error,success", [
+    (0.015, 0.011, True), (0.017, 0.0, False), (0.0, 0.013, False),
+])
+def test_pick_capture_checks_the_last_observation(tmp_path, target_error, other_error, success):
+    import json
+    import h5py
+    from collect import options, run_planner
+    from planner import HOME, plan
+    from so101_joints import normalized
+
+    pick = [0.23, -0.035, 0.012]
+    goal = np.array([0.25, -0.015, 0.084])
+    size = [0.0318, 0.0318, 0.02375]
+    args = options(["planner", "--output", str(tmp_path), "--fps", "1",
+                    "--episodes", "1", "--gripper-wrench", "--no-calibration"])
+    assert args.task == "pick"
+    frames = plan(pick, 0, size, goal, None, HOME, task="pick", fps=args.fps)
+    assert all(stage == "pick" for stage, _ in frames)
+
+    class Station:
+        actuator_profile = {}
+        elapsed_ticks = 0
+        steps = 0
+        q = HOME[None, :].copy()
+        layouts = [{
+            "settled": True, "inspection_xyz": goal.tolist(),
+            "bricks": [{"size": size, "color": "red"}],
+            "plates": [{"drop_xy": [8, 8], "color": "green"}],
+        }]
+
+        def plan_gripper_wrench(self, i, frames):
+            self.layouts[i]["gripper_wrench"] = {"frames": frames}
+
+        def joints(self):
+            return self.q.copy()
+
+        def truth(self, i):
+            terminal = self.steps == len(frames)
+            pos = goal + [target_error, 0, 0] if terminal else pick
+            return {"brick_xyz_wxyz": np.array([*pos, 1, 0, 0, 0]),
+                    "other_bricks_xyz_wxyz": np.array([[other_error * terminal, 0, 0, 1, 0, 0, 0]])}
+
+        def read(self, i):
+            pixel = np.full((1, 1, 3), self.steps, dtype=np.uint8)
+            return normalized(self.q[i]), {"overhead_rgb": pixel, "wrist_rgb": pixel}, self.truth(i)
+
+        def step(self, targets):
+            self.q = targets.copy()
+            self.steps += 1
+            self.elapsed_ticks += args.physics_hz
+
+    sim = Station()
+    assert run_planner(sim, args) == int(success)
+    assert sim.steps == len(frames)
+    assert not list(tmp_path.glob("*.partial"))
+    files = list(tmp_path.glob("*.h5"))
+    assert len(files) == int(success)
+    if success:
+        with h5py.File(files[0]) as data:
+            metadata = json.loads(data.attrs["metadata"])
+            assert metadata["task"] == "pick"
+            assert metadata["station"]["gripper_wrench"]["frames"] == len(frames)
+            assert data.attrs["pick_frames"] == len(frames) + 1 == len(data["action"])
+            assert data["wrist_rgb"][-1, 0, 0, 0] == len(frames)
+            np.testing.assert_array_equal(data["action"][-1], data["action"][-2])
+            np.testing.assert_allclose(data[f"truth/{len(frames)}/brick_xyz_wxyz"][:3],
+                                       goal + [target_error, 0, 0])
+
+
+def test_randomized_planner_wrench_can_be_disabled_for_evaluation(tmp_path):
+    from collect import options
+
+    base = ["planner", "--output", str(tmp_path), "--no-calibration"]
+    assert not options(base).gripper_wrench
+    assert options([*base, "--domain-randomization"]).gripper_wrench
+    assert not options([*base, "--domain-randomization", "--no-gripper-wrench"]).gripper_wrench

@@ -194,3 +194,48 @@ class TeleopTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_sim_pick_confirms_presentation_with_last_target(tmp_path, monkeypatch):
+    import json
+    from contextlib import nullcontext
+
+    import h5py
+    from collect import options
+
+    args = options(["sim-teleop", "--output", str(tmp_path), "--leader-id", "test",
+                    "--leader-port", "unused", "--no-calibration"])
+    assert args.task == "pick"
+    monkeypatch.setattr(teleop, "terminal_keys", lambda: nullcontext(iter(["s", "i"]).__next__))
+    leader = Mock()
+    command = np.arange(6, dtype=np.float32)
+    leader.get_action.return_value = dict(zip(teleop.JOINTS, command))
+    monkeypatch.setattr(teleop, "make_arm", lambda *_, **__: leader)
+    monkeypatch.setattr(teleop, "connect_calibrated", lambda _, arm: arm)
+    goal = np.array([0.24, 0.02, 0.09])
+    meta = {"inspection_xyz": goal.tolist(), "brick_color": "red", "plate_color": "green",
+            "fps": args.fps}
+    for target_error, other_error, accepted in [(0.01, 0, True), (0.02, 0, False), (0, 0.02, False)]:
+        station = Mock()
+
+        def read():
+            step = station.step_normalized.call_count
+            pos = goal + [target_error, 0, 0] if step else [0.2, 0.0, 0.01]
+            rgb = np.full((2, 2, 3), step, dtype=np.uint8)
+            truth = {"brick_xyz_wxyz": np.array([*pos, 1, 0, 0, 0]),
+                     "other_bricks_xyz_wxyz": np.array([[other_error * step, 0, 0, 1, 0, 0, 0]])}
+            return command * step, {"wrist_rgb": rgb, "overhead_rgb": rgb}, truth
+
+        station.read.side_effect = read
+        station.step_normalized.return_value = None
+        path = teleop.run_sim_teleop(station, args, meta)
+        assert bool(path) == accepted
+        assert station.step_normalized.call_count == 1
+        if accepted:
+            with h5py.File(path) as capture:
+                assert json.loads(capture.attrs["metadata"])["task"] == "pick"
+                assert capture.attrs["pick_frames"] == len(capture["action"]) == 2
+                np.testing.assert_equal(capture["action"][-1], command)
+                np.testing.assert_equal(capture["wrist_rgb"][-1], 1)
+    assert len(list(tmp_path.glob("*.h5"))) == 1
+    assert not list(tmp_path.glob("*.partial"))

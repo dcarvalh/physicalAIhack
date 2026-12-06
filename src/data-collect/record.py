@@ -1,4 +1,4 @@
-"""Write one pick and place episode to a local HDF5 file."""
+"""Write a pick or a pick-and-place episode to a local HDF5 file."""
 
 import json
 from pathlib import Path
@@ -44,6 +44,7 @@ class Episode:
         self._file.attrs["format_version"] = 1
         self._columns = {}
         self._size = 0
+        self._pick_only = metadata.get("task") == "pick"
         self._pick = 0
         self._last_time = -np.inf
 
@@ -53,6 +54,8 @@ class Episode:
             raise ValueError("The episode is closed.")
         if stage not in ("pick", "place"):
             raise ValueError("Use the pick or place stage.")
+        if self._pick_only and stage == "place":
+            raise ValueError("A pick-only episode accepts only pick frames.")
         if (stage == "place" and self._pick == 0) or (
             stage == "pick" and self._pick < self._size
         ):
@@ -60,7 +63,8 @@ class Episode:
         timestamp = float(timestamp)
         if not np.isfinite(timestamp) or timestamp <= self._last_time:
             raise ValueError("Capture times must be finite and increase.")
-        streams = RGB + (DEPTH if any(name in images for name in DEPTH) else ())
+        rgb = ("overhead_rgb", "wrist_rgb") if set(images) == {"overhead_rgb", "wrist_rgb"} else RGB
+        streams = rgb + (DEPTH if any(name in images for name in DEPTH) else ())
         if set(images).intersection(MASKS):
             streams += MASKS
         if set(images) != set(streams):
@@ -136,9 +140,11 @@ class Episode:
         self._last_time = timestamp
 
     def finish(self):
-        """Close the file and publish both stages with one rename."""
-        if not self._file or not 0 < self._pick < self._size:
-            raise ValueError("Finish requires an open episode with both stages.")
+        """Close the file and publish the completed episode with one rename."""
+        if not self._file or self._pick == 0:
+            raise ValueError("Finish requires an open episode with pick frames.")
+        if not self._pick_only and self._pick == self._size:
+            raise ValueError("Finish requires place frames for a pick-and-place episode.")
         self._file.attrs["pick_frames"] = self._pick
         self._file.close()
         self._partial.rename(self.path)

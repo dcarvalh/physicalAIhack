@@ -166,7 +166,7 @@ def main(policy: str, dataset: str, steps: int = 0, batch_size: int = 0, gpu: st
         rmap = rename_map(policy, cameras)
     except ValueError as exc:
         sys.exit(str(exc))
-    if policy == "nat_vla":
+    if policy in ("act", "nat_vla"):
         rmap = {IMAGE_PREFIX + c: source_keys[c] for c in cameras if source_keys[c] != IMAGE_PREFIX + c}
     size = prep.get("size")
     if not size and cameras:

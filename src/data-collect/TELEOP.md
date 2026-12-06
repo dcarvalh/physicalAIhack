@@ -1,6 +1,10 @@
 # Record with an SO-101 leader
 
-Use one calibrated leader for each run. For a simulated follower, use the simulator command in [README.md](README.md) with `--leader-port` and `--leader-id`. The simulator supplies the follower state and all five image streams. For a real follower, use the procedure below.
+Use one calibrated leader for each run. For a simulated follower, use the simulator command in [README.md](README.md) with `--leader-port` and `--leader-id`. The simulator supplies the follower state and camera images.
+
+In simulation, the default task is `pick`. Press `s` to start. Hold the selected brick at the inspection point and press `i` to save. The simulator checks that the brick center is within 16 mm of the point and that each other brick stayed within 12 mm of its starting position. A failed check discards the episode. The final row contains the observation after the last command and repeats that hold command.
+
+For the full simulated cycle, add `--task pick-place` and use the key table below. For a real follower, use the procedure below.
 
 ## Set up the real station
 

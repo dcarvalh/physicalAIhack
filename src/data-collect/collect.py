@@ -1,4 +1,4 @@
-"""Collect simulated pick and place demonstrations."""
+"""Collect simulated pick or pick-and-place demonstrations."""
 
 import argparse
 from pathlib import Path
@@ -12,6 +12,8 @@ from scipy.spatial.transform import Rotation
 def options(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("mode", choices=["planner", "sim-teleop"])
+    p.add_argument("--task", choices=["pick", "pick-place"], default="pick",
+                   help="Stop at presentation (pick), or continue to the plate (pick-place).")
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--profile", choices=["local", "cloud"], default="local")
     p.add_argument("--envs", type=int)
@@ -35,9 +37,15 @@ def options(argv=None):
                    help="Compact actuator TOML or SAGE per-joint JSON overrides.")
     p.add_argument("--physics-hz", type=int, default=210)
     p.add_argument("--fps", type=int, default=30)
+    p.add_argument("--domain-randomization", action="store_true",
+                   help="Record varied overhead and wrist views at 640 by 360.")
+    p.add_argument("--gripper-wrench", action=argparse.BooleanOptionalAction, default=None,
+                   help="Apply a seeded force and torque during planner motion.")
+    p.add_argument("--wrench-profile", choices=("wrist", "gripper-v03"), default="wrist",
+                   help="Select the wrist disturbance or reproduce the original gripper schedule.")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument(
-        "--shape", choices=["2-2-2", "4-2-1", "2-2-4"], default="2-2-2",
+        "--shape", choices=["mixed", "2-2-2", "4-2-1", "2-2-4"],
         help="Set the shape of all arena and plate bricks.",
     )
     p.add_argument("--brick-color")
@@ -91,9 +99,14 @@ def options(argv=None):
             args.camera_calibration = load_camera_calibration(args.calibration)
         except (OSError, ValueError) as exc:
             p.error(f"--calibration {args.calibration}: {exc}")
+    if args.gripper_wrench is None:
+        args.gripper_wrench = args.domain_randomization and args.mode == "planner"
+    if args.gripper_wrench and args.mode != "planner":
+        p.error("--gripper-wrench needs a planner trajectory.")
+    args.shape = args.shape or ("mixed" if args.domain_randomization else "2-2-2")
     args.camera_sizes = {}
-    for name in CLASSIC_NAMES:
-        width, height = 1280, 720
+    for name in (("overhead", "wrist") if args.domain_randomization else CLASSIC_NAMES):
+        width, height = (640, 360) if args.domain_randomization else (1280, 720)
         if name == "wrist":
             width = args.wrist_width or args.width or width
             height = args.wrist_height or args.height or height
@@ -121,7 +134,7 @@ def metadata(sim, args, i):
 
 
 def run_planner(sim, args):
-    from planner import grasp_geometry, plan
+    from planner import DISTRACTOR_TOLERANCE_M, PRESENTATION_TOLERANCE_M, grasp_geometry, plan
     from record import Episode
     from so101_joints import normalized
 
@@ -132,12 +145,13 @@ def run_planner(sim, args):
             pose = initial["brick_xyz_wxyz"]
             other_starts[i] = initial["other_bricks_xyz_wxyz"][:, :3]
             size = info["bricks"][0]["size"]
-            plate = info["plates"][0]
             try:
                 if not info["settled"]:
                     raise ValueError("The bricks did not settle in their starting areas.")
                 yaw, size = grasp_geometry(pose[3:], size)
-                drop = [*plate["drop_xy"], 0.006 + size[2] / 2]
+                drop = None
+                if args.task == "pick-place":
+                    drop = [*info["plates"][0]["drop_xy"], 0.006 + size[2] / 2]
                 plans[i] = plan(
                     pose[:3],
                     yaw,
@@ -145,21 +159,29 @@ def run_planner(sim, args):
                     info["inspection_xyz"],
                     drop,
                     sim.joints()[i],
-                    fps=args.fps,
+                    fps=args.fps, task=args.task,
                 )
-                recordings[i] = Episode(args.output, metadata(sim, args, i))
+                if args.domain_randomization:
+                    from planner import vary_motion
+
+                    info["motion_variation"] = vary_motion(plans[i], info["seed"], args.fps)
+                if args.gripper_wrench:
+                    sim.plan_gripper_wrench(i, len(plans[i]))
+                recordings[i] = Episode(args.output, dict(metadata(sim, args, i), task=args.task))
             except ValueError as exc:
                 failures[i] = str(exc)
         last_stage = {}
-        for k in range(max(map(len, plans.values()), default=0)):
+        # Read the observation after the last pick action before publishing the episode.
+        steps = max(map(len, plans.values()), default=0)
+        for k in range(steps + int(args.task == "pick")):
             targets = sim.joints()
             for i, writer in list(recordings.items()):
-                stage, q = plans[i][k]
+                terminal_pick = args.task == "pick" and k == len(plans[i])
+                stage, q = plans[i][-1 if terminal_pick else k]
                 state, images, truth = sim.read(i)
                 pos = truth["brick_xyz_wxyz"][:3]
-                if (
-                    (np.linalg.norm(truth["other_bricks_xyz_wxyz"][:, :3] - other_starts[i], axis=1) > 0.012).any()
-                ):
+                travel = np.linalg.norm(truth["other_bricks_xyz_wxyz"][:, :3] - other_starts[i], axis=1)
+                if not np.all(travel <= DISTRACTOR_TOLERANCE_M):
                     failures[i] = "The gripper moved the other brick."
                     writer.abort()
                     del recordings[i]
@@ -169,9 +191,8 @@ def run_planner(sim, args):
                         f"Environment {i}, frame {k}, {stage}, brick {pos}", flush=True
                     )
                 if (
-                    stage == "place"
-                    and last_stage[i] == "pick"
-                    and np.linalg.norm(pos - sim.layouts[i]["inspection_xyz"]) > 0.016
+                    (terminal_pick or (stage == "place" and last_stage.get(i) == "pick"))
+                    and not np.linalg.norm(pos - sim.layouts[i]["inspection_xyz"]) <= PRESENTATION_TOLERANCE_M
                 ):
                     failures[i] = f"Brick missed inspection: {pos.tolist()}"
                     writer.abort()
@@ -179,7 +200,11 @@ def run_planner(sim, args):
                     continue
                 last_stage[i] = stage
                 writer.add(stage, state, normalized(q), images, sim.elapsed_ticks / args.physics_hz, truth)
-                targets[i] = q
+                if terminal_pick:
+                    print(f"Saved {writer.finish()}  presented brick xyz={pos}", flush=True)
+                    del recordings[i]
+                else:
+                    targets[i] = q
             if not recordings:
                 break
             sim.step(targets)

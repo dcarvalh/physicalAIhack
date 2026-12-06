@@ -82,7 +82,9 @@ In Isaac Sim 6.2, keep the articulation root on the robot prim so PhysX includes
 
 The simulated station uses `src/data-collect/assets/so101/station-arm.usda` for the white arm body and black camera mount.
 
-Local and Modal collection use `src/data-collect/collect.py` with Isaac Sim 6.2 and the station calibration. The simulator records three tiled RGB views at 1280 × 720. The simulation camera loader applies the photo-based corrections in the station calibration. All bricks use 2-2-2 unless you select another shape with `--shape`. For Modal, use `modal run src/data-collect/modal_collect.py::collect planner --output RUN --episodes 120 --envs 3`.
+Planner collection ends at brick presentation by default. Use `--task pick-place` for full transfers. Run new pick checkpoints with `src/data-collect/evaluate_pick.py` and the matching LeRobot interpreter. See the [simulation evaluation command](src/data-collect/README.md#evaluate-a-pick-checkpoint-in-simulation).
+
+Local and Modal collection use `src/data-collect/collect.py` with Isaac Sim 6.2 and the station calibration. The default simulator records three tiled RGB views at 1280 × 720. For mixed shapes and varied camera and physics settings, add `--domain-randomization`. This mode records overhead and wrist RGB at 640 × 360 and samples a matte table finish for each episode. The simulation camera loader applies the photo-based corrections in the station calibration. In the default mode, all bricks use 2-2-2 unless you select another shape with `--shape`. For Modal, use `modal run src/data-collect/modal_collect.py::collect planner --output RUN --episodes 120 --envs 3`.
 
 The simulator's planner and teleoperation collector load `src/data-collect/actuators.toml` by default. To collect with the SAGE fit's timing, use `collect.py` with `--physics-hz 200 --fps 50`. See the [collector guide](src/data-collect/README.md#simulation-setup).
 

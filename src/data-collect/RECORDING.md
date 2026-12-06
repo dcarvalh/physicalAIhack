@@ -1,24 +1,26 @@
 # Record and export demonstrations
 
-Keep the raw files. Each file contains one demonstration from the first pick frame through the last place frame. Record each observation before sending its action. The action in that row is the target sent to the follower. End the pick stage at the inspection pose. Start the place stage when the destination is available.
+Keep the raw files. Each file contains one demonstration. A pick-only recording ends with the observation at presentation and a repeated hold target. A full recording continues through placement. Record each observation before sending its action. The action in that row is the target sent to the follower. End the pick stage at the inspection pose. Start the place stage when the destination is available.
 
 ## Capture
 
 The recorder requires NumPy and h5py. Create an `Episode(output_dir, metadata)` from `record.py`. Supply `source`, `brick_color`, `plate_color`, and an integer `fps`. Include other settings as JSON values. For example, include the random seed for a simulation or the camera serial numbers for a physical station.
 
-Call `add(stage, state, action, images, timestamp, truth=None)` once per control step. Use `pick` first, then `place`. Use one clock for both stages. Call `finish()` to publish a successful pair and get its path. Call `abort()` to discard an attempt.
+Call `add(stage, state, action, images, timestamp, truth=None)` once per control step. For a pick-only episode, set metadata `task="pick"` and supply only `pick` frames. For a full transfer, supply `pick` frames followed by `place` frames. Use one clock for both stages. Call `finish()` to publish a successful episode and get its path. Call `abort()` to discard an attempt.
 
 The recorder appends each frame to an HDF5 file with lossless LZF compression. A successful finish renames the file to `episode-<id>.h5`. An interrupted run can leave a `.partial` file. The exporter reads only complete files.
 
 | HDF5 field | Stored value |
 | --- | --- |
-| Root attributes | `metadata` as JSON, `format_version` = 1, and `pick_frames` as the first place index |
+| Root attributes | `metadata` as JSON, `format_version` = 1, and `pick_frames` as the number of pick rows |
 | `timestamp` | One float64 capture time in seconds per row, strictly increasing |
 | `state`, `action` | Two float32 arrays with six joint positions per row |
-| `side_rgb`, `overhead_rgb`, `wrist_rgb` | Three uint8 images per row in height, width, RGB order |
+| `side_rgb`, `overhead_rgb`, `wrist_rgb` | One uint8 image per recorded view per row in height, width, RGB order |
 | `side_depth`, `overhead_depth` | Physical and older simulated recordings contain two float32 depth maps per row in metres, in height, width order. Zero indicates a missing return. |
 | `side_mask`, `overhead_mask`, `wrist_mask` | Older simulations can contain uint8 class IDs, one height × width array per RGB camera per row |
 | `truth/<row>/<field>` | Optional simulation values or arrays for that row |
+
+The randomized simulation records only `overhead_rgb` and `wrist_rgb`. Export these files together in a separate dataset.
 
 Both joint arrays use the workshop order of shoulder pan, shoulder lift, elbow flex, wrist flex, wrist roll, and gripper. The five arm joints use the workshop scale from −100 to 100. The gripper uses 0 to 100. The recorder keeps the supplied joint values.
 
@@ -51,7 +53,7 @@ Set the paths to the raw recordings and a new export directory. The two stages m
 HF_HUB_OFFLINE=1 "$EXPORT_ENV/bin/python" src/data-collect/export_lerobot.py recordings exported
 ```
 
-The command creates `exported/pick` and `exported/place`. Each raw file contributes one episode to each dataset. The datasets contain the three RGB streams and any recorded depth streams under `observation.images.<stream>`. LeRobot embeds lossless PNG and float32 TIFF images in Parquet. Allow free disk space for the raw files, the exported datasets, and temporary images. The capture process holds one step at a time. The LeRobot export also uses memory to assemble each stage.
+Each raw file contributes one episode to `exported/pick`. Only full transfers contribute to `exported/place`. An all-pick collection produces only the pick dataset. The datasets contain the recorded RGB streams and any recorded depth streams under `observation.images.<stream>`. LeRobot embeds lossless PNG and float32 TIFF images in Parquet. Allow free disk space for the raw files, the exported datasets, and temporary images. The capture process holds one step at a time. The LeRobot export also uses memory to assemble each stage.
 
 Read a depth map in metres with the tested LeRobot revision.
 

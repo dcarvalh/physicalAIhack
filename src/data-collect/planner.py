@@ -11,6 +11,8 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 from so101_joints import JOINT_NAMES, LIMITS
 
+PRESENTATION_TOLERANCE_M = 0.016
+DISTRACTOR_TOLERANCE_M = 0.012
 OPEN = 0.50
 HOME = np.array([0.0, -0.15, 0.15, 0.50, 0.0, OPEN])
 
@@ -118,23 +120,29 @@ def grasp_geometry(quat_wxyz, local_size):
 
 
 def plan(
-    brick_center, brick_yaw, brick_size, inspection_xyz, drop_xyz, start_q, *, fps=15
+    brick_center, brick_yaw, brick_size, inspection_xyz, drop_xyz, start_q, *, fps=15, task="pick-place"
 ):
-    """Return (stage, q) frames at a fixed rate for one complete transfer.
+    """Return (stage, q) frames for a pick or a complete transfer.
 
     End the pick stage at the inspection pose with the jaw closed. End the
     place stage above the drop point with the jaw open. Use the same fps in
     all environments to synchronize the stages. Set the arm to start_q first.
     """
-    pick, inspect, drop, size, start = [
+    if task not in ("pick", "pick-place"):
+        raise ValueError("Select pick or pick-place.")
+    pick, inspect, size, start = [
         np.asarray(v, dtype=float)
-        for v in (brick_center, inspection_xyz, drop_xyz, brick_size, start_q)
+        for v in (brick_center, inspection_xyz, brick_size, start_q)
     ]
-    if any(v.shape != (3,) for v in (pick, inspect, drop, size)) or start.shape != (6,):
+    points = [pick, inspect, size]
+    if task == "pick-place":
+        drop = np.asarray(drop_xyz, dtype=float)
+        points.append(drop)
+    if any(v.shape != (3,) for v in points) or start.shape != (6,):
         raise ValueError(
             "Use three coordinates for each point and size, and six joint angles."
         )
-    if not np.all(np.isfinite(np.r_[pick, inspect, drop, size, start, brick_yaw, fps])):
+    if not np.all(np.isfinite(np.concatenate([*points, start, [brick_yaw, fps]]))):
         raise ValueError("Coordinates, angles, and frame rate must be finite.")
     if (
         fps <= 0
@@ -151,11 +159,6 @@ def plan(
     # Use about 22 mm of clearance across the open fingers at pickup.
     approach_jaw = min(OPEN, (width - 0.0158 + 0.022) / 0.075)
     lift = np.array([0.0, 0.0, 0.055])
-    # At the outer plate, move toward the base to gain height. Use a short
-    # vertical section next to the brick for the last approach and release.
-    outer_hover = drop + lift
-    outer_hover[:2] += 0.15 * (BASE[:2] - drop[:2])
-    near_drop = drop + [0.0, 0.0, 0.015]
     waypoints = [
         ("pick", pick + lift, approach_jaw, 1.10),
         ("pick", pick, approach_jaw, 0.65),
@@ -164,15 +167,23 @@ def plan(
         ("pick", pick + lift, close, 0.65),
         ("pick", inspect, close, 0.80),
         ("pick", inspect, close, 0.45),
-        ("place", outer_hover, close, 1.10),
-        ("place", near_drop, close, 0.55),
-        ("place", drop, close, 0.40),
-        ("place", drop, close, 0.25),
-        ("place", drop, OPEN, 0.45),
-        ("place", near_drop, OPEN, 0.40),
-        ("place", outer_hover, OPEN, 0.55),
-        ("place", outer_hover, OPEN, 0.40),
     ]
+    if task == "pick-place":
+        # At the outer plate, move toward the base to gain height. Use a short
+        # vertical section next to the brick for the last approach and release.
+        outer_hover = drop + lift
+        outer_hover[:2] += 0.15 * (BASE[:2] - drop[:2])
+        near_drop = drop + [0.0, 0.0, 0.015]
+        waypoints.extend([
+            ("place", outer_hover, close, 1.10),
+            ("place", near_drop, close, 0.55),
+            ("place", drop, close, 0.40),
+            ("place", drop, close, 0.25),
+            ("place", drop, OPEN, 0.45),
+            ("place", near_drop, OPEN, 0.40),
+            ("place", outer_hover, OPEN, 0.55),
+            ("place", outer_hover, OPEN, 0.40),
+        ])
     # A rectangle permits two equivalent grips. A square permits four.
     yaw = brick_yaw + (pi / 2 if size[1] < size[0] else 0)
     angles = [yaw, yaw + pi]
@@ -197,7 +208,7 @@ def plan(
             options.append((cost, targets))
     if not options:
         raise ValueError(
-            f"No grasp can reach pick {pick}, inspection {inspect}, and drop {drop}."
+            f"No grasp can reach all {task} waypoints from pick {pick} through inspection {inspect}."
         )
     _, targets = min(options, key=lambda pair: pair[0])
     frames = []
@@ -208,3 +219,20 @@ def plan(
             frames.append((stage, start + alpha * (target - start)))
         start = target
     return frames
+
+
+def vary_motion(frames, seed, fps):
+    """Add smooth joint offsets during motion. Keep the jaw and holds exact."""
+    rng = np.random.default_rng([seed, 81])
+    amplitude = np.deg2rad(rng.uniform(0.1, 0.6, 5))
+    frequency = rng.uniform(0.4, 1.1, 5)
+    phase = rng.uniform(0, 2 * np.pi, 5)
+    nominal = np.stack([q[:5] for _, q in frames])
+    speed = np.linalg.norm(np.gradient(nominal, axis=0), axis=1) * fps
+    for i, (stage, q) in enumerate(frames):
+        offset = amplitude * np.sin(2 * np.pi * frequency * i / fps + phase)
+        varied = q.copy()
+        varied[:5] = np.clip(q[:5] + min(1.0, speed[i]) * offset, *LIMITS[:5].T)
+        frames[i] = (stage, varied)
+    return {"amplitude_rad": amplitude.tolist(), "frequency_hz": frequency.tolist(),
+            "phase_rad": phase.tolist()}

@@ -1,8 +1,8 @@
 # Collect SO-101 brick demonstrations
 
-Record the task once to get training data for two policies. The first policy takes the selected brick to the inspection point. The second policy starts with the same brick in the closed gripper and puts it on the selected plate.
+Simulation runs collect the pick by default. Each episode ends with the selected brick at the inspection point in the closed gripper. Use `--task pick-place` to collect a full transfer.
 
-Each simulation frame contains three RGB images (side, overhead, and wrist), six measured joint positions, and six joint targets. The physical recorder also saves depth from the two D415 cameras. The pick instruction uses the brick color. The place instruction uses both colors. [Collector diagram](ARCHITECTURE.md) · [Data format and export](RECORDING.md)
+Each simulation frame contains RGB images, six measured joint positions, and six joint targets. The physical recorder also saves depth from the two D415 cameras. The pick instruction uses the brick color. The place instruction uses both colors. [Collector diagram](ARCHITECTURE.md) · [Data format and export](RECORDING.md)
 
 For paired real and simulated actuator measurements, use the camera-free recorder and headless comparison command in the [SAGE and GapONet station guide](SAGE-GAPONET.md#quick-start).
 
@@ -11,12 +11,14 @@ For paired real and simulated actuator measurements, use the camera-free recorde
 | Mode | Who controls the arm | How the stages change |
 | --- | --- | --- |
 | Real teleop | The SO-101 leader controls the physical follower. | Press a key at inspection. Resume after inspection. Confirm a successful placement. |
-| Sim teleop | The same leader controls the workshop arm in Isaac Sim 6.2. | Use the same keys. |
-| Planner | An inverse kinematics solver sends joint targets to the simulated arm. | The recorder checks the brick at inspection and after release. |
+| Sim teleop | The same leader controls the workshop arm in Isaac Sim 6.2. | Press `s` to start. Press `i` to confirm presentation and save. Use `--task pick-place` for the full cycle. |
+| Planner | An inverse kinematics solver sends joint targets to the simulated arm. | The recorder checks the brick at inspection. A full transfer also checks placement. |
 
 ### Simulation setup
 
 Local and Modal runs use the same Isaac Sim 6.2 entry point and arguments. Run these commands from the repository root. Set `ISAAC_PYTHON` to the Python launcher for your Isaac Sim 6.2 installation. The interpreter needs h5py, NumPy, SciPy, and OpenCV.
+
+Use `--domain-randomization` for sim-to-real collection. This mode records the overhead and wrist cameras at 640 × 360 and mixes brick shapes in each scene. It keeps the inspection waypoint from the station calibration. The seed controls the camera, surface, actuator, and motion changes. Randomized planner runs also apply a force and torque to the gripper. Use `--no-gripper-wrench` to disable these loads. Policy evaluation disables them. Each episode has a matte table finish. The collector saves the roughness and refractive index in `station.domain_randomization.table_finish`. Use separate output directories and seed ranges for parallel jobs.
 
 For a small local check, run one environment at 80 × 60 pixels.
 
@@ -77,7 +79,21 @@ Omit color arguments to sample the target colors. A rejected attempt leaves the 
 
 Each scene starts with 1–6 bricks inside the tape. Each plate starts with 0–5 bricks. The planner reserves a clear drop site on both plates. Only the target brick has the requested pick color. The green plate stays nearer the robot than the blue plate. Each plate moves by up to 4 mm and rotates by up to 2° between scenes. The tape dimensions and nominal plate poses are estimates from the station photo. The seed also varies the white ambient light, parallel ceiling strips, and soft window light. Set the lighting ranges in `lighting.toml`, or supply a second file with `--lighting PATH`. [Lighting settings](LIGHTING.md) Without a calibration file, the wrist mount varies by ±2 mm and ±2° per axis. The side and overhead cameras stay fixed. The raw file contains the sampled settings and simulator poses. The planner reads the poses directly from PhysX.
 
-Each arena and plate brick starts with a uniform random 3D rotation. The arm holds its home pose for two simulated seconds while the bricks settle. Recording starts at simulation time zero relative to the end of settling. The metadata stores the spawn orientation and settled pose. The planner uses the settled face for a vertical grasp and rejects moving bricks and targets tilted more than 15° from a face-down pose. It uses a vertical grasp, lifts the brick, holds it at inspection, moves it to the plate, opens the jaw, and withdraws. It uses the near side of the blue plate. Inspection decisions are external to this project. The scripts collect demonstrations. Policy training is a later step.
+Each arena and plate brick starts with a uniform random 3D rotation. The arm holds its home pose for two simulated seconds while the bricks settle. Recording starts at simulation time zero relative to the end of settling. The metadata stores the spawn orientation and settled pose. The planner uses the settled face for a vertical grasp and rejects moving bricks and targets tilted more than 15° from a face-down pose. It lifts the brick and holds it at inspection. In pick-place mode, it then moves to the plate, opens the jaw, and withdraws. It uses the near side of the blue plate. Inspection decisions are external to this project. The scripts collect demonstrations. Policy training is a later step.
+
+## Evaluate a pick checkpoint in simulation
+
+Run the simulator with Isaac Sim 6.2. Set `POLICY_PYTHON` to the Python executable from the checkpoint's LeRobot environment. Set `MODEL` to its pretrained model directory. The runner loads the checkpoint, processors, and camera metadata once. Each episode supplies new overhead and wrist images and measured joints after each simulated action.
+
+```bash
+"$ISAAC_PYTHON" src/data-collect/evaluate_pick.py --model "$MODEL" \
+  --policy-python "$POLICY_PYTHON" --episodes 10 --seed 900000 \
+  --max-steps 300 --output results/pick-eval.jsonl
+```
+
+Use the same seeds when comparing checkpoints. The runner uses the checkpoint's first training instruction by default. For a color-conditioned policy, supply its training text with `--task 'Bring the {brick_color} brick to the inspection point.'`. Camera names and image sizes come from `vla_meta.json`. This station supplies overhead and wrist RGB. Set `--policy-device cpu` to reserve GPU memory for the simulator.
+
+The report has one JSON line per settled scene. The evaluator skips unsettled seeds, logs them to the console, and tries the next seed until it has evaluated `--episodes` settled scenes. Use `--max-scenes` to set the maximum number of seeds to try. A successful policy must hold the selected brick within 16 mm of the inspection point for 0.3 seconds. Moving another brick more than 12 mm ends the attempt. A timeout counts as a failure. The report includes the final brick position, the requested inspection point, their distance in metres, the success flag, and the video path. Each video shows overhead on the left and wrist on the right, from the first observation through the last action. Use `--video-dir` to select the output directory. Each control step represents 1/30 second in the simulation. The step limit defaults to 300.
 
 ## Local checks
 
