@@ -7,7 +7,7 @@
 It re-runs itself with Studio's venv Python (physicalai, lerobot, openvino). Run it from the main checkout
 (~/physicalAIhack): models/ and data/ are not in git. A failed check stops it before anything is opened.
 --real also locks the cameras (src/vla/lock_cameras.sh) and then starts the arm right away (no "go" prompt).
-Stop: Ctrl+C once or `touch src/vla/STOP`: the brick drops where the arm is, the arm glides home (poses.json "home").
+Stop: Ctrl+C once or `touch src/vla/STOP`: the brick drops where the arm is, the arm glides to the pick start pose.
 E-STOP: Ctrl+C twice or `touch src/vla/ESTOP`: the arm freezes where it is (torque on). Ctrl+C 3x quits at once.
 Everything after `--` goes to sort_cycle.py unchanged, e.g. `-- --place-timeout 30`.
 --real also starts the live dashboard (src/dashboard/server.py --live, low priority, keeps running after the run so

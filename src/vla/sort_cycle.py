@@ -23,7 +23,7 @@ One cycle (dashboard states in capitals, see INTERFACES.md):
            until PlaceJudge says released and still.
   RETURN   raise, back to `start`.
 Stop: Ctrl+C once, `touch src/vla/STOP` or `./sort --stop`: the gripper opens where the arm is (the brick drops), the
-arm raises and glides slowly to poses.json "home" (folded rest pose), torque on. The same glide home ends a finished
+arm raises and glides slowly to the pick start pose ("home" in the messages), torque on. The same glide home ends a finished
 batch (without the drop). E-STOP: Ctrl+C twice, `touch src/vla/ESTOP` or `./sort --estop`: the arm freezes where it
 is (measured position commanded), torque on. Ctrl+C a third time quits at once. Both are checked every 30 Hz tick.
 Before: close Studio (it holds the arm and the cameras) and run src/vla/lock_cameras.sh (overhead + wrist).
@@ -72,7 +72,9 @@ SIDE_SERIAL = "243722061698"           # inspection (side) D415
 SHORT_TO_STUDIO = {v: k for k, v in STUDIO_CAMERA_MAP.items()}   # overhead -> "overhead camera " etc.
 STOP_FILE = HERE / "STOP"     # touch it (or ./sort --stop, or Ctrl+C once): drop the brick, go home
 ESTOP_FILE = HERE / "ESTOP"   # touch it (or ./sort --estop, or Ctrl+C twice): freeze where it is, now
-HOME = np.array([POSES["home"][j] for j in JOINTS], float)   # folded rest pose, stable under gravity
+# Where a stop or a finished batch parks the arm: the pick START pose, not poses.json "home" (folded, wrist camera
+# at the ceiling), so the next run's camera exposure lock sees the table (Peter, 6 Dec).
+HOME = START.copy()
 OV_CACHE = Path.home() / ".cache" / "sort_ov"   # compiled policy blobs (outside git), see Policy
 FPS = 30
 SPEED = 40.0        # scripted glides, normalized units per second
@@ -200,7 +202,7 @@ class Arm:
 
 
 def go_home(arm: Arm, why: str, drop: bool = True) -> None:
-    """Stop: open the gripper where the arm is (the brick drops there), raise, glide slowly to the home pose.
+    """Stop: open the gripper where the arm is (the brick drops there), raise, glide slowly to the start pose (HOME).
     Only an E-STOP (Ctrl+C again / ESTOP file) interrupts it. Torque stays on at home."""
     arm.homing = True
     print(f"\nSTOP ({why}): {'dropping the brick here, ' if drop else ''}going home", flush=True)

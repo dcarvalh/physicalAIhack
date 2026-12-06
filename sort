@@ -76,7 +76,7 @@ LOOP OPTIONS (after --, passed to src/vla/sort_cycle.py; the most useful ones)
 
 STOP (checked every 30 Hz tick)
   Ctrl+C once   or  ./sort --stop    STOP: the gripper opens where the arm is (a held brick drops there),
-                                     the arm raises and glides slowly to home (folded rest pose), torque on.
+                                     the arm raises and glides slowly to the start pose, torque on.
   Ctrl+C twice  or  ./sort --estop   E-STOP: the arm freezes where it is, now (torque on).
   Ctrl+C 3x                          quit at once (the arm keeps its last command).
   Nothing responds: unplug the follower arm's power.
