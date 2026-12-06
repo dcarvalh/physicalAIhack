@@ -193,7 +193,7 @@ function render(E){
   $('kPc').innerHTML = npu ? `${fmt(npu.p50_ms,0)}<small>ms</small>` : '–';
   $('kPcSub').innerHTML = npu ? `<em>${fmt(mj(npu),0)} mJ</em> per view` : '&nbsp;';
   $('kJ').innerHTML = pr.j_per_brick!=null ? `${fmt(pr.j_per_brick,0)}<small>J</small>` : '–';
-  $('kJSub').innerHTML = pr.wh_per_1000!=null ? `<em>${fmt(pr.wh_per_1000,0)} Wh</em> per 1,000 bricks, whole laptop` : 'needs a sort run with telemetry';
+  $('kJSub').innerHTML = pr.wh_per_1000!=null ? `<em>${fmt(pr.wh_per_1000,0)} Wh</em> per 1,000 bricks, chip (RAPL package)` : 'needs a sort run with telemetry';
   $('kTh').innerHTML = S && S.headroom_c!=null ? `${fmt(S.headroom_c,0)}<small>°C</small>` : (S ? `${fmt(S.max_temp_c,0)}<small>°C max</small>` : '–');
   $('kThSub').innerHTML = S ? `max ${fmt(S.max_temp_c,0)} °C, <em>${S.throttles?S.throttles+' throttles':'no throttling'}</em>` : 'run the soak';
   $('kSh').innerHTML = last ? `${fmt(last.share*100,0)}<small>%</small>` : '–';

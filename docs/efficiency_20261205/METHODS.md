@@ -35,3 +35,18 @@ balanced power profile.
   fix: move that pre-processing into the OpenVINO graph.
 - Some tests ran with Studio's backend open (it was tracking a training job); numbers may be slightly pessimistic.
 - J per brick includes waiting time (for example a person handing a brick in), so it compares runs only roughly.
+
+## Q&A: how each number on the efficiency page is computed (checked in code, 6 Dec 13:15)
+
+| On the page | Source | Computation |
+|---|---|---|
+| Package power (live) | telemetry CSV, 1 row/s | newest RAPL package-0 watts (CPU + iGPU + NPU; not screen, not arm motors) |
+| Chip temperature (live) | telemetry CSV | newest package sensor; throttles = kernel throttle counter now minus at file start |
+| Policy, last chunk (live) | sort_cycle.py `chunk()` | wall time of `predict_action_chunk` only (OpenVINO iGPU), mean per chunk over the brick's pick + place |
+| Inspection, last view (live) | inspector.py `run()` | PatchCore time per view on the NPU **including Python image preprocessing**, so above the 29 ms pure-inference bench |
+| Time per brick (live) | brick events | median `cycle_s` of placed bricks in this run |
+| Energy per sorted brick | telemetry package-0_J | RAPL joules between consecutive brick events, averaged; idle included (chip only) |
+| Before → after boxes, KPI 183 / 29 ms | src/metrics/bench_models.py | same exported model per device, 3 warm-up calls, then p50 over N calls; energy = RAPL over the timed calls minus idle watts measured first ("net mJ") |
+| Thermal headroom | bench soak, 10 min | Tjmax from hwmon (100 °C) minus max package temp; 0 = no throttle-counter increase |
+| Inference share | runs/sort/*/cycles.jsonl | (chunks × policy ms + inspection ms) / cycle time, newest run |
+| Arm wait 215 → 0 ms | cycles.jsonl `stall_ms` | time the 30 Hz loop waited for the next chunk, sync vs async run on the real arm |
