@@ -372,3 +372,9 @@
 - Laptop results (David's agent, 01:05–01:22) in docs/efficiency_20261205/. New BEFORE_AFTER.md: SmolVLA iGPU FP16 64 ms / 1.73 J vs CPU 1,867 ms / 33.4 J (29×, 19×); INT8 55 ms, 463 MB, accuracy = FP16; PatchCore NPU 29 ms / 111 mJ vs CPU 1,105 mJ (10×); soak 19.6 W, max 84 °C of 100, 0 throttles; inference 5 % of cycle. 4 slide lines.
 - Dashboard fixes: pick the newest bench file that has policy rows (the soak-only file hid them), 'openvino_int8' → INT8, concurrent text now data-driven (contention shown honestly), placement row shows deployed FP16. Checked with the real JSON in Playwright, no JS errors.
 - Missing: J per brick (needs a real run with telemetry), arm A/B + robustness + backup video.
+
+## 2026-12-06 ~04:15 CET: Efficiency page complete with real data; slide images
+- /efficiency now has a before→after strip (PyTorch→OV ~23× not re-measured, CPU→iGPU 29×, CPU→NPU 10× energy, FP16→INT8 1.8× smaller, sync→async pending), all auto-filled from runs/bench + runs/sort. Rendered with the real laptop JSON, no JS errors.
+- 8 slide PNGs (2×): /mnt/project-files/pitch/efficiency/ (full page, KPIs, chain, SmolVLA, PatchCore, soak, placement, time budget).
+- Overnight on main: pi0.5 full loop 3/3, cycles 42–44 s, chunks 230–240 ms sync (use --async-lead 9 if it becomes the demo policy); new PatchCore v5 research (11/11 defects, 2/20 good rejected, not in loop).
+- Pending: J per brick (real run telemetry), async/end-on-event A/B, robustness, backup video.
