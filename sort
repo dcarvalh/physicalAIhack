@@ -29,7 +29,7 @@ USAGE
 EXAMPLES
   ./sort --list                                   what models there are, * = default
   ./sort                                          dry run with the default models
-  ./sort --real                                   real run, forever, default models (type "go" to start)
+  ./sort --real                                   real run, forever, default models (starts at once)
   ./sort --real --bricks 3                        real run, 3 bricks, then home
   ./sort --real --pick pi05_v3 --bricks 3         real run with another pick model, rest default
   ./sort --real --mvp                             real run with the frozen MVP setup
@@ -53,7 +53,7 @@ MANAGE THE LISTS
                       The files are in git: commit the change if it should stay for everyone.
   Add a model: copy a section in config/models/<part>.toml and give it a new [name].
 
-RUN OPTIONS (passed to src/vla/sort_master.py, which runs the checks, locks the cameras and asks for "go")
+RUN OPTIONS (passed to src/vla/sort_master.py, which runs the checks, locks the cameras, then starts)
   --real              really move the arm (default: dry run)
   --bricks N          brick cycles, then home (default 0 = forever; a failed pick counts as a cycle)
   --views N           wrist angles to inspect (default 4)

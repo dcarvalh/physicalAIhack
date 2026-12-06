@@ -3,7 +3,7 @@
 # this calls the same sort_master.py and only passes other model paths and its own log folder.
 #
 #   src/vla/sort_pi05.sh                      # dry run: checks only, nothing moves
-#   src/vla/sort_pi05.sh --real --bricks 3    # real run (type "go")
+#   src/vla/sort_pi05.sh --real --bricks 3    # real run (starts at once)
 #   PICK=~/vla-models/pi05_pick_2cam_v1/exports/openvino src/vla/sort_pi05.sh --real   # another pick model
 #
 # Defaults: pick = pi05_pick_2cam_v2_e3 (multi-brick data, 3 epochs, val action error 4.96),

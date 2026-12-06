@@ -6,7 +6,7 @@
 
 It re-runs itself with Studio's venv Python (physicalai, lerobot, openvino). Run it from the main checkout
 (~/physicalAIhack): models/ and data/ are not in git. A failed check stops it before anything is opened.
---real also locks the cameras (src/vla/lock_cameras.sh) and waits for you to type "go" before the arm moves.
+--real also locks the cameras (src/vla/lock_cameras.sh) and then starts the arm right away (no "go" prompt).
 Stop: Ctrl+C once or `touch src/vla/STOP`: the brick drops where the arm is, the arm glides home (poses.json "home").
 E-STOP: Ctrl+C twice or `touch src/vla/ESTOP`: the arm freezes where it is (torque on). Ctrl+C 3x quits at once.
 Everything after `--` goes to sort_cycle.py unchanged, e.g. `-- --place-timeout 30`.
@@ -230,12 +230,10 @@ def main() -> None:
     subprocess.call(["bash", str(HERE / "lock_cameras.sh")])
     if not a.no_dashboard:
         start_dashboard()
-    plan = "hand-fed brick" if a.hand_pick else "SmolVLA pick"
-    print(f"\nTHE ARM WILL MOVE: {a.bricks or 'unlimited'} brick(s), {plan} -> {a.views}-view PatchCore -> "
-          "SmolVLA place (green = good, blue = defect).\nStop + go home: Ctrl+C or `touch src/vla/STOP`. "
+    plan = "hand-fed brick" if a.hand_pick else "pick model"
+    print(f"\nTHE ARM MOVES NOW: {a.bricks or 'unlimited'} brick(s), {plan} -> {a.views}-view inspection -> "
+          "place model (green = good, blue = defect).\nStop + go home: Ctrl+C or `touch src/vla/STOP`. "
           "Freeze now: Ctrl+C twice or `touch src/vla/ESTOP`.", flush=True)
-    if input('Type "go" to start: ').strip().lower() != "go":
-        sys.exit("Not started.")
     tele = None if a.no_telemetry else start_telemetry()
     voice = None
     if a.voice:   # reads runs/dashboard/events.jsonl only; it can't slow or stop the arm
