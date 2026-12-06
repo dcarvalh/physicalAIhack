@@ -44,7 +44,8 @@ Per episode: put the bricks in the outlines → hold the leader → **space** �
 still (ends + keeps by itself) → put the brick off the table, open the gripper → next. Don't reset between
 bricks; new layout only when the table is empty. Keep each pick under 45 s.
 
-Keys: space = GO, k / Enter = keep, d / Backspace = discard, r = restart (same brick), q = quit (parks the
+Keys (--layout): space = GO / continue, d (or Backspace or r) = REDO this brick (works while recording and for 3 s
+after DONE; then it is kept), k = keep now (good pick but no DONE), q = quit (parks the
 leader first), g = go anyway after a camera-check fail.
 
 Test run: `~/vla-recordings/pick_test` (throwaway, 2+ episodes of ~12 s at 29 Hz). Real data: `pick_v3`.

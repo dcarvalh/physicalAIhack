@@ -81,6 +81,7 @@ SAG_MAX = 8.0       # max per-joint over-command to cancel gravity sag at the in
 KEY_GRACE_S = 1.0     # space/Enter ignored this long after an episode starts (a held or repeated GO key kept
                       # the first real place episode after 6 frames, 5 Dec 14:12)
 KEEP_DELAY_S = 0.0    # after a judge GOOD: d / r within this time = bad, else kept (Peter: 0 = keep at once)
+SIMPLE_KEYS = False   # --layout: d / Backspace / r all = redo this brick; KEEP_DELAY_S = --keep-delay
 
 
 def features(size):
@@ -372,14 +373,16 @@ def record_episode(robot, leader, ds, task: str, judge, show, max_seconds: float
             print(f"  place {el:4.1f}s: gripper {state[5]:.0f} (open >= {judge.open_at:.0f}), "
                   f"moved {'yes' if judge.moved else 'no'}, still spread {judge.spread:.1f} "
                   f"(< {judge.still_tol:.0f} for 1 s) -> {verdict}", flush=True)
-        k = show(f"REC {label} {el:4.1f}s  {verdict}   (k=keep d=discard r=restart)", obs)
+        k = show(f"REC {label} {el:4.1f}s  {verdict}   " + ("(k=keep d=redo)" if SIMPLE_KEYS else
+                                                                  "(k=keep d=discard r=restart)"), obs)
         if good:   # judge says done: stop recording, keep after KEEP_DELAY_S unless Peter says bad (d / r)
             print(f"auto: GOOD {label}: keeping in {KEEP_DELAY_S:.0f} s unless d / r", flush=True)
             beep()
             t_done = time.perf_counter()
             while decision is None:
                 left = KEEP_DELAY_S - (time.perf_counter() - t_done)
-                k = show(f"DONE {label}: keep in {max(left, 0):.1f}s   d=discard  r=restart  k=keep now", obs)
+                k = show(f"DONE {label}: keep in {max(left, 0):.1f}s   " + ("d=REDO  k=keep now" if SIMPLE_KEYS else
+                                                                           "d=discard  r=restart  k=keep now"), obs)
                 decision = {ord("k"): "keep", 13: "keep", ord("d"): "discard", 8: "discard",
                             ord("r"): "restart", ord("q"): "quit"}.get(k)
                 if decision is None and left <= 0:
@@ -425,9 +428,14 @@ def main():
                     help="with --pick-only: wait at the start pose with a random multi-brick layout drawn live on the "
                          "overhead view (brick_layout.py); pick the numbered brick (closest to the robot base), "
                          "space = GO; new layout when all are picked")
+    ap.add_argument("--keep-delay", type=float, default=3.0,
+                    help="with --layout: seconds after an automatic DONE in which d = redo (then kept)")
     ap.add_argument("--pick-only", action="store_true",
                     help="old loop: no inspect/place, put the brick back by teleop after each episode")
     args = ap.parse_args()
+    global KEEP_DELAY_S, SIMPLE_KEYS
+    if args.layout:
+        KEEP_DELAY_S, SIMPLE_KEYS = args.keep_delay, True
 
     from lerobot.teleoperators.so_leader import SOLeaderTeleopConfig
     from lerobot.teleoperators.utils import make_teleoperator_from_config
@@ -569,6 +577,8 @@ def main():
             # 1) pick (recorded)
             decision, act, n, rate = record_episode(robot, leader, ds, TASK_PICK, PickJudge(), show,
                                                     args.max_seconds, "pick")
+            if args.layout and decision == "restart":
+                decision = "discard"   # one key: redo this brick (put it back first, then the same brick again)
             if decision == "keep":
                 if not args.pick_only:
                     lock_leader(leader)   # Peter can let go; the leader holds its pose
@@ -592,7 +602,10 @@ def main():
                 print("restart pick: put the brick back; arms go to the start pose", flush=True)
                 continue
             if decision != "keep" or args.pick_only:
-                if not not_recorded("brick back, open gripper" if args.pick_only else "fix the scene"):
+                msg = ("fix the scene" if not args.pick_only else "brick back, open gripper" if not args.layout
+                       else "brick away, open gripper" if decision == "keep"
+                       else "REDO: brick back in its outline, open gripper")
+                if not not_recorded(msg):
                     break
                 continue
 
