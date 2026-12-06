@@ -621,9 +621,10 @@ def main() -> None:
     ap.add_argument("--detector", choices=["mvp", "v5"], default="mvp",
                     help="defect detector: mvp (default: vision.toml PatchCore, the frozen MVP) or v5 "
                          "(models/patchcore_v5_tight_grey, vision/detector_v5.py, per-view thresholds)")
-    ap.add_argument("--detector-device", default="CPU",
-                    help="OpenVINO device for --detector v5: CPU (default, as tested), NPU or GPU (static 256 input, "
-                         "falls back to CPU if the compile fails; check scores with src/vision/check_v5_device.py first)")
+    ap.add_argument("--detector-device", type=str.upper, choices=["NPU", "GPU", "CPU"], default=None,
+                    help="v5 only: NPU/GPU = backbone there + memory-bank search on the CPU (FP32); CPU = all on "
+                         "the CPU (fallback if the NPU misbehaves). Default: vision.toml [models] device (NPU). "
+                         "The MVP detector ignores it (frozen on vision.toml's device). Check: src/vision/check_v5_device.py")
     ap.add_argument("--no-camera-lock", action="store_true",
                     help="don't run lock_cameras.sh at the start pose (./sort --real -- --no-camera-lock)")
     ap.add_argument("--dry-run", action="store_true", help="print the settings and check the files, no hardware")
@@ -646,9 +647,10 @@ def main() -> None:
     rolls = [INSPECT[ROLL]] if a.views <= 1 else np.linspace(ROLL_LO, ROLL_HI, a.views).round(1).tolist()
     print(f"inspect: {a.views} view(s) at wrist_roll {rolls}, crop {CROP_BOX}, PatchCore {pc} on "
           f"{vcfg['models']['device']}, classifier {vcfg['models'].get('classifier') or 'off'}")
+    det_dev = a.detector_device or vcfg["models"]["device"]
     if a.detector == "v5":
-        print(f"detector: v5 per-view (models/patchcore_v5_tight_grey, 330 px crop on the brick, "
-              f"{vcfg['models']['device']} backbone + CPU FP32 search, all-CPU if that fails); "
+        where = "all on the CPU" if det_dev == "CPU" else f"{det_dev} backbone + CPU FP32 search, all-CPU if that fails"
+        print(f"detector: v5 per-view (models/patchcore_v5_tight_grey, 330 px crop on the brick, {where}); "
               "the PatchCore line above is the MVP default, not used in this run")
     print(f"dashboard live camera: {a.live_cam}" + ("" if a.live_cam == "none" else " (+ inset), 4 fps"))
     print(f"tasks: pick {'(by hand)' if a.hand_pick else repr(a.pick_task)}; place {TASK_PLACE_GREEN!r} / "
@@ -669,9 +671,12 @@ def main() -> None:
 
     if a.detector == "v5":
         from vision.detector_v5 import V5Inspector
-        inspector = V5Inspector(device=vcfg["models"]["device"])
+        inspector = V5Inspector(device=det_dev)
         print(f"detector v5 loaded on {inspector.inner.devices['patchcore']}", flush=True)
     else:
+        if a.detector_device:
+            print(f"--detector-device {a.detector_device} ignored: the MVP detector stays on vision.toml's "
+                  f"{vcfg['models']['device']} (its threshold was calibrated there)", flush=True)
         inspector = Inspector(vcfg)
     place = Policy(a.place_model, a.policy_device, place_cams)
     pick = None if a.hand_pick else Policy(a.pick_model, a.policy_device, pick_cams)

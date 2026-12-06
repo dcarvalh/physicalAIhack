@@ -1,0 +1,23 @@
+{
+  "date": "2026-12-06",
+  "what": "detector v5 (models/patchcore_v5_tight_grey) good/bad verdict flips vs the full model on the CPU",
+  "reference": "full model on CPU, FP32",
+  "views": "every runs/sort*/*/frames/*roll*.png saved by the loop up to 6 Dec 12:20",
+  "openvino": "2026.5.0 (Studio venv, the loop's python; same in ~/anomalib-env)",
+  "script": "check_flips.py (NPU = split, NPU --whole = whole model)",
+  "rows": [
+    {"device": "CPU whole model", "views": 344, "bad_views": 56, "flips": 0, "max_abs_score_diff": 0.0,
+     "ms_per_view": [48, 62], "usable": true},
+    {"device": "NPU whole model", "views": 344, "bad_views_cpu": 56, "flips": 276, "max_abs_score_diff": 0.8829,
+     "ms_per_view": 75, "usable": false,
+     "first_test": {"views": 20, "source": "runs/sort_pi05/1206-0846_v2_v5/frames", "flips": 11},
+     "why": "FP16 memory-bank distance: brick views score ~0.7-0.9 whatever the CPU score, order lost"},
+    {"device": "NPU backbone + CPU FP32 search (split)", "views": 344, "bad_views": 56, "flips": 0,
+     "max_abs_score_diff": 0.0012, "ms_per_view": [37, 47], "repeats": 4, "usable": true, "default": true},
+    {"device": "GPU backbone + CPU FP32 search (split)", "views": 344, "bad_views": 56, "flips": 0,
+     "max_abs_score_diff": 0.0018, "ms_per_view": 31, "cpu_ms_per_view_same_run": 51, "usable": true,
+     "note": "iGPU is shared with the Pi0.5 policy"}
+  ],
+  "model_only_ms_random_input": {"v5_CPU": 45.8, "v5_NPU": 44.7, "mvp_CPU": 42.8, "mvp_NPU": 36.0},
+  "per_view_thresholds": {"-97": 0.277, "-33": 0.183, "+32": 0.25, "+97": 0.237}
+}

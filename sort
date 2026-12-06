@@ -58,6 +58,13 @@ RUN OPTIONS (passed to src/vla/sort_master.py: checks, then the arm glides to th
   --bricks N          stop after N bricks PLACED, then home (default 0 = forever); failed tries don't count
   --views N           wrist angles to inspect (default 4)
   --device DEV        OpenVINO device for both policies: GPU (iGPU, default) or CPU
+  --detector-device DEV
+                      device for the v5 detector (patchcore_v5): NPU (default, from src/vision/vision.toml) =
+                      backbone on the NPU + memory-bank search on the CPU; GPU = same split on the iGPU;
+                      CPU = everything on the CPU (use it if the NPU is busy, missing or misbehaving).
+                      The whole model is never put on the NPU: its FP16 maths flips good/bad verdicts
+                      (docs/efficiency_20261205/DETECTOR_V5_NPU.md). The MVP detector ignores this flag.
+  --detector-cpu      same as --detector-device CPU
   --no-dashboard      don't start the live dashboard (http://localhost:8765)
   --no-telemetry      don't log power and temperature
   --voice             spoken feedback
@@ -174,6 +181,8 @@ def main() -> None:
     for part in PARTS:
         ap.add_argument(f"--{part}", metavar="NAME")
     ap.add_argument("--out")
+    ap.add_argument("--detector-device", type=str.upper, choices=["NPU", "GPU", "CPU"])
+    ap.add_argument("--detector-cpu", action="store_true")
     ap.add_argument("--no-log", action="store_true")
     ap.add_argument("--stop", action="store_true")
     ap.add_argument("--estop", action="store_true")
@@ -219,6 +228,9 @@ def main() -> None:
         master_args = [*master_args, "--bricks", "0"]   # default: forever, until stopped
     cycle = [] if pe.get("hand") else ["--pick-model", str(path_of(pe))]
     cycle += ["--place-model", str(path_of(le)), "--detector", de["kind"], "--out", out]
+    det_dev = "CPU" if a.detector_cpu else a.detector_device
+    if det_dev:
+        cycle += ["--detector-device", det_dev]
     cycle += cycle_extra   # last: the user's own sort_cycle options win
 
     real = "--real" in master_args
@@ -226,6 +238,9 @@ def main() -> None:
     print(f"   pick      {pick:<17}{pe.get('note', '')}")
     print(f"   place     {place:<17}{le.get('note', '')}")
     print(f"   detector  {det:<17}{de.get('note', '')}")
+    if de["kind"] == "v5":
+        on = "CPU only" if det_dev == "CPU" else f"{det_dev or 'NPU (vision.toml)'} backbone + CPU search"
+        print(f"   det. on   {on}")
     print(f"   logs      {out}")
     print(f"   master    {' '.join(master_args) or '(no options)'}")
     print(f"   loop      {' '.join(cycle)}")
