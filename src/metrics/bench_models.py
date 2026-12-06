@@ -150,7 +150,7 @@ def policy_variants(export: Path, extra: list[str]) -> list[tuple[str, Path]]:
     out, seen = [("fp16", export)], {export.resolve()}
     for m in sorted(export.parent.rglob("manifest.json")):   # exports/openvino/variants/int8, exports/<other>
         d = m.parent
-        if d.resolve() not in seen:
+        if d.resolve() not in seen and any(d.glob("*.xml")):   # skip exports/torch
             seen.add(d.resolve())
             rel = d.relative_to(export) if d.is_relative_to(export) else d.relative_to(export.parent)
             out.append((str(rel).removeprefix("variants/"), d))

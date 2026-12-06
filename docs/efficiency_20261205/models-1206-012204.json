@@ -1,0 +1,120 @@
+{
+ "meta": {
+  "time": "2026-12-06 01:11",
+  "cpu": "Intel(R) Core(TM) Ultra X9 388H",
+  "openvino": "2026.5.0-23836-f36b4c17f38-releases/2026/5",
+  "devices": [
+   "CPU",
+   "GPU",
+   "NPU"
+  ],
+  "idle_w": 8.45,
+  "kernel": "7.0.0-30-generic"
+ },
+ "rows": [
+  {
+   "part": "soak",
+   "device": "GPU+NPU",
+   "seconds": 600,
+   "csv": "runs/bench/soak-1206-011204.csv",
+   "avg_watts": 19.6,
+   "idle_watts": 8.5,
+   "max_temp_c": 84.0,
+   "throttles": 0,
+   "crit_c": 100.0,
+   "minutes": [
+    {
+     "minute": 1,
+     "policy_p50_ms": 72.01,
+     "policy_p99_ms": 86.78,
+     "patchcore_p50_ms": 29.32,
+     "patchcore_p99_ms": 58.78,
+     "temp_c": 59.0,
+     "throttles": 0
+    },
+    {
+     "minute": 2,
+     "policy_p50_ms": 70.2,
+     "policy_p99_ms": 87.63,
+     "patchcore_p50_ms": 29.73,
+     "patchcore_p99_ms": 57.54,
+     "temp_c": 59.0,
+     "throttles": 0
+    },
+    {
+     "minute": 3,
+     "policy_p50_ms": 72.99,
+     "policy_p99_ms": 88.04,
+     "patchcore_p50_ms": 29.71,
+     "patchcore_p99_ms": 58.68,
+     "temp_c": 60.0,
+     "throttles": 0
+    },
+    {
+     "minute": 4,
+     "policy_p50_ms": 72.57,
+     "policy_p99_ms": 90.32,
+     "patchcore_p50_ms": 29.63,
+     "patchcore_p99_ms": 58.56,
+     "temp_c": 64.0,
+     "throttles": 0
+    },
+    {
+     "minute": 5,
+     "policy_p50_ms": 73.25,
+     "policy_p99_ms": 90.61,
+     "patchcore_p50_ms": 30.14,
+     "patchcore_p99_ms": 57.6,
+     "temp_c": 84.0,
+     "throttles": 0
+    },
+    {
+     "minute": 6,
+     "policy_p50_ms": 74.39,
+     "policy_p99_ms": 91.6,
+     "patchcore_p50_ms": 33.36,
+     "patchcore_p99_ms": 58.78,
+     "temp_c": 58.0,
+     "throttles": 0
+    },
+    {
+     "minute": 7,
+     "policy_p50_ms": 72.48,
+     "policy_p99_ms": 90.09,
+     "patchcore_p50_ms": 30.34,
+     "patchcore_p99_ms": 55.55,
+     "temp_c": 63.0,
+     "throttles": 0
+    },
+    {
+     "minute": 8,
+     "policy_p50_ms": 75.97,
+     "policy_p99_ms": 89.22,
+     "patchcore_p50_ms": 30.59,
+     "patchcore_p99_ms": 57.75,
+     "temp_c": 68.0,
+     "throttles": 0
+    },
+    {
+     "minute": 9,
+     "policy_p50_ms": 73.53,
+     "policy_p99_ms": 95.59,
+     "patchcore_p50_ms": 31.59,
+     "patchcore_p99_ms": 60.0,
+     "temp_c": 58.0,
+     "throttles": 0
+    },
+    {
+     "minute": 10,
+     "policy_p50_ms": 72.85,
+     "policy_p99_ms": 88.99,
+     "patchcore_p50_ms": 29.68,
+     "patchcore_p99_ms": 58.78,
+     "temp_c": 69.0,
+     "throttles": 0
+    }
+   ],
+   "headroom_c": 16.0
+  }
+ ]
+}
