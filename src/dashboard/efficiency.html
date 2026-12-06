@@ -61,6 +61,14 @@ td.n,th.n{text-align:right;font-family:var(--mono)}
 .empty{color:var(--ink3);font-size:12.5px;padding:10px 0}
 footer{display:flex;gap:16px;color:var(--ink3);font-size:12px;margin-top:auto}
 .yes{color:var(--good);font-weight:600}
+.chain{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--panel);border:1px solid var(--line);border-radius:var(--r)}
+.step{padding:12px 16px;border-left:1px solid var(--line)} .step:first-child{border-left:0}
+.step .t{font-size:12px;color:var(--ink2);font-weight:500}
+.step .ft{font-family:var(--mono);font-size:13px;color:var(--ink3);margin-top:4px}
+.step .ft b{color:var(--ink);font-weight:500}
+.step .g{font-family:var(--mono);font-size:22px;color:var(--blue-dk);margin-top:2px}
+.step .g small{font-size:12px;color:var(--ink3)}
+.step.pend .g{color:var(--ink3)}
 </style>
 </head>
 <body>
@@ -80,6 +88,8 @@ footer{display:flex;gap:16px;color:var(--ink3);font-size:12px;margin-top:auto}
     <div class="kpi"><div class="lab">Thermal headroom (10 min)</div><div class="val" id="kTh">–</div><div class="sub" id="kThSub">&nbsp;</div></div>
     <div class="kpi"><div class="lab">Inference share of cycle</div><div class="val" id="kSh">–</div><div class="sub" id="kShSub">&nbsp;</div></div>
   </section>
+
+  <section class="chain" id="chain"></section>
 
   <section class="row r2">
     <div class="panel">
@@ -152,6 +162,19 @@ function render(E){
   $('kThSub').innerHTML = S ? `max ${fmt(S.max_temp_c,0)} °C${S.crit_c?` of ${fmt(S.crit_c,0)}`:''}, <em>${S.throttles} throttle events</em>` : 'run the soak';
   $('kSh').innerHTML = last ? `${fmt(last.share*100,0)}<small>%</small>` : '–';
   $('kShSub').innerHTML = last ? `${fmt(last.compute_s,1)} s of ${fmt(last.cycle_s,0)} s; the rest is motion` : '&nbsp;';
+
+  // optimisation chain: each step's before -> after
+  const pcGpu = PC.find(r=>r.device==='GPU');
+  const f16g = pol.find(r=>r.device==='GPU'&&r.variant==='fp16'), i8g = pol.find(r=>r.device==='GPU'&&r.variant==='int8');
+  const syR = runs.filter(r=>!r.async&&r.stall_ms!=null).at(-1), asR = runs.filter(r=>r.async&&r.stall_ms!=null).at(-1);
+  const steps = [
+    ['PyTorch → OpenVINO (policy)', `~1–2 s → <b>${fmt(f16g&&f16g.p50_ms,0)} ms</b>`, f16g?`~${Math.round(1500/f16g.p50_ms)}×<small> not re-measured</small>`:null],
+    ['CPU → iGPU (policy chunk)', cpu&&f16g?`${fmt(cpu.p50_ms,0)} → <b>${fmt(f16g.p50_ms,0)} ms</b>`:'', cpu&&f16g?`${(cpu.p50_ms/f16g.p50_ms).toFixed(0)}×<small> faster, ${mj(cpu)&&mj(f16g)?(mj(cpu)/mj(f16g)).toFixed(0)+'× less energy':''}</small>`:null],
+    ['CPU → NPU (inspection energy)', pcCpu&&npu?`${fmt(mj(pcCpu),0)} → <b>${fmt(mj(npu),0)} mJ</b>`:'', pcCpu&&npu&&mj(npu)?`${(mj(pcCpu)/mj(npu)).toFixed(0)}×<small> less energy</small>`:null],
+    ['FP16 → INT8 weights (NNCF)', f16g&&i8g?`${fmt(f16g.p50_ms,0)} → <b>${fmt(i8g.p50_ms,0)} ms</b>, ${fmt(f16g.size_mb,0)} → <b>${fmt(i8g.size_mb,0)} MB</b>`:'', f16g&&i8g?`${(f16g.size_mb/i8g.size_mb).toFixed(1)}×<small> smaller, ${(f16g.p50_ms/i8g.p50_ms).toFixed(2)}× faster</small>`:null],
+    ['Sync → async chunks (arm wait)', syR&&asR?`${fmt(syR.stall_ms,0)} → <b>${fmt(asR.stall_ms,0)} ms</b> per chunk`:'needs one run with --async-chunks', syR&&asR?`${fmt(syR.stall_ms-asR.stall_ms,0)}<small> ms less waiting per chunk</small>`:null],
+  ];
+  $('chain').innerHTML = steps.map(([t,ft,g])=>`<div class="step ${g?'':'pend'}"><div class="t">${t}</div><div class="g">${g||'pending'}</div><div class="ft">${ft||'&nbsp;'}</div></div>`).join('');
 
   // placement: the FP16 export is what the loop runs; INT8 is shown in the policy table
   const dep = pol.find(r=>r.device==='GPU'&&r.variant==='fp16') || gpu;
