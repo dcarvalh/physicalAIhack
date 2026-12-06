@@ -40,6 +40,22 @@ Backups: pick fails twice → `--hand-pick` (inspection + place stay live). Arm 
 - Energy: ~610–660 J per brick in the measured runs (whole package, idle included; ≈ 10 W × cycle time, so it falls as cycles get faster); inference ≈ 2–3 % of cycle time.
 - Arm runs: Pi0.5 seven-brick runs 6/7 and 5/7 sorted; 3/3 first-try picks; 41–46 s per brick.
 
+## Slide 5 exact content: "Measured, not claimed" (Peter 12:45: efficiency story goes on the slides; /efficiency page only for Q&A)
+
+Title: **Every model on the right Intel engine, measured**
+
+| What we changed | Before | After | Gain |
+|---|---|---|---|
+| Pi0.5 policy: Studio → OpenVINO FP16, CPU → iGPU | 10.6 s, 155 J per chunk | 183 ms, 5.6 J | 58× faster, 28× less energy |
+| PatchCore inspection: CPU → NPU (fixed input size) | 1,409 mJ per view | 155 mJ (29 ms) | 9× less energy, iGPU left free |
+| NNCF INT8 weight-only (Studio's own hook) | 6.5 GB, 183 ms | 3.8 GB, 142 ms | 1.7× smaller, 22 % faster, same accuracy, 4/4 placed |
+| Next chunk predicted while the arm moves | arm waits 215 ms per chunk, place 6.0 s | 0 ms, 3.5 s | −42 % place time |
+| OpenVINO model cache | start-up 18 s | 2 s | 9× |
+
+Footer line: 10 min full load: max 57 °C, 0 throttling · inference ≈ 2–3 % of each cycle · ~610–660 J per brick (≈ 10 W).
+Method line (small): Intel RAPL package energy net of idle · p50 over repeated runs after warm-up · cross-checked with
+OpenVINO benchmark_app (NPU 28.9 vs 29.2 ms). Sources per number: `docs/efficiency_20261205/METHODS.md`.
+
 ## Product numbers (slide 6)
 - Measured: ~10 W for the whole chip package, so energy per brick = ~10 W × cycle time: 610–660 J at the 57–60 s cycles of the measured runs (b1, b3) → ~170–185 Wh per 1,000 bricks, ~60 bricks/hour. At the 41–46 s cycles of the 7-brick runs that is ~450 J (estimate, not measured). The live dashboard shows the current run's own average, so it will differ with cycle time.
 - New part = ~10 min of good-part photos (no defect data needed).
