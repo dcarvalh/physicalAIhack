@@ -53,8 +53,14 @@ Target: about as many multi-brick episodes as the old single-brick ones (50+).
 ## After recording
 
 1. Check: start poses vs the old episodes, lengths, both videos, task text.
-2. Merge into a NEW dataset (sources are only read):
-   `prepare_dataset.py --src ~/vla-recordings/pick ~/vla-recordings/pick_v3 --name pick_2cam_v2 --cameras ...`
-   (match how `pick_2cam` was built, see `docs/STUDIO_TRAINING_HANDOFF.md`; drop bad eps with `--exclude`).
+2. Build `pick_v3` EXACTLY like the old `pick_2cam` was built (NOT prepare_dataset.py: the old data was never
+   trimmed; see `docs/STUDIO_TRAINING_HANDOFF.md`), then merge into a NEW dataset (sources are only read):
+   ```bash
+   $PY -I src/vla/downscale_dataset.py ~/vla-recordings/pick_v3 ~/vla-recordings/pick_v3_360p
+   $PY -I src/vla/drop_cameras.py ~/vla-recordings/pick_v3_360p ~/vla-recordings/pick_v3_2cam "table side camera"
+   # merge pick_2cam + pick_v3_2cam -> pick_2cam_v2 with LeRobot's merge (lerobot-edit-dataset, merge
+   # operation / lerobot.datasets.dataset_tools.merge_datasets); check features + fps match first
+   ```
+   No trimming, so start moving right after GO (new test episodes: 11.5 s median vs 6.7 s old).
 3. Import into Studio EWBN #3, train Pi0.5 like `pi05_pick_2cam_v1` as `pi05_pick_2cam_v2`. Studio's download
    fails on disk quota (STUDIO_BUGS #4): fetch `artifact.zip` from the Modal volume.
