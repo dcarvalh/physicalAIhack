@@ -73,6 +73,7 @@ SHORT_TO_STUDIO = {v: k for k, v in STUDIO_CAMERA_MAP.items()}   # overhead -> "
 STOP_FILE = HERE / "STOP"     # touch it (or ./sort --stop, or Ctrl+C once): drop the brick, go home
 ESTOP_FILE = HERE / "ESTOP"   # touch it (or ./sort --estop, or Ctrl+C twice): freeze where it is, now
 HOME = np.array([POSES["home"][j] for j in JOINTS], float)   # folded rest pose, stable under gravity
+OV_CACHE = Path.home() / ".cache" / "sort_ov"   # compiled policy blobs (outside git), see Policy
 FPS = 30
 SPEED = 40.0        # scripted glides, normalized units per second
 RAISE = 12.0        # shoulder_lift units: lift clear of the table / plate before gliding
@@ -234,8 +235,12 @@ class Policy:
     def __init__(self, path: str, device: str, cams: list[str]):
         from physicalai.inference import InferenceModel
         t = time.time()
-        self.model = InferenceModel(str(Path(path).expanduser()), backend="openvino", device=device)
-        print(f"loaded {path} on {device} in {time.time() - t:.1f} s; cameras {cams}", flush=True)
+        # OpenVINO model cache: the first run compiles for the device and saves the blob, later runs load it
+        # (Pi0.5 on the iGPU: ~18 s cold, docs/efficiency_20261205/pi05/COMPILE_PI05.md). Keyed per model + driver.
+        OV_CACHE.mkdir(parents=True, exist_ok=True)
+        self.model = InferenceModel(str(Path(path).expanduser()), backend="openvino", device=device,
+                                    CACHE_DIR=str(OV_CACHE))
+        print(f"loaded {path} on {device} in {time.time() - t:.1f} s (cache {OV_CACHE}); cameras {cams}", flush=True)
         self.cams = cams   # short names: each model gets only its own cameras
 
     def chunk(self, obs: dict, task: str) -> tuple[np.ndarray, float]:
