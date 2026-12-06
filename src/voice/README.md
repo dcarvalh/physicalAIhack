@@ -3,7 +3,7 @@
 A calm "factory supervisor" voice plus earcons, driven by the sort loop's dashboard events. Owner: Peter.
 
 ```bash
-python3 src/vla/sort_master.py --real --hand-pick --voice   # starts the narrator next to sort_cycle
+./sort --real --voice                                     # starts the narrator next to the sort loop
 python3 src/voice/narrator.py                             # or by hand, in a second terminal
 python3 src/voice/narrator.py --demo                      # hear it without the robot
 python3 src/voice/narrator.py --say hello                 # pitch intro line (keys: src/voice/phrases.py)

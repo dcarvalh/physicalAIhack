@@ -11,4 +11,4 @@ Check: `check_studio_export.py GPU`, DS=~/vla-recordings/pick_2cam_v2, episodes 
 | FP16 run 2 | 1.04 | 0.51 | 1.01 | 1.07 | 180 |
 | INT8 | 0.98 | 0.38 | 1.05 | 0.91 | 137 |
 
-INT8 is inside the FP16 run-to-run spread and passes the keep rule (INT8 <= FP16 + 5 %). 24 % faster per chunk. Not yet run on the arm.
+INT8 is inside the FP16 run-to-run spread and passes the keep rule (INT8 <= FP16 + 5 %). 24 % faster per chunk. Default pick since 6 Dec 13:05; first arm run: 3 picks, all first try (4.4-10.2 s), 34.3-34.7 s per brick, 179-233 ms per chunk in the loop.

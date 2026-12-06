@@ -16,7 +16,7 @@ sudo chmod a+r /sys/class/powercap/intel-rapl:*/energy_uj     # once per boot
 | `run_phase_a.sh` | Phase A of docs/PLAN_WHILE_PICK_TRAINS.md unattended (conditions, bench, soak, benchmark_app, compile cache, commit); `QUICK=1` smoke run | `docs/efficiency_20261205/pi05/` |
 | `collect_run.sh <name>` | after an arm run: copy cycles.jsonl + telemetry, print arm wait, late ticks, J per brick | `docs/efficiency_20261205/runs/<name>/` |
 | `live_devices.py` | live judge demo: PatchCore on CPU/iGPU/NPU side by side with ms, W, mJ | terminal |
-| `bench_models.py` | **our real models**: SmolVLA pick + place (FP16, INT8 if present) on CPU/iGPU, PatchCore on CPU/GPU/NPU, policy-on-iGPU + PatchCore-on-NPU at the same time, optional thermal soak | `runs/bench/models-*.json`, `runs/bench/bench-*.json` (PatchCore rows, for the dashboard), a markdown table |
+| `bench_models.py` | **our real models**: pick + place policies (default the SmolVLA MVP; `--pick-model/--place-model` for Pi0.5, `--int8 pick=<dir>`) on CPU/iGPU, PatchCore on CPU/GPU/NPU, policy-on-iGPU + PatchCore-on-NPU at the same time, optional thermal soak | `runs/bench/models-*.json`, `runs/bench/bench-*.json` (PatchCore rows, for the dashboard), a markdown table |
 
 Run on the robot laptop with the arm idle and Studio closed (Studio's backend uses the iGPU):
 
@@ -28,3 +28,7 @@ PYTHONPATH=src $PY -m metrics.bench_models --only soak --soak 600 --md docs/effi
 
 Energy is net of idle: the script first measures idle package power (`--idle-s`, default 20 s) and subtracts it,
 so mJ per inference is what the inference itself costs. Package power (RAPL `package-0`) covers CPU + iGPU + NPU.
+
+Results (Pi0.5, PatchCore, INT8, soak, arm A/B) and how each number was measured: `docs/efficiency_20261205/`
+(start with `METHODS.md`). Headline numbers: [top README](../../README.md#results-and-efficiency-robot-laptop-6-dec-2026).
+The v5 detector split (NPU backbone + CPU search) is benchmarked by `src/vision/check_v5_device.py`, not by `bench_models.py`.

@@ -8,7 +8,7 @@
 # Old names (before 6 Dec ~09:45, still in old run folders): mvp = smolvla_v1, mvp_int8 = smolvla_v1_int8,
 # v1 = pi05_v1, v2_e3 = pi05_v2, v2 = pi05_v3.
 
-default = "pi05_v3"
+default = "pi05_v3_int8"
 
 [smolvla_v1]
 path = "~/.local/share/physicalai/models/8a4d0568-99a6-4d08-97e7-2f7dbe269040/exports/openvino"
@@ -37,7 +37,7 @@ note = "Pi0.5, multi-brick data, 8 epochs (val 4.95). One run: 4 bricks, brick 4
 
 [pi05_v3_int8]
 path = "~/int8_variants/pi05_v3_pick/openvino_int8"
-note = "INT8 copy of pi05_v3 (NNCF INT8_SYM weights, 6.1 -> 3.6 GB, iGPU only). Offline err 0.98 vs FP16 0.99/1.04 (48 samples), 137 vs 180 ms per chunk. Not yet run on the arm"
+note = "INT8 copy of pi05_v3 (NNCF INT8_SYM weights, 6.1 -> 3.6 GB, iGPU only). Offline err 0.98 vs FP16 0.99/1.04 (48 samples), 137 vs 180 ms per chunk. Arm 6 Dec 13:05: first 3 picks all first try, 34 s/brick"
 
 [pi05_v4]
 path = "~/vla-models/pi05_pick_2cam_v2_e16/exports/openvino"

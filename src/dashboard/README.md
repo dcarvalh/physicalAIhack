@@ -1,7 +1,13 @@
 # Live results dashboard
 
-One page for the judges: live camera, PatchCore verdict and heatmap, the sort loop's current state, ms and mJ per
-device, power, sort counts, accuracy, retries and re-inspections. Standard library only, no internet.
+Two pages for the judges, standard library only, no internet. `./sort --real` starts the server (`--live`) and opens it.
+
+- **Main page** (http://localhost:8765): live camera (overhead + wrist inset, 15 fps MJPEG), control-loop state, the 4
+  per-view verdicts and heat map of the current brick, defects caught, and this run's bricks, time per brick and run time.
+- **Efficiency page** (`/efficiency`): live strip (package W, °C, policy ms on the iGPU, detector ms on the NPU, which
+  engine is busy), control-loop states with the engine each one uses, rubric-labelled KPIs (energy per brick, policy
+  and detector latency, thermal headroom), and the measured before/after numbers folded below for Q&A
+  (method: docs/efficiency_20261205/METHODS.md).
 
 ```bash
 python src/dashboard/server.py          # open http://localhost:8765 (fullscreen with F11)
@@ -13,15 +19,6 @@ With no files under `runs/` it shows mock data with an orange **MOCK DATA** badg
 `runs/dashboard/events.jsonl` or `runs/inspect/decisions.jsonl` exists it switches to **LIVE**.
 In mock mode, keys `1` `2` `3` (or the "use" buttons) move PatchCore to CPU / iGPU / NPU to rehearse the
 device-switch moment.
-
-## Efficiency page (for the System efficiency score)
-
-http://localhost:8765/efficiency (link "Efficiency →" in the header): KPIs (policy ms on iGPU, PatchCore ms and mJ on
-NPU, J per brick, bricks per hour, thermal headroom, inference share of the cycle), which engine runs what and why,
-SmolVLA FP16 vs INT8 per device, PatchCore per device, time budget per brick, sync vs `--async-chunks` arm wait,
-10-minute soak chart, cost per 1,000 bricks. Reads `runs/bench/models-*.json` (`src/metrics/bench_models.py`),
-`runs/sort/*/cycles.jsonl` and the telemetry CSV; mock numbers (MOCK DATA badge) until those exist. To fill it, run
-`docs/TODO_LAPTOP_EFFICIENCY.md`.
 
 ## On GitHub (no laptop needed)
 
@@ -53,11 +50,11 @@ The camera panel has a picture-in-picture of the Isaac Sim station (click it to 
 | Panel | Source | Written by |
 |---|---|---|
 | Control loop, cycle time, recoveries, plates, accuracy | `runs/dashboard/events.jsonl` | `dashboard.emit.state()` / `brick()` from the sort loop |
-| Live camera | `runs/dashboard/live.jpg` | `dashboard.emit.CameraFeed` (overhead + wrist inset, 4 fps, own thread), `emit.frame(jpeg_bytes)` (inspection heatmaps) |
+| Live camera | `runs/dashboard/live.jpg` | `dashboard.emit.CameraFeed` (overhead + wrist inset, 15 fps, own thread), `emit.frame(jpeg_bytes)` (inspection heatmaps) |
 | 3D twin | `runs/dashboard/joints.json` | `dashboard.emit.joints()` |
 | Isaac Sim twin | `runs/dashboard/sim.jpg`, else `docs/videos/isaac*.mp4` | `dashboard.emit.sim_frame()`, `sim_video.py` |
 | Inspection verdict, heatmap, score chart, latency | `runs/inspect/decisions.jsonl` + heatmap JPEGs | `vision.inspector` (already logs every decision) |
-| Package power, temperature, NPU / iGPU busy, energy per brick | newest `runs/telemetry-*.csv` | OpenVINO `telemetry.py` |
+| Package power, temperature, NPU / iGPU busy, energy per brick (efficiency page) | newest `runs/telemetry-*.csv` | OpenVINO `telemetry.py` |
 | Engine benchmark (p50 / p99 ms, mJ) | newest `runs/bench/bench-*.json`, else `runs/bench_inspect.json` | OpenVINO `bench.py models/patchcore/model.xml`, `vision.bench_inspect` |
 
 ## Hooking up the sort loop

@@ -8,7 +8,7 @@
 # Old names (before 6 Dec ~09:45, still in old run folders): mvp = smolvla_v1, mvp_int8 = smolvla_v1_int8,
 # pi05 = pi05_v1, pi05_int8 = pi05_v1_int8.
 
-default = "pi05_v1"
+default = "pi05_v1_int8"
 
 [smolvla_v1]
 path = "~/.local/share/physicalai/models/cee317ce-d36e-421a-84d5-c0b5e4ab2abb/exports/openvino"
