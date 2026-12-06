@@ -396,3 +396,9 @@
 - docs/PLAN_WHILE_PICK_TRAINS.md v2: measurement rules (conditions, p50/p99, idle-subtracted RAPL, model+time labels, repeat if >10 %, keep/drop rules fixed before runs), timeline to 14:00, phases A–D, failure table, demo + Q&A script.
 - New src/metrics/run_phase_a.sh (unattended Phase A: CONDITIONS.md, Pi0.5 bench FP16+INT8, soak, benchmark_app, compile cache, commit/push/message; QUICK=1 smoke run cleans up), collect_run.sh (copy an arm run + telemetry, prints stall_ms, late ticks, J/brick), live_devices.py (judge demo: PatchCore CPU/iGPU/NPU live ms/W/mJ). All tested in the cloud with stand-ins.
 - /efficiency policy panel now labels which model and when it was measured.
+
+## 2026-12-06 ~06:15 CET: Pi0.5 results into BEFORE_AFTER + /efficiency
+- BEFORE_AFTER.md: Pi0.5 section (Phase A bench/soak/compile, Phase B b1-b3) + 5 slide lines.
+- Pi0.5: CPU 10,636 → iGPU 183 ms/chunk (58×, 28× less energy); INT8 iGPU 142 ms, 6.5 → 3.8 GB, accuracy within noise; compile cache 18.1 → 1.5-1.9 s; PatchCore NPU 155 mJ vs CPU 1,409 (9×); soak 19.3 W, max 57 °C, 0 throttles. Arm: async wait 215 → 0 ms/chunk, place 6.0 → 3.5 s; INT8+async 4/4 placed; ~610-660 J/brick.
+- /efficiency: new first chain step "compile → OpenVINO cache"; compile rows merged across all bench files (newest per model) so Pi0.5 shows, not SmolVLA. Slide PNGs re-rendered (project files pitch/efficiency/).
+- Open: J/brick with full pick runs, Phase D when pick_2cam_v2 lands, INT8/async demo decision (both passed keep rules), 1/3 inspection miss, PatchCore pre-processing (~30 ms/view) optional.

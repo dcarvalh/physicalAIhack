@@ -476,6 +476,12 @@ def efficiency_page(live: "Live") -> dict:
         if r:
             out["soak"] = r
             break
+    comp: dict = {}   # compile rows from every bench file, newest row per (model, device): pi05 and smolvla ran separately
+    for f in reversed(soaks):
+        for r in (read_json(Path(f)) or {}).get("rows", []):
+            if r.get("part") == "compile" and "error" not in r:
+                comp.setdefault((r.get("model"), r.get("device")), r)
+    out["compile"] = list(comp.values())
     runs = [run_summary(Path(f)) for f in sorted(glob.glob(str(RUNS / "sort*/*/cycles.jsonl")),
                                                   key=lambda f: Path(f).stat().st_mtime)]
     out["runs"] = [r for r in runs if r][-8:]
@@ -503,6 +509,7 @@ MOCK_EFFICIENCY = {   # rehearsal numbers, shown with a MOCK badge until real fi
                                         ("int8", "CPU", 520.0, 560.0, 7600.0, 460.0), ("int8", "GPU", 49.0, 63.0, 640.0, 460.0))],
     "patchcore": [{"device": d, "p50_ms": a, "p99_ms": b, "net_mj_per_inf": e, "compile_s": c}
                   for d, a, b, e, c in (("CPU", 41.8, 58.3, 1460.0, 1.2), ("GPU", 6.4, 8.9, 182.0, 3.1), ("NPU", 9.7, 11.2, 74.0, 2.4))],
+    "compile": [{"model": "smolvla_pick", "device": "GPU", "cold_s": 7.3, "cached_s": 0.27, "speedup": 27.0}],
     "concurrent": {"device": "GPU+NPU", "policy_p50_ms": 66.0, "policy_p99_ms": 84.0, "patchcore_p50_ms": 10.4,
                    "patchcore_p99_ms": 12.9, "watts": 21.4, "net_watts": 18.1},
     "soak": {"seconds": 600, "avg_watts": 19.8, "idle_watts": 3.3, "max_temp_c": 71.0, "crit_c": 100.0, "headroom_c": 29.0,

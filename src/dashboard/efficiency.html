@@ -169,7 +169,9 @@ function render(E){
   const f16g = pol.find(r=>r.device==='GPU'&&r.variant==='fp16'), i8g = pol.find(r=>r.device==='GPU'&&r.variant==='int8');
   const syR = runs.filter(r=>!r.async&&r.stall_ms!=null).at(-1), asR = runs.filter(r=>r.async&&r.stall_ms!=null).at(-1);
   const steps = [
-    ['PyTorch → OpenVINO (policy)', `~1–2 s → <b>${fmt(f16g&&f16g.p50_ms,0)} ms</b>`, f16g?`~${Math.round(1500/f16g.p50_ms)}×<small> not re-measured</small>`:null],
+    (()=>{ const fam = (f16g||{}).model ? f16g.model.split('_')[0] : null;
+           const c = (E.compile||[]).find(r=>fam && r.model.startsWith(fam)) || (E.compile||[])[0];
+           return ['Start-up: compile → OpenVINO cache', c?`${fmt(c.cold_s,1)} → <b>${fmt(c.cached_s,1)} s</b> (${NAME(c.model)})`:'run bench_models --only compile', c?`${fmt(c.speedup,0)}×<small> faster start</small>`:null]; })(),
     ['CPU → iGPU (policy chunk)', cpu&&f16g?`${fmt(cpu.p50_ms,0)} → <b>${fmt(f16g.p50_ms,0)} ms</b>`:'', cpu&&f16g?`${(cpu.p50_ms/f16g.p50_ms).toFixed(0)}×<small> faster, ${mj(cpu)&&mj(f16g)?(mj(cpu)/mj(f16g)).toFixed(0)+'× less energy':''}</small>`:null],
     ['CPU → NPU (inspection energy)', pcCpu&&npu?`${fmt(mj(pcCpu),0)} → <b>${fmt(mj(npu),0)} mJ</b>`:'', pcCpu&&npu&&mj(npu)?`${(mj(pcCpu)/mj(npu)).toFixed(0)}×<small> less energy</small>`:null],
     ['FP16 → INT8 weights (NNCF)', f16g&&i8g?`${fmt(f16g.p50_ms,0)} → <b>${fmt(i8g.p50_ms,0)} ms</b>, ${fmt(f16g.size_mb,0)} → <b>${fmt(i8g.size_mb,0)} MB</b>`:'', f16g&&i8g?`${(f16g.size_mb/i8g.size_mb).toFixed(1)}×<small> smaller, ${(f16g.p50_ms/i8g.p50_ms).toFixed(2)}× faster</small>`:null],
