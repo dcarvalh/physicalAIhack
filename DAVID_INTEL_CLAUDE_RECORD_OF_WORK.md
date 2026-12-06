@@ -178,3 +178,9 @@ The judges no longer keep episodes silently. When a pick or place ends by itself
 
 ## 2026-12-06 01:25 — efficiency bench + soak done
 - docs/efficiency_20261205: RESULTS.md, SOAK.md, NOTES.md + raw json/csv (38a2cdb). iGPU chunk FP16 64 ms / INT8 55 ms; PatchCore NPU 29 ms; soak max 84 C, 0 throttles. Studio stopped 01:04, restarted 01:22.
+
+## 2026-12-06 ~06:40: pi05_pick_2cam_v2_e3 fetched, wired into the pi0.5 test pipeline (MVP untouched)
+- Studio job af197a3f said "failed: Disk quota exceeded"; Modal finished it at 05:54 (3 epochs, step 2159, val action error 4.96 vs v1 5.18). Studio's local download failed again (STUDIO_BUGS #4). Each job now has its own Modal volume (here physicalai-training-16bcb9452b60476ca1163de235afbb61); the old shared volume is gone.
+- Fetched artifact.zip (45.8 GB) to ~/vla-models/pi05_pick_2cam_v2_e3/, exports unpacked, CRC OK, loads on the iGPU in 21 s, ~225 ms per 50-action chunk.
+- New `src/vla/sort_pi05.sh`: runs the unchanged sort_master.py with pick = pi05_pick_2cam_v2_e3, place = pi05_place_2cam_v1 (PICK=/PLACE= to swap), logs in runs/sort_pi05/<time>. Dry run 13/13. Not run on the arm yet.
+- Still training on Modal: pi05_pick_2cam_v2 (8 epochs, 66%), pi05_pick_2cam_v2_e16 (27%).
