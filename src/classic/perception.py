@@ -27,12 +27,30 @@ class Pose:
     axes: np.ndarray
 
 
+def hsv(rgb: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Hue in degrees [0, 360), saturation and value in [0, 1], for RGB in any unit."""
+    rgb = np.asarray(rgb, dtype=float)
+    high, low = rgb.max(axis=-1), rgb.min(axis=-1)
+    span = high - low
+    r, g, b = np.moveaxis(rgb, -1, 0)
+    safe = np.where(span > 0, span, 1)
+    hue = np.where(
+        high == r, (g - b) / safe, np.where(high == g, 2 + (b - r) / safe, 4 + (r - g) / safe)
+    )
+    hue = np.where(span > 0, (60 * hue) % 360, 0.0)
+    sat = np.where(high > 0, span / np.where(high > 0, high, 1), 0.0)
+    return hue, sat, high
+
+
 def color_mask(image: np.ndarray, item: Item) -> np.ndarray:
-    """Compare color with the brightness removed."""
-    rgb = image.astype(float)
-    ref = np.asarray(item.rgb)
-    rgb /= rgb.sum(axis=2, keepdims=True).clip(min=1)
-    return np.linalg.norm(rgb - ref / ref.sum(), axis=2) < 0.20
+    """Match hue within the item's tolerance and skip pale or dark pixels.
+
+    Grey tables, white paper and black tape have little saturation, so they never match.
+    """
+    hue, sat, val = hsv(image.astype(float) / 255.0)
+    ref = float(hsv(np.asarray(item.rgb, dtype=float))[0])
+    diff = np.abs((hue - ref + 180) % 360 - 180)
+    return (diff < item.hue_tol_deg) & (sat >= item.min_saturation) & (val >= 0.12)
 
 
 def cloud(frame: Frame, item: Item) -> np.ndarray:

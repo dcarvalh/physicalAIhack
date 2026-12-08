@@ -16,6 +16,9 @@ class Item:
     xyz: list[float]
     rpy: list[float]
     shape: str = "box"
+    # Colour matching: hue tolerance in degrees and the least saturation a pixel needs.
+    hue_tol_deg: float = 12.0
+    min_saturation: float = 0.35
 
     @property
     def stud_height(self) -> float:
@@ -108,6 +111,11 @@ def load(path: Path = DEFAULT_STATION) -> Config:
             or sum(item.rgb) == 0
         ):
             raise ValueError(f"Use RGB values in the range [0, 1] for {item.name}.")
+        if not 0 < item.hue_tol_deg <= 90 or not 0 <= item.min_saturation < 1:
+            raise ValueError(f"Use hue_tol_deg in (0, 90] and min_saturation in [0, 1) for {item.name}.")
+        high, low = max(item.rgb), min(item.rgb)
+        if (high - low) / high < item.min_saturation:
+            raise ValueError(f"The colour of {item.name} is too pale for its min_saturation.")
     if "wrist" not in cfg.cameras:
         raise ValueError("The station needs a wrist camera.")
     if (
