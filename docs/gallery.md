@@ -1,6 +1,6 @@
 # What the robot saw
 
-Real inspection photos from our last runs on 6 December 2026. Each brick is shown from the four wrist angles.
+Real inspection photos from our runs on 6 December 2026. Each brick is shown from the four wrist angles.
 
 ## Defects it caught
 
@@ -21,6 +21,8 @@ look like defects.
 
 ## Extras
 
-Not part of the challenge and not tested, we were just curious. The arm was only trained to pick up single bricks.
+Not part of the challenge and not tested, we were just curious. The arm was only trained to pick up one brick at a time.
 
-![The arm holding a marker, a USB stick, and two bricks at once](media/gallery/extras.jpg)
+![The arm holding a marker (twice), a USB stick, two bricks at once, a checkerboard brick and an upside-down curved brick](media/gallery/extras.jpg)
+
+All run photos and logs are in the [release](https://github.com/dcarvalh/physicalAIhack/releases/tag/hackathon-final) (844 MB).
