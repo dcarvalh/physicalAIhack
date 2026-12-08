@@ -14,14 +14,10 @@ Hackathon (Zürich, 4–6 December 2026). Built in a weekend by team Engineers W
 
 ## How it works
 
-```mermaid
-flowchart LR
-    A["<b>Pick</b><br/>Pi0.5 policy<br/>iGPU"] --> B["<b>Inspect</b><br/>4 wrist angles<br/>PatchCore, NPU + CPU"]
-    B -->|good| C["<b>Place</b><br/>green plate<br/>Pi0.5 policy, iGPU"]
-    B -->|any view flagged| D["<b>Place</b><br/>blue plate<br/>Pi0.5 policy, iGPU"]
-    C --> A
-    D --> A
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/how-it-works-dark.svg">
+  <img src="docs/media/how-it-works.svg" width="760" alt="Pick one brick with Pi0.5 on the iGPU, inspect it from 4 wrist angles with PatchCore on the NPU and CPU, then place it on the green or blue plate with Pi0.5 on the iGPU">
+</picture>
 
 1. **Pick.** A vision-language-action model (Pi0.5) gets the overhead and wrist cameras and the text "pick up a brick".
    We fine-tuned it on [our own demonstrations](#getting-the-data).
@@ -38,27 +34,36 @@ flowchart LR
 
 ![Three bricks being inspected from four angles, each photo next to its defect heatmap](docs/media/inspection.gif)
 
-*Real photos from our last runs. A heatmap's colours are relative to its own photo, so the score decides, not the red.
+*Real photos from our last runs. Each heatmap has its own colour scale, so red alone doesn't mean a defect. The score decides.
 [See more bricks, and a few surprises](docs/gallery.md).*
 
 ### Getting the data
 
-We moved the black leader arm by hand, and the white arm copied it while the cameras recorded. 103 demonstrations taught
-it to pick and 51 to place.
+We moved the black leader arm by hand, and the white arm copied it while the cameras recorded. We recorded
+103 demonstrations of picking and 51 of placing.
 
-<img src="docs/media/teleop.gif" width="360" alt="Seen from above, a hand moves the black leader arm and the white arm copies it, putting a brick on the blue plate">
+| Picking | Placing |
+|---|---|
+| <img src="docs/media/teleop-pick.gif" width="360" alt="Seen from above, a hand moves the black leader arm and the white arm copies it, picking up an orange brick"> | <img src="docs/media/teleop.gif" width="360" alt="Seen from above, a hand moves the black leader arm and the white arm copies it, putting a brick on the blue plate"> |
 
-## What we learned
+## Choices we made
 
-- **Teach it "good", not "bad".** Defects are rare and always different, so the detector trained only on 340 photos of
-  good bricks. Anything unusual stands out. [How the detector works](src/vision/README.md)
-- **Learned where it helps, scripted where it must be exact.** Grasping needs flexibility. Inspection photos need to
-  look the same every time.
-- **Think while moving.** The next 50 moves are computed while the arm is still doing the last ones, so it never
-  stops to wait: 215 ms per chunk before, 0 ms now.
-- **Check each chip's answers, not just its speed.** Running the whole detector on the NPU changed 276 of 344
-  verdicts, because its 16-bit maths is too coarse for the final search. Splitting it (NPU for features, CPU for the search)
-  changed none. [The full story](docs/efficiency/DETECTOR_V5_NPU.md)
+- **The inspection model only saw perfect bricks.** It was trained on 340 photos of bricks without defects, so anything
+  that looks different stands out. [How the detector works](src/vision/README.md)
+- **A VLA for picking and placing.** The brick can be anywhere on the table and never lands in the gripper the same way
+  twice. A VLA predicts its moves from what the cameras see, so it can adapt. It isn't deterministic like a
+  script, and here that's fine.
+- **A script for the inspection.** The arm has to stop in exactly the same positions every time, so that the brick is
+  cropped correctly in every photo.
+- **Predicting the next moves early.** The model plans 50 moves at a time. It works out the next 50 while the arm is
+  still doing the current ones. Before, the arm paused for 215 ms between plans. Now there is no pause.
+- **Pi0.5 for smoother moves.** We also trained SmolVLA, a much smaller VLA. It needed less than half the time
+  per prediction, but the arm was more jittery.
+- **Leveraging the Intel laptop.** With OpenVINO, each part runs on the chip that suits it:
+  - **iGPU:** Pi0.5. One prediction takes 0.14 s with compressed (INT8) weights. On the CPU it took 10.6 s before compressing.
+  - **NPU:** the heavy part of the detector, which finds the features in each photo.
+  - **CPU:** the detector's last step, which needs more precision than the NPU's 16-bit maths.
+    [The full story](docs/efficiency/DETECTOR_V5_NPU.md)
 
 ## Try it
 
@@ -85,7 +90,8 @@ See [running the robot](docs/running.md).
 
 ## Results
 
-> These numbers come from our run logs. We never did a proper benchmark.
+> These numbers come from our run logs. A proper benchmark would take something like 1,000 bricks. At 35 s each, that's
+> almost 10 hours of watching a robot play with toy bricks, and we only had a weekend.
 
 | Final setup, 10 runs on 6 December | |
 |---|---|
@@ -127,7 +133,7 @@ when the hackathon ended.
 
 ## Team
 
-Team **Engineers Without Borders** (just our team name, not the organisation):
+Team **Engineers Without Borders** (no link to the organisation of the same name):
 [David Carvalho](https://github.com/dcarvalh), [Michał Wójcik](https://github.com/Wojcik98),
 [Peter Kernohan](https://github.com/peterk05) and [Mike Zervas](https://github.com/mikez3).
 

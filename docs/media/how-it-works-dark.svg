@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 130" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="16" text-anchor="middle" fill="#e0dfdf">
+<rect x="2" y="2" width="190" height="126" fill="#1f2020" stroke="#cccccc" stroke-width="1.5"/><text x="97" y="33" font-weight="700">Pick</text><text x="97" y="59">one brick</text><text x="97" y="83">Pi0.5 policy</text><text x="97" y="107">iGPU</text>
+<path d="M192 65h80" stroke="#cccccc" stroke-width="1.5"/><path d="M282 65l-11-6v12z" fill="#cccccc"/>
+<rect x="285" y="2" width="190" height="126" fill="#1f2020" stroke="#cccccc" stroke-width="1.5"/><text x="380" y="33" font-weight="700">Inspect</text><text x="380" y="59">4 wrist angles</text><text x="380" y="83">PatchCore</text><text x="380" y="107">NPU + CPU</text>
+<path d="M475 65h80" stroke="#cccccc" stroke-width="1.5"/><path d="M565 65l-11-6v12z" fill="#cccccc"/>
+<rect x="568" y="2" width="190" height="126" fill="#1f2020" stroke="#cccccc" stroke-width="1.5"/><text x="663" y="33" font-weight="700">Place</text><text x="663" y="59">green or blue plate</text><text x="663" y="83">Pi0.5 policy</text><text x="663" y="107">iGPU</text>
+</svg>
