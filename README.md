@@ -6,10 +6,9 @@ Its detector was trained without a single defective brick, and everything runs o
 🥉 **3rd of 18 teams** at the [Intel Physical AI Challenge](https://luma.com/d3pjvggt), the 2nd European Robotics House
 Hackathon (Zürich, 4–6 December 2026). Built in a weekend by team Engineers Without Borders.
 
-![Three bricks being inspected from four angles, each photo next to its defect heatmap](docs/media/inspection.gif)
+<img src="docs/media/sorting.gif" width="480" alt="The arm inspects a clean red brick and puts it on the green plate, then a yellow brick with a black patch and puts it on the blue plate">
 
-*Real photos from our last runs. A heatmap's colours are relative to its own photo, so the score decides, not the red.
-[See more bricks, and a few surprises](docs/gallery.md).*
+*Green plate: good. Blue plate: defective.*
 
 **In short:** about 35 s per brick · 68 bricks placed in 86 tries ([details](#results))
 
@@ -25,13 +24,29 @@ flowchart LR
 ```
 
 1. **Pick.** A vision-language-action model (Pi0.5) gets the overhead and wrist cameras and the text "pick up a brick".
-   We fine-tuned it on 103 demonstrations recorded by hand with a leader arm.
+   We fine-tuned it on [our own demonstrations](#getting-the-data).
 2. **Inspect.** A script holds the brick in front of a side camera and turns the wrist to four angles. PatchCore, an
    anomaly detector, scores each photo. One flagged view makes the brick a defect.
 3. **Place.** A second Pi0.5 model puts the brick down. The verdict only changes its instruction: "place the brick on
    the green plate" or "… blue plate".
 
-![The arm at the station, with the bricks and the two plates](docs/media/station.jpg)
+<img src="docs/media/crack.gif" width="400" alt="The arm inspects a cracked yellow brick while the dashboard behind it shows the heatmap, then drops it on the blue plate">
+
+*A cracked brick, with the live heatmap on the screen behind.*
+
+**What the camera sees:**
+
+![Three bricks being inspected from four angles, each photo next to its defect heatmap](docs/media/inspection.gif)
+
+*Real photos from our last runs. A heatmap's colours are relative to its own photo, so the score decides, not the red.
+[See more bricks, and a few surprises](docs/gallery.md).*
+
+### Getting the data
+
+We moved the black leader arm by hand, and the white arm copied it while the cameras recorded. 103 demonstrations taught
+it to pick and 51 to place.
+
+<img src="docs/media/teleop.gif" width="360" alt="Seen from above, a hand moves the black leader arm and the white arm copies it, putting a brick on the blue plate">
 
 ## What we learned
 
@@ -59,6 +74,8 @@ python3 -m venv .venv
 
 **With the robot:** you need an SO-101 arm, three cameras, an Intel Core Ultra laptop and your own trained models.
 See [running the robot](docs/running.md).
+
+![The arm at the station, with the bricks and the two plates](docs/media/station.jpg)
 
 ```bash
 ./sort                    # dry run: checks everything, nothing moves
