@@ -8,9 +8,10 @@ Hackathon (Zürich, 4–6 December 2026). Built in a weekend by team Engineers W
 
 ![Three bricks being inspected from four angles, each photo next to its defect heatmap](docs/media/inspection.gif)
 
-*Real photos from one of our last runs. A heatmap's colours are relative to its own photo, so the score decides, not the red.*
+*Real photos from our last runs. A heatmap's colours are relative to its own photo, so the score decides, not the red.
+[See more bricks, and a few surprises](docs/gallery.md).*
 
-**In short:** about 35 s per brick · 69 bricks placed in 86 tries ([details](#results))
+**In short:** about 35 s per brick · 68 bricks placed in 86 tries ([details](#results))
 
 ## How it works
 
@@ -71,9 +72,9 @@ See [running the robot](docs/running.md).
 
 | Final setup, 10 runs on 6 December | |
 |---|---|
-| Bricks placed | **69 of 86 tries** (7 missed grasps, 10 empty grippers) |
+| Bricks placed | **68 of 86 tries** (7 missed grasps, 8 empty grippers, 3 tries with other objects) |
 | Time per brick | **35 s** median (33–47 s) |
-| Sorting accuracy on the arm | not measured: the logs don't record which bricks were really defective |
+| Sorted correctly | **about 56 of 68**, checked by eye in the photos afterwards |
 | Detector, offline test | 11 of 11 visible defects caught, 2 of 20 good bricks wrongly rejected |
 
 | What we improved | Before | After |
@@ -86,7 +87,7 @@ See [running the robot](docs/running.md).
 Measured on an Intel Core Ultra X9 388H with OpenVINO 2026.5.
 [Run by run](docs/efficiency/final_runs/README.md) · [How we measured](docs/efficiency/METHODS.md)
 
-**Known limits:** marks hidden under the gripper fingers are missed, some good bricks are rejected, and the setup is
+**Known limits:** small marks and marks under the gripper fingers can be missed, some good bricks are rejected, and the setup is
 tuned to one table, one light and one kind of brick. The model weights are not published.
 
 ## What's in the repo
@@ -100,6 +101,7 @@ tuned to one table, one light and one kind of brick. The model weights are not p
 | [src/voice](src/voice/README.md) | optional voice that comments on the sorting |
 | [src/classic](src/classic/README.md) | MuJoCo simulation with classical vision and motion planning |
 | [src/data-collect](src/data-collect/README.md) | Isaac Sim station that generates training data |
+| [docs/gallery](docs/gallery.md) | what the robot saw: catches, mistakes and extras |
 | [docs/how-we-worked](docs/how-we-worked/README.md) | how four people and their AI agents shared one repo |
 | [docs/pitch](docs/pitch/Brick-inspection.pdf) | our pitch deck |
 
