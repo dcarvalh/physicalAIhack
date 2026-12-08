@@ -5,6 +5,9 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "physicalAIhack"
 version = "0.1.0"
+description = "An SO-101 arm that inspects bricks and sorts good from defective, on one Intel laptop"
+readme = "README.md"
+license = { file = "LICENSE" }
 requires-python = ">=3.11"
 dependencies = [
     "mujoco>=3.3,<5",

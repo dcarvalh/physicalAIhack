@@ -4,8 +4,7 @@
     state("PRESENT", brick=3)                      # light up a state-machine box
     brick(3, "bad", plate="blue", truth="bad", cycle_s=21.4, retries=0, reinspections=1)
     frame(jpeg_bytes)                              # latest camera frame (JPEG bytes), optional
-    sim_frame(jpeg_bytes)                          # latest Isaac Sim render, optional
-    joints(robot.get_observation())                # arm joints for the 3D twin (throttled to 10 Hz)
+    joints(robot.get_observation())                # arm joint positions (throttled to 10 Hz)
     CameraFeed(robot.cameras).start()              # live overhead + wrist frames, own thread (see below)
 
 Everything goes to runs/dashboard/ (gitignored): events.jsonl and live.jpg.
@@ -64,7 +63,7 @@ _last_joints = 0.0
 
 
 def joints(values: dict, every_s: float = 0.1) -> None:
-    """Arm joint positions for the 3D twin, LeRobot normalized units ({"shoulder_pan": .., ..., "gripper": ..},
+    """Arm joint positions, LeRobot normalized units ({"shoulder_pan": .., ..., "gripper": ..},
     ".pos" suffixes are fine). Cheap to call every control tick: writes at most every_s seconds."""
     global _last_joints
     now = time.time()
@@ -73,11 +72,6 @@ def joints(values: dict, every_s: float = 0.1) -> None:
     _last_joints = now
     vals = {k.removesuffix(".pos"): round(float(v), 2) for k, v in values.items()}
     _jpeg("joints.json", json.dumps({"t": round(now, 3), "values": vals}).encode())
-
-
-def sim_frame(jpeg: bytes) -> None:
-    """Latest Isaac Sim render as JPEG bytes, shown picture-in-picture as the digital twin."""
-    _jpeg("sim.jpg", jpeg)
 
 
 class CameraFeed:

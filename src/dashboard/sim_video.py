@@ -1,4 +1,4 @@
-"""Turn one Isaac Sim episode (src/data-collect HDF5) into an MP4 the dashboard plays as the digital twin.
+"""Turn one Isaac Sim episode (src/data-collect HDF5) into an MP4.
 
     python src/dashboard/sim_video.py captures/station-120/episode-0001.h5            # -> docs/videos/isaac_episode.mp4
     python src/dashboard/sim_video.py EP.h5 --view side_rgb --out docs/videos/isaac_side.mp4

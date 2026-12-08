@@ -1,7 +1,7 @@
 """Run OpenVINO's own benchmark_app on our models, per device: numbers Intel engineers know how to read.
 
     PY=~/physical-ai-studio/application/backend/.venv/bin/python
-    PYTHONPATH=src $PY -m metrics.ov_benchmark_app --md docs/efficiency_20261205/BENCHMARK_APP.md
+    PYTHONPATH=src $PY -m metrics.ov_benchmark_app --md docs/efficiency/BENCHMARK_APP.md
     PYTHONPATH=src $PY -m metrics.ov_benchmark_app --model some.xml:1,3,256,256 --devices GPU,NPU
 
 Default: PatchCore (vision.toml model, static 1x3x256x256) on CPU, GPU and NPU, latency hint, 15 s each.

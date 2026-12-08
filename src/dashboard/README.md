@@ -1,13 +1,13 @@
 # Live results dashboard
 
-Two pages for the judges, standard library only, no internet. `./sort --real` starts the server (`--live`) and opens it.
+Two pages, standard library only, no internet. `./sort --real` starts the server (`--live`) and opens it.
 
 - **Main page** (http://localhost:8765): live camera (overhead + wrist inset, 15 fps MJPEG), control-loop state, the 4
   per-view verdicts and heat map of the current brick, defects caught, and this run's bricks, time per brick and run time.
 - **Efficiency page** (`/efficiency`): live strip (package W, °C, policy ms on the iGPU, detector ms on the NPU, which
-  engine is busy), control-loop states with the engine each one uses, rubric-labelled KPIs (energy per brick, policy
+  engine is busy), control-loop states with the engine each one uses, KPIs (energy per brick, policy
   and detector latency, thermal headroom), and the measured before/after numbers folded below for Q&A
-  (method: docs/efficiency_20261205/METHODS.md).
+  (method: docs/efficiency/METHODS.md).
 
 ```bash
 python src/dashboard/server.py          # open http://localhost:8765 (fullscreen with F11)
@@ -20,39 +20,12 @@ With no files under `runs/` it shows mock data with an orange **MOCK DATA** badg
 In mock mode, keys `1` `2` `3` (or the "use" buttons) move PatchCore to CPU / iGPU / NPU to rehearse the
 device-switch moment.
 
-## On GitHub (no laptop needed)
-
-`docs/dashboard/` is a copy that runs the mock session in the browser, with no server. Rebuild it after
-changing the page: `python src/dashboard/build_static.py`, then commit `docs/dashboard/`.
-GitHub Pages (repo owner, once): Settings → Pages → Deploy from a branch → `main`, `/docs`.
-Then it lives at https://dcarvalh.github.io/physicalAIhack/dashboard/.
-
-## 3D twin
-
-The camera panel switches between **Camera**, **3D twin** and **Isaac Sim**; the other view sits picture-in-picture
-(click it to swap). The 3D twin is the SO-101 MuJoCo model (`src/classic/assets/so101`, packed by `build_twin.py`
-into `assets/so101/`, 1.7 MB) drawn with three.js (vendored in `assets/vendor/`, MIT), so it works offline.
-It mirrors `runs/dashboard/joints.json`, written by `emit.joints(robot.get_observation())` (sort_cycle.py does this
-in `Arm.state()`). Without a joint feed it animates the poses in `src/vla/poses.json` from the current state
-("pose from state" / "mock poses"). Plates sit where the real place poses put the gripper.
-Joint angles map LeRobot normalized units onto the model's joint ranges: close, not calibrated per arm.
-
-## Isaac Sim twin
-
-The camera panel has a picture-in-picture of the Isaac Sim station (click it to enlarge). It shows, in order:
-`runs/dashboard/sim.jpg` from `emit.sim_frame(jpeg)` (live render), else the newest `docs/videos/isaac*.mp4`
-(recorded episode), else a reference render. To make the video from a collected episode:
-`python src/dashboard/sim_video.py captures/<run>/episode-XXXX.h5` → `docs/videos/isaac_episode.mp4`
-(the only folder where .gitignore lets videos in; keep it small).
-
 ## Where each panel gets its data
 
 | Panel | Source | Written by |
 |---|---|---|
 | Control loop, cycle time, recoveries, plates, accuracy | `runs/dashboard/events.jsonl` | `dashboard.emit.state()` / `brick()` from the sort loop |
 | Live camera | `runs/dashboard/live.jpg` | `dashboard.emit.CameraFeed` (overhead + wrist inset, 15 fps, own thread), `emit.frame(jpeg_bytes)` (inspection heatmaps) |
-| 3D twin | `runs/dashboard/joints.json` | `dashboard.emit.joints()` |
-| Isaac Sim twin | `runs/dashboard/sim.jpg`, else `docs/videos/isaac*.mp4` | `dashboard.emit.sim_frame()`, `sim_video.py` |
 | Inspection verdict, heatmap, score chart, latency | `runs/inspect/decisions.jsonl` + heatmap JPEGs | `vision.inspector` (already logs every decision) |
 | Package power, temperature, NPU / iGPU busy, energy per brick (efficiency page) | newest `runs/telemetry-*.csv` | OpenVINO `telemetry.py` |
 | Engine benchmark (p50 / p99 ms, mJ) | newest `runs/bench/bench-*.json`, else `runs/bench_inspect.json` | OpenVINO `bench.py models/patchcore/model.xml`, `vision.bench_inspect` |
@@ -88,8 +61,6 @@ a simulated 30 Hz loop had p99 tick 33.5 ms with and without the feed (0 late ti
 policy side still got 30 frame pairs a second while the feed ran. `sort_master.py --real` starts the server
 (`--live`, nice 10, log `runs/dashboard/server.log`, left running) and opens the browser; `--no-dashboard` skips it,
 `-- --live-cam wrist` swaps the cameras, `-- --live-cam none` turns the feed off.
-Not measured: the browser's 3D twin draws with WebGL on the same iGPU the policies run on. If `policy_ms` (in
-`cycles.jsonl` and the brick events) goes up with the page open, keep the page on the Camera view or close the tab.
 
 `truth` is the real label when you know it (for a judged run, set it from the brick you put down); the accuracy
 tile counts only bricks with a truth. Energy per brick needs `telemetry.py` running during the run.

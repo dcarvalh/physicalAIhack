@@ -1,0 +1,11 @@
+SO-101 brick inspector
+Copyright 2026 David Carvalho, Michał Wójcik, Peter (github.com/peterk05), Mike Zervas
+Hackathon team "Engineers Without Borders" (not affiliated with the organisation of the same name)
+
+Third-party material, under its own license:
+- src/classic/assets/so101: SO-101 MuJoCo model, Apache-2.0 (LICENSE in that folder)
+- src/data-collect/assets/so101: SO-101 USD from the NVIDIA SO-101 workshop, Apache-2.0 (LICENSE in that folder)
+- src/data-collect/assets/hdri: panoramas from polyhaven.com, CC0 (LICENCE in that folder)
+- docs/how-we-worked/notes/ERH2026_SETUP.md: copy of the organisers' setup guide (source linked in the file)
+
+LEGO and DUPLO are trademarks of the LEGO Group, which does not sponsor or endorse this project.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# After an arm run (Phase B/D): copy the newest sort run + telemetry into docs/efficiency_20261205/runs/<name>/ and
+# After an arm run (Phase B/D): copy the newest sort run + telemetry into docs/efficiency/runs/<name>/ and
 # print the numbers the keep rules need (arm wait per chunk, late ticks, phase times, J per brick).
 #   bash src/metrics/collect_run.sh b1_pi05_sync
 set -eu
@@ -8,7 +8,7 @@ name=${1:?usage: collect_run.sh <name>}
 run=$(ls -td runs/sort*/*/ 2>/dev/null | head -1)
 tel=$(ls -t runs/telemetry-*.csv 2>/dev/null | head -1 || true)
 [ -n "$run" ] || { echo "no runs/sort*/ run found"; exit 1; }
-dst=docs/efficiency_20261205/runs/$name
+dst=docs/efficiency/runs/$name
 mkdir -p "$dst"
 cp "$run/cycles.jsonl" "$dst/" && [ -f "$run/run.log" ] && cp "$run/run.log" "$dst/" || true
 [ -n "$tel" ] && cp "$tel" "$dst/"

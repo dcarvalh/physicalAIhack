@@ -1,6 +1,6 @@
 # Voice: the arm says what it's doing
 
-A calm "factory supervisor" voice plus earcons, driven by the sort loop's dashboard events. Owner: Peter.
+A calm "factory supervisor" voice plus earcons, driven by the sort loop's dashboard events.
 
 ```bash
 ./sort --real --voice                                     # starts the narrator next to the sort loop

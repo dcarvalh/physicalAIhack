@@ -1,93 +1,119 @@
-# physicalAIhack: SO-101 brick sorter on one Intel Core Ultra laptop
+# SO-101 brick inspector
 
-The SO-101 arm picks a Duplo brick, shows it to a side camera, decides good or defect, and puts it on the green
-(good) or blue (defect) plate. Then it does the next brick. Everything runs locally on the laptop: Core Ultra X9 388H
-with OpenVINO 2026.5, the policies on the iGPU and the defect detector on the NPU. No cloud and no Studio at run time.
+**A robot arm that picks up a brick, looks at it from four angles, and sorts it: good or defective.**
+Its detector was trained without a single defective brick, and everything runs on one laptop, with no cloud.
+
+🥉 **3rd of 18 teams** at the [Intel Physical AI Challenge](https://luma.com/d3pjvggt), the 2nd European Robotics House
+Hackathon (Zürich, 4–6 December 2026). Built in a weekend by team Engineers Without Borders.
+
+![Three bricks being inspected from four angles, each photo next to its defect heatmap](docs/media/inspection.gif)
+
+*Real photos from one of our last runs. A heatmap's colours are relative to its own photo, so the score decides, not the red.*
+
+**In short:** about 35 s per brick · 69 bricks placed in 86 tries ([details](#results))
 
 ## How it works
 
-One program, `src/vla/sort_cycle.py`, runs the arm, the three cameras and the models. `./sort` starts it.
-
-| Step | What happens | How |
-|---|---|---|
-| Pick | grasp a brick and lift it | **Pi0.5 VLA** (learned), task "pick up a brick", overhead + wrist camera |
-| Inspect | glide to the side D415, turn the wrist to 4 angles (−98°, −33°, +33°, +98°), one photo each | script; **PatchCore v5** scores each photo, the worst view decides |
-| Place | put the brick on the plate | **Pi0.5 VLA** (learned), task "place the brick on the green plate" / "… blue plate" |
-| Return | back to the pick start pose | script |
-
-Speed-ups in the loop: the next action chunk is computed in a background thread while the arm moves
-(`--async-chunks --async-lead 9`, the arm never waits), and pick/place end as soon as the brick is lifted or released
-(`--end-on-event`). Both are on by default; `--sync` turns them off.
-
-## Models (defaults)
-
-| Part | Name | What | Device |
-|---|---|---|---|
-| Pick | `pi05_v3_int8` | Pi0.5, fine-tuned on 103 teleop demos (53 single-brick + 50 multi-brick), 8 epochs; INT8 weight-only copy (6.1 → 3.6 GB) | iGPU |
-| Place | `pi05_v1_int8` | Pi0.5, 51 demos (26 green, 25 blue); one model for both plates, the task text picks the plate; INT8 weight-only | iGPU |
-| Detector | `patchcore_v5` | PatchCore (Anomalib), trained on 340 photos of good bricks only; 330 px crop on the brick, grey outside it; per-view thresholds | NPU backbone + CPU FP32 search |
-
-Pi0.5 was trained in Physical AI Studio on Modal and exported to OpenVINO FP16. The INT8 copies use NNCF INT8_SYM
-weight compression (the function behind Studio's "Optimize to INT8"). The models are not in git (the repo is public);
-they live on the robot laptop. All models and paths: `config/models/{pick,place,detector}.toml`, or `./sort --list`.
-
-The detector runs split because the whole model in FP16 on the NPU flips 276 of 344 verdicts. The backbone runs on
-the NPU and the nearest-neighbour search runs on the CPU in FP32, with 0 flips
-([DETECTOR_V5_NPU.md](docs/efficiency_20261205/DETECTOR_V5_NPU.md)). Offline it caught 11/11 visible defects and
-rejected 2/20 good bricks. Marks hidden under the gripper fingers are not seen.
-
-## Results and efficiency (robot laptop, 6 Dec 2026)
-
-Each column is one 3-brick arm run with real picks. Energy is the whole package for the whole run (start-up and
-homing included), divided by the number of bricks. The dashboard counts only between brick events (~300 J for 12:50).
-
-| | MVP (5 Dec 20:01, tag `mvp-v1`) | Pi0.5, sync loop (6 Dec 06:39) | Now (6 Dec 12:50) |
-|---|---|---|---|
-| Models | SmolVLA pick + place, PatchCore v1 | Pi0.5 pick v2 + place v1, PatchCore v1 | Pi0.5 pick v3 + place v1 INT8, PatchCore v5 |
-| Result | 3/3 sorted right | 3/3 picked first try, all called good | 3/3 picked first try, 2 green + 1 blue |
-| Time per brick | 50–93 s | 41–46 s | 34 s |
-| Arm wait per new action chunk | not logged | ~255 ms | 0 ms |
-| Energy per brick | not logged | ~820 J (13.7 W avg) | ~365 J (8.8 W avg) |
-
-- **INT8 pick on the arm.** The run that started at 13:05 is still going. Its first 3 picks were all first try
-  (4.4–10.2 s) and each brick took 34.3–34.7 s.
-- **Heat.** The 12:50 run peaked at 72 °C with 0 throttling.
-- **Policy chunk (50 actions) on the iGPU.** Pick INT8 137 ms vs FP16 180 ms; place INT8 184 vs 229 ms. Accuracy
-  against recorded demos is within FP16's run-to-run noise. The CPU takes 10.6 s per chunk, so the iGPU is 58× faster
-  and uses 28× less energy.
-- **Detector per view.** 37–47 ms for the model with the NPU split, ~65 ms in the loop including crop and mask.
-- **Start-up.** Policy load drops from 18 s to 2–3 s with the OpenVINO model cache (`~/.cache/sort_ov`).
-- **10-minute full-load soak.** Max 57 °C, 0 throttling. Inference is a few % of the cycle, so arm motion is the
-  bottleneck.
-
-How each number was measured: [docs/efficiency_20261205/METHODS.md](docs/efficiency_20261205/METHODS.md).
-
-## Run it
-
-From the main checkout on the robot laptop:
-
-```bash
-./sort --list                    # models per part (* = default)
-./sort                           # dry run: checks Python, models, arm, cameras; nothing moves
-./sort --real                    # sort forever with the defaults (--bricks N to stop after N placed)
-./sort --real --mvp              # the frozen MVP setup
-./sort --stop                    # or Ctrl+C: drop the brick, glide to the start pose
-./sort --estop                   # or Ctrl+C twice: freeze where it is
+```mermaid
+flowchart LR
+    A["<b>Pick</b><br/>Pi0.5 policy<br/>iGPU"] --> B["<b>Inspect</b><br/>4 wrist angles<br/>PatchCore, NPU + CPU"]
+    B -->|good| C["<b>Place</b><br/>green plate<br/>Pi0.5 policy, iGPU"]
+    B -->|any view flagged| D["<b>Place</b><br/>blue plate<br/>Pi0.5 policy, iGPU"]
+    C --> A
+    D --> A
 ```
 
-`--real` also opens the live dashboard at http://localhost:8765 (efficiency page: `/efficiency`). Logs go to
-`runs/sort/<time>_<pick>-<place>-<detector>/` (`sort.log`, `cycles.jsonl`, inspection photos). All options:
-`./sort --help` and `CLAUDE.md` → "Sort cycle".
+1. **Pick.** A vision-language-action model (Pi0.5) gets the overhead and wrist cameras and the text "pick up a brick".
+   We fine-tuned it on 103 demonstrations recorded by hand with a leader arm.
+2. **Inspect.** A script holds the brick in front of a side camera and turns the wrist to four angles. PatchCore, an
+   anomaly detector, scores each photo. One flagged view makes the brick a defect.
+3. **Place.** A second Pi0.5 model puts the brick down. The verdict only changes its instruction: "place the brick on
+   the green plate" or "… blue plate".
 
-## Repository
+![The arm at the station, with the bricks and the two plates](docs/media/station.jpg)
+
+## What we learned
+
+- **Teach it "good", not "bad".** Defects are rare and always different, so the detector trained only on 340 photos of
+  good bricks. Anything unusual stands out. [How the detector works](src/vision/README.md)
+- **Learned where it helps, scripted where it must be exact.** Grasping needs flexibility. Inspection photos need to
+  look the same every time.
+- **Think while moving.** The next 50 moves are computed while the arm is still doing the last ones, so it never
+  stops to wait: 215 ms per chunk before, 0 ms now.
+- **Check each chip's answers, not just its speed.** Running the whole detector on the NPU changed 276 of 344
+  verdicts, because its 16-bit maths is too coarse for the final search. Splitting it (NPU for features, CPU for the search)
+  changed none. [The full story](docs/efficiency/DETECTOR_V5_NPU.md)
+
+## Try it
+
+**Without a robot:** a MuJoCo simulation of the station, with a scripted arm and a mock inspector. It needs Python 3.11+.
+
+```bash
+git clone --single-branch https://github.com/dcarvalh/physicalAIhack.git
+cd physicalAIhack
+python3 -m venv .venv
+.venv/bin/pip install -e .
+.venv/bin/python -m classic --view      # leave out --view to run without a window
+```
+
+**With the robot:** you need an SO-101 arm, three cameras, an Intel Core Ultra laptop and your own trained models.
+See [running the robot](docs/running.md).
+
+```bash
+./sort                    # dry run: checks everything, nothing moves
+./sort --real --bricks 3  # sort three bricks
+./sort --stop             # put the arm back safely
+```
+
+## Results
+
+> These numbers come from our run logs. We never did a proper benchmark.
+
+| Final setup, 10 runs on 6 December | |
+|---|---|
+| Bricks placed | **69 of 86 tries** (7 missed grasps, 10 empty grippers) |
+| Time per brick | **35 s** median (33–47 s) |
+| Sorting accuracy on the arm | not measured: the logs don't record which bricks were really defective |
+| Detector, offline test | 11 of 11 visible defects caught, 2 of 20 good bricks wrongly rejected |
+
+| What we improved | Before | After |
+|---|---|---|
+| Pi0.5, one chunk of 50 moves: CPU → iGPU | 10.6 s, 155 J | 183 ms, 5.6 J |
+| Same chunk with INT8 weights | 183 ms, 6.5 GB | 142 ms, 3.8 GB |
+| Chip energy per brick (one 3-brick run each) | ~820 J | ~365 J |
+| Loading a policy, with OpenVINO's model cache | 18 s | 2 s |
+
+Measured on an Intel Core Ultra X9 388H with OpenVINO 2026.5.
+[Run by run](docs/efficiency/final_runs/README.md) · [How we measured](docs/efficiency/METHODS.md)
+
+**Known limits:** marks hidden under the gripper fingers are missed, some good bricks are rejected, and the setup is
+tuned to one table, one light and one kind of brick. The model weights are not published.
+
+## What's in the repo
 
 | Folder | What |
 |---|---|
-| [src/vla](src/vla/README.md) | the sort loop, arm scripts, recording and dataset tools |
-| [src/vision](src/vision/README.md) | defect detector (PatchCore v5, MVP inspector), photo collection, training |
-| [src/dashboard](src/dashboard/README.md) | live results page and efficiency page |
-| [src/metrics](src/metrics/README.md) | latency, energy and temperature benchmarks |
-| [src/voice](src/voice/README.md) | optional spoken narration (`./sort --voice`) |
-| [src/classic](src/classic/README.md), [src/data-collect](src/data-collect/README.md) | MuJoCo/Isaac Sim station and demo collector (not used by the final loop) |
-| [calibrations](calibrations/stable/README.md) | known-good arm calibrations; restore them, never recalibrate |
-| docs/ | [MVP](docs/MVP_20261205.md), [efficiency](docs/efficiency_20261205/), [pitch](docs/pitch/PITCH_PACK.md), [Studio bugs](docs/STUDIO_BUGS.md) |
+| [src/vla](src/vla/README.md) | the sort loop, arm control, recording and training tools |
+| [src/vision](src/vision/README.md) | the defect detector |
+| [src/dashboard](src/dashboard/README.md) | live dashboard: cameras, heatmaps, power |
+| [src/metrics](src/metrics/README.md) | speed, energy and temperature benchmarks |
+| [src/voice](src/voice/README.md) | optional voice that comments on the sorting |
+| [src/classic](src/classic/README.md) | MuJoCo simulation with classical vision and motion planning |
+| [src/data-collect](src/data-collect/README.md) | Isaac Sim station that generates training data |
+| [docs/how-we-worked](docs/how-we-worked/README.md) | how four people and their AI agents shared one repo |
+| [docs/pitch](docs/pitch/Brick-inspection.pdf) | our pitch deck |
+
+The final robot loop doesn't use the two simulation folders. The tag `hackathon-final` is the repo exactly as it was
+when the hackathon ended.
+
+## Team
+
+Team **Engineers Without Borders** (just our team name, not the organisation):
+[David Carvalho](https://github.com/dcarvalh), [Michał Wójcik](https://github.com/Wojcik98),
+[Peter](https://github.com/peterk05) and [Mike Zervas](https://github.com/mikez3).
+
+Thanks to Intel, European Robotics House, Modal and the organisers.
+
+## License
+
+[Apache 2.0](LICENSE): use it however you like, just keep the license and credit. Third-party parts are listed in [NOTICE](NOTICE).

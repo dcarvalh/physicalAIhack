@@ -64,7 +64,7 @@ RUN OPTIONS (passed to src/vla/sort_master.py: checks, then the arm glides to th
                       backbone on the NPU + memory-bank search on the CPU; GPU = same split on the iGPU;
                       CPU = everything on the CPU (use it if the NPU is busy, missing or misbehaving).
                       The whole model is never put on the NPU: its FP16 maths flips good/bad verdicts
-                      (docs/efficiency_20261205/DETECTOR_V5_NPU.md). The MVP detector ignores this flag.
+                      (docs/efficiency/DETECTOR_V5_NPU.md). The MVP detector ignores this flag.
   --detector-cpu      same as --detector-device CPU
   --sync              turn OFF the default fast loop options (--async-chunks --async-lead 9 --end-on-event):
                       the arm waits for every chunk and pick/place end after 1 s of stillness

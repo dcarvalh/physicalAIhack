@@ -4,8 +4,8 @@ Run on the robot laptop with the arm idle and Studio closed (it uses the iGPU), 
 
     sudo chmod a+r /sys/class/powercap/intel-rapl:*/energy_uj          # once per boot
     PY=~/physical-ai-studio/application/backend/.venv/bin/python
-    PYTHONPATH=src $PY -m metrics.bench_models --md docs/efficiency_20261205/RESULTS.md
-    PYTHONPATH=src $PY -m metrics.bench_models --only soak --soak 600 --md docs/efficiency_20261205/SOAK.md
+    PYTHONPATH=src $PY -m metrics.bench_models --md docs/efficiency/RESULTS.md
+    PYTHONPATH=src $PY -m metrics.bench_models --only soak --soak 600 --md docs/efficiency/SOAK.md
 
 Parts (--only, comma list; default policy,patchcore,concurrent):
   policy      VLA pick + place exports (SmolVLA by default; Pi0.5 with --pick-model/--place-model) (FP16, plus any INT8 variant Studio made) on CPU and GPU (iGPU):
@@ -418,7 +418,7 @@ def markdown(rows: list[dict], meta: dict) -> str:
                 L.append(f"| {r['model']} | {r['variant']} | {r['device']} | {r['p50_ms']} | {r['p99_ms']} | "
                          f"{fmt(r['net_mj_per_inf'])} | {fmt(r['watts'])} | {r['size_mb']} | {r['load_s']} |")
         L += ["", "Before OpenVINO (5 Dec morning, PyTorch on XPU via run_policy.py): ~1000–2000 ms per chunk "
-              "(docs/SORT_PLAN.md).", ""]
+              "(docs/how-we-worked/notes/SORT_PLAN.md).", ""]
     cc = [r for r in rows if r["part"] == "compile"]
     if cc:
         L += ["## Start-up: compile cold vs with the OpenVINO model cache (CACHE_DIR)", "",

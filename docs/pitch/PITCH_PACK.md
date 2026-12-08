@@ -3,7 +3,7 @@
 For whoever builds the slides. Judging: Sun 14:00, 4 min pitch + live demo + 4 min Q&A; judges are Intel engineers.
 Rubric (25 each): Task success · Intel tech integration · System efficiency · Creativity & presentation (incl. product thinking).
 Images: `docs/pitch/img/` (real photos only; never use generated pictures of bricks or arms).
-Full numbers and method: `docs/efficiency_20261205/BEFORE_AFTER.md`, dashboard `/efficiency` page.
+Full numbers and method: `docs/efficiency/BEFORE_AFTER.md`, dashboard `/efficiency` page.
 
 ## Recommended structure ("layout E": live run on Intel's own pipeline)
 Arm starts at 0:20 and runs the whole pitch; dashboard on a second screen.
@@ -54,7 +54,7 @@ Title: **Every model on the right Intel engine, measured**
 
 Footer line: 10 min full load: max 57 °C, 0 throttling · inference ≈ 2–3 % of each cycle · ~610–660 J per brick (≈ 10 W).
 Method line (small): Intel RAPL package energy net of idle · p50 over repeated runs after warm-up · cross-checked with
-OpenVINO benchmark_app (NPU 28.9 vs 29.2 ms). Sources per number: `docs/efficiency_20261205/METHODS.md`.
+OpenVINO benchmark_app (NPU 28.9 vs 29.2 ms). Sources per number: `docs/efficiency/METHODS.md`.
 
 ## Product numbers (slide 6)
 - Measured: ~10 W for the whole chip package, so energy per brick = ~10 W × cycle time: 610–660 J at the 57–60 s cycles of the measured runs (b1, b3) → ~170–185 Wh per 1,000 bricks, ~60 bricks/hour. At the 41–46 s cycles of the 7-brick runs that is ~450 J (estimate, not measured). The live dashboard shows the current run's own average, so it will differ with cycle time.

@@ -2,7 +2,7 @@
 
 Runs as its own process next to sort_cycle.py and only *reads* the files the loop already writes, so it can never
 slow down or stop the arm:
-  runs/dashboard/events.jsonl   state / brick / log events (src/dashboard/emit.py, INTERFACES.md)
+  runs/dashboard/events.jsonl   state / brick / log events (src/dashboard/emit.py, docs/interfaces.md)
   runs/inspect/decisions.jsonl  one PatchCore verdict per inspection view (vision.inspector)
 
     python3 src/voice/narrator.py                 # in a second terminal, before or after sort_master.py --real

@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Phase A of docs/PLAN_WHILE_PICK_TRAINS.md in one go (no arm): Pi0.5 bench, soak, benchmark_app, compile cache.
-# Records the conditions, keeps going past a failed step, copies everything to docs/efficiency_20261205/pi05/,
-# commits and pushes. ~55 min. Make the INT8 copies (A1) and check their accuracy (A2) first.
+# Phase A of docs/how-we-worked/notes/PLAN_WHILE_PICK_TRAINS.md in one go (no arm): Pi0.5 bench, soak, benchmark_app, compile cache.
+# Records the conditions, keeps going past a failed step, copies everything to docs/efficiency/pi05/.
+# ~55 min. Make the INT8 copies (A1) and check their accuracy (A2) first.
 #
 #   PICK8=~/int8_variants/pi05_pick/openvino_int8 PLACE8=~/int8_variants/pi05_place/openvino_int8 \
 #     bash src/metrics/run_phase_a.sh            # INT8 dirs optional
-#   QUICK=1 bash src/metrics/run_phase_a.sh      # 2-min smoke run of every step (nothing committed)
+#   QUICK=1 bash src/metrics/run_phase_a.sh      # 2-min smoke run of every step (keeps no files)
 set -u
 cd "$(git rev-parse --show-toplevel)"
 PY=${PY:-$HOME/physical-ai-studio/application/backend/.venv/bin/python}
 P5=${P5:-$HOME/vla-models}
 PICK=${PICK:-$P5/pi05_pick_2cam_v1/exports/openvino}
 PLACE=${PLACE:-$P5/pi05_place_2cam_v1/exports/openvino}
-OUT=docs/efficiency_20261205/pi05
+OUT=docs/efficiency/pi05
 QUICK=${QUICK:-0}
 mkdir -p "$OUT" runs/bench
 LOG=$OUT/run_phase_a.log
@@ -52,8 +52,6 @@ NEW=$(find runs/bench -newer "$OUT/CONDITIONS.md" -type f)
 [ -n "$NEW" ] && cp $NEW "$OUT/"
 say "files: $(ls "$OUT" | tr '\n' ' ')"
 if [ "$QUICK" = 1 ]; then
-  rm -f $NEW; rm -rf "$OUT"; echo "QUICK run OK if no FAILED steps above; its files were deleted, nothing committed."; exit 0
+  rm -f $NEW; rm -rf "$OUT"; echo "QUICK run OK if no FAILED steps above; its files were deleted."; exit 0
 fi
-git add "$OUT" && git commit -q -m "efficiency: Phase A Pi0.5 bench, soak, benchmark_app, compile cache" -- "$OUT" \
-  && { git pull --rebase --autostash -q && git push -q; } && say "committed and pushed $OUT"
-bash AGENTS/send.sh Peter "done: Phase A, $OUT (RESULTS_PI05.md, SOAK_PI05.md, BENCHMARK_APP.md, COMPILE_*.md, CONDITIONS.md, log). FAILED steps: $(grep -c FAILED "$LOG")" || true
+say "done: $OUT. FAILED steps: $(grep -c FAILED "$LOG")"

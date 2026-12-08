@@ -11,7 +11,7 @@ It opens each camera exactly like record_pick.py (by serial), reads ~2 s and che
   - camera not moved: image shift vs the reference (phase correlation); overhead/side FAIL, wrist WARN
   - side camera: the inspection crop (poses.json) shows only plain wall
 and Studio (warnings only, our recorder doesn't use it): environment cameras point at our serials,
-and Studio's last arm connect gave each arm its right role (docs/STUDIO_BUGS.md #1).
+and Studio's last arm connect gave each arm its right role (docs/studio-bugs.md #1).
 Writes a contact sheet to runs/camera_check/<time>.jpg (reference in runs/camera_check/reference/).
 
 record_pick.py runs the full check at startup and check_frames() (no reopen) on each GO.
@@ -204,7 +204,7 @@ def studio_rows() -> list:
         elif str((cam.get("fingerprint") or {}).get("serial")) != want[short]:
             rows.append(("studio", "WARN", f"{studio_name.strip()!r} serial {cam['fingerprint'].get('serial')} "
                                            f"!= ours {want[short]}"))
-    # Last role Studio gave each arm (stale port cache swaps them: docs/STUDIO_BUGS.md #1).
+    # Last role Studio gave each arm (stale port cache swaps them: docs/studio-bugs.md #1).
     roles = {}
     if STUDIO_LOG.exists():
         with open(STUDIO_LOG, errors="replace") as f:

@@ -92,8 +92,7 @@ def fnum(v):
         return None
 
 
-VIDEOS = ROOT / "docs" / "videos"
-TORCH_CHUNK_MS = 1500   # before OpenVINO: PyTorch on XPU via run_policy.py, ~1000-2000 ms per chunk (docs/SORT_PLAN.md; not re-measured)
+TORCH_CHUNK_MS = 1500   # before OpenVINO: PyTorch on XPU via run_policy.py, ~1000-2000 ms per chunk (docs/how-we-worked/notes/SORT_PLAN.md; not re-measured)
 
 
 def newest_bench_with(part: str) -> Path | None:
@@ -140,16 +139,6 @@ def efficiency(models_json: Path | None, cycles: Path | None) -> dict:
         out["compute"] = {"bricks": n, "compute_s": round(comp / n, 2), "cycle_s": round(cyc / n, 1),
                           "share": round(comp / cyc, 3)}
     return out
-
-
-def sim_source(mock: bool = False) -> dict:
-    """Isaac Sim twin for the picture-in-picture: a live frame, else the newest recorded Isaac video."""
-    if not mock and (RUNS / "dashboard/sim.jpg").exists():
-        return {"sim_url": "/runs/dashboard/sim.jpg", "sim_kind": "frame"}
-    vids = sorted(VIDEOS.glob("isaac*.mp4"), key=lambda p: p.stat().st_mtime)
-    if vids:
-        return {"sim_url": f"/videos/{vids[-1].name}", "sim_kind": "video"}
-    return {"sim_url": "assets/isaac_overhead_mock.jpg", "sim_kind": "placeholder"}
 
 
 # ----------------------------------------------------------------------------------------- live data
@@ -515,8 +504,8 @@ def efficiency_page(live: "Live") -> dict:
     tel = snap.get("telemetry") or {}
     last = out["runs"][-1] if out["runs"] else None
     jb = round(sum(ej) / len(ej), 1) if ej else None
-    if jb is None:   # no live run: newest collect_run.sh SUMMARY.json (runs/ or docs/efficiency_*/runs/)
-        sums = sorted(glob.glob(str(RUNS / "sort*/*/SUMMARY.json")) + glob.glob(str(ROOT / "docs/efficiency_*/runs/*/SUMMARY.json")),
+    if jb is None:   # no live run: newest collect_run.sh SUMMARY.json (runs/ or docs/efficiency/runs/)
+        sums = sorted(glob.glob(str(RUNS / "sort*/*/SUMMARY.json")) + glob.glob(str(ROOT / "docs/efficiency/runs/*/SUMMARY.json")),
                       key=lambda f: Path(f).stat().st_mtime)
         for f in reversed(sums):
             v = (read_json(Path(f)) or {}).get("j_per_brick_run_avg")
@@ -659,10 +648,6 @@ def make_handler(app: App):
             if u.path.startswith("/assets/"):
                 p = (HERE / u.path.lstrip("/")).resolve()
                 return self._file(p) if p.is_relative_to(HERE / "assets") else self._send(404, b"not found", "text/plain")
-            if u.path.startswith("/videos/"):  # Isaac Sim recordings checked in under docs/videos
-                p = (VIDEOS / u.path[len("/videos/"):]).resolve()
-                ok = p.suffix.lower() in (".mp4", ".webm") and p.is_relative_to(VIDEOS)
-                return self._file(p) if ok else self._send(404, b"not found", "text/plain")
             if u.path.startswith("/runs/"):  # only images under runs/dashboard and runs/inspect
                 p = (ROOT / u.path.lstrip("/")).resolve()
                 ok = p.suffix.lower() in (".jpg", ".jpeg", ".png") and any(

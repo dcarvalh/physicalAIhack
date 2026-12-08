@@ -1,17 +1,25 @@
+# secrets and local settings
 .env
 .env.*
-.claude/settings.local.json
+.claude/
 .agent-name
+
+# Python
 /.venv/
 __pycache__/
 *.egg-info/
+.pytest_cache/
 
-# vision: photos, trained models and run logs stay local (large)
+# photos, trained models and run logs stay local (large)
 /data/
 /models/
 /runs/
 
-# Keep video recordings and previews local by default.
+# stop files read by the sort loop
+src/vla/STOP
+src/vla/ESTOP
+
+# videos stay local, except those in docs/
 *.[mM][pP]4
 *.[mM]4[vV]
 *.[mM][oO][vV]
@@ -20,8 +28,5 @@ __pycache__/
 *.[wW][eE][bB][mM]
 *.[mM][pP][gG]
 *.[mM][pP][eE][gG]
-
-# Video whitelist. Put videos intended for the repository in this folder.
 !/docs/videos/**
-src/vla/STOP
-src/vla/ESTOP
+!/docs/media/**

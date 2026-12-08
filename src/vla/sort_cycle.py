@@ -1,14 +1,14 @@
 """The whole sort cycle on the SO-101: pick (model) -> inspect (script + PatchCore) -> place (model), repeat.
 
 One process opens the follower and the cameras once and keeps both models loaded. This is option B of
-docs/control-loop-plan.html (LeRobot follower + physicalai InferenceModel); Studio is not used at run time.
+docs/how-we-worked/notes/control-loop-plan.html (LeRobot follower + physicalai InferenceModel); Studio is not used at run time.
 
   PY=~/physical-ai-studio/application/backend/.venv/bin/python
   PYTHONPATH=src $PY -I src/vla/sort_cycle.py --dry-run                        # check settings, no hardware
   PYTHONPATH=src $PY -I src/vla/sort_cycle.py --hand-pick --bricks 3           # no pick model: hand the brick in
   PYTHONPATH=src $PY -I src/vla/sort_cycle.py --pick-model <export dir> --bricks 5
 
-One cycle (dashboard states in capitals, see INTERFACES.md):
+One cycle (dashboard states in capitals, see docs/interfaces.md):
   PRESENT  glide to `start` (poses.json), run the pick model ("pick up a brick") until PickJudge (record_pick.py)
            says the brick is held, lifted and still. Timeout -> back to `start`, try again.
   FREEZE   raise, glide to `inspect`, cancel the gravity sag (as record_pick.inspect).
@@ -36,7 +36,7 @@ vision.collect_sweep.PICK_LOCK (the same rule collect_sweep.py uses).
 Logs: runs/sort/<time>/cycles.jsonl, heatmap per view (green = brick mask), full side frames in frames/
 (the same 1280x720 format as data/raw/good, so they can go into a PatchCore retrain); dashboard events
 (src/dashboard/emit.py); inspector decisions in runs/inspect/decisions.jsonl. Live dashboard (python
-src/dashboard/server.py, sort_master starts it): states, joints for the 3D twin, and the overhead camera with the
+src/dashboard/server.py, sort_master starts it): states, arm joints, and the overhead camera with the
 wrist inset 4x a second from its own thread (emit.CameraFeed; --live-cam none turns it off). During INSPECT the
 panel shows the PatchCore heatmap per view instead.
 """
@@ -69,7 +69,7 @@ START = np.array([POSES["start"][j] for j in JOINTS], float)
 INSPECT = np.array([POSES["inspect"][j] for j in JOINTS], float)
 ROLL_LO, ROLL_HI = POSES["inspect_roll_sweep"]
 CROP_BOX = POSES["inspection_crop_xywh_1280x720"]        # x, y, w, h in the 1280x720 side frame
-# Median first state of the place demos (docs/PLACE_RUN_HANDOFF.md); settle_place_start.py uses the same.
+# Median first state of the place demos (docs/how-we-worked/notes/PLACE_RUN_HANDOFF.md); settle_place_start.py uses the same.
 PLACE_START = np.array([-23.6, -8.3, -3.7, 66.1, -53.0, 17.2])
 PLACE_MODEL = "~/.local/share/physicalai/models/cee317ce-d36e-421a-84d5-c0b5e4ab2abb/exports/openvino"
 TASK_PICK = "pick up a brick"          # as record_pick.py recorded the pick demos
@@ -139,7 +139,7 @@ def live_cam(on: bool) -> None:
 
 
 def emit(kind: str, *args, **kw) -> None:
-    """Dashboard events (INTERFACES.md). Never let the dashboard stop the arm."""
+    """Dashboard events (docs/interfaces.md). Never let the dashboard stop the arm."""
     try:
         from dashboard import emit as dash
         getattr(dash, kind)(*args, **kw)
@@ -161,7 +161,7 @@ class Arm:
             self.obs = self.robot.get_observation()
         q = np.array([self.obs[f"{j}.pos"] for j in JOINTS], dtype=float)
         if fresh:
-            emit("joints", dict(zip(JOINTS, q.tolist())))  # 3D twin on the dashboard (throttled to 10 Hz)
+            emit("joints", dict(zip(JOINTS, q.tolist())))  # runs/dashboard/joints.json (throttled to 10 Hz)
         return q
 
     def send(self, pose) -> None:
@@ -268,7 +268,7 @@ class Policy:
         from physicalai.inference import InferenceModel
         t = time.time()
         # OpenVINO model cache: the first run compiles for the device and saves the blob, later runs load it
-        # (Pi0.5 on the iGPU: ~18 s cold, docs/efficiency_20261205/pi05/COMPILE_PI05.md). Keyed per model + driver.
+        # (Pi0.5 on the iGPU: ~18 s cold, docs/efficiency/pi05/COMPILE_PI05.md). Keyed per model + driver.
         OV_CACHE.mkdir(parents=True, exist_ok=True)
         self.model = InferenceModel(str(Path(path).expanduser()), backend="openvino", device=device,
                                     CACHE_DIR=str(OV_CACHE))

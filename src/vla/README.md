@@ -29,7 +29,7 @@ physicalai `InferenceModel`), with both policies on the iGPU. The OpenVINO cache
    the side camera is for inspection only). Import with `studio_import.sh`.
 3. Train in Physical AI Studio on Modal (Pi0.5 full fine-tune, H200, batch 32). Studio exports torch + OpenVINO.
    Pi0.5 artifacts (~45 GB) do not download through Studio, so fetch them with `modal volume get`
-   (docs/STUDIO_BUGS.md #4) into `~/vla-models/<name>/`.
+   (docs/studio-bugs.md #4) into `~/vla-models/<name>/`.
 4. Make INT8 copies with NNCF INT8_SYM, weights only (`physicalai.export.hooks.compress_weights_openvino_int8_sym`,
    Studio's hook) into `~/int8_variants/`. They run on the iGPU only, because the CPU compile fails.
 5. Check a model offline with `check_studio_export.py GPU`, which measures joint error against recorded demos.
@@ -41,7 +41,7 @@ physicalai `InferenceModel`), with both policies on the iGPU. The OpenVINO cache
 | place `pi05_v1` (+ `_int8`, default) | `place_2cam`: 51 demos (26 green, 25 blue) | 20 epochs | INT8 within 5 % of FP16 |
 
 The other names in `config/models/` (SmolVLA MVP, `pi05_v1/v2/v4` pick) stay selectable. IDs and Modal details are in
-docs/STUDIO_TRAINING_HANDOFF.md. How a model was first run on the arm: docs/PLACE_RUN_HANDOFF.md.
+docs/how-we-worked/notes/STUDIO_TRAINING_HANDOFF.md. How a model was first run on the arm: docs/how-we-worked/notes/PLACE_RUN_HANDOFF.md.
 
 ## Older pipeline: LeRobot training outside Studio
 

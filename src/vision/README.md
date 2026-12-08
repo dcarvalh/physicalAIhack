@@ -55,11 +55,11 @@ the score against the threshold decides, not the colour.
   the CPU in FP32. Run whole on the NPU in FP16, the model flipped 276 of 344 verdicts. The split flips 0 and takes
   37–47 ms per view, ~65 ms in the loop with crop and mask.
   `./sort --detector-device GPU|CPU` or `--detector-cpu` changes the device. Details:
-  [DETECTOR_V5_NPU.md](../../docs/efficiency_20261205/DETECTOR_V5_NPU.md).
+  [DETECTOR_V5_NPU.md](../../docs/efficiency/DETECTOR_V5_NPU.md).
 - **Accuracy (offline).** It caught 11/11 visible defects and rejected 2/20 good bricks; the MVP detector caught 7/11
   and rejected 0/20. It misses marks hidden under the gripper fingers.
 
-Research copies of the v5 scripts and configs: [research/new_detector](../../research/new_detector/README.md).
+How v5 was built (scripts and configs): [v5_training](v5_training/README.md).
 
 ## MVP detector (`inspector.py`, `patchcore_v1`, frozen)
 
