@@ -110,7 +110,7 @@ when the hackathon ended.
 
 Team **Engineers Without Borders** (just our team name, not the organisation):
 [David Carvalho](https://github.com/dcarvalh), [Michał Wójcik](https://github.com/Wojcik98),
-[Peter](https://github.com/peterk05) and [Mike Zervas](https://github.com/mikez3).
+[Peter Kernohan](https://github.com/peterk05) and [Mike Zervas](https://github.com/mikez3).
 
 Thanks to Intel, European Robotics House, Modal and the organisers.
 
