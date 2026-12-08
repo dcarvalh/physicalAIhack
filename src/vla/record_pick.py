@@ -48,6 +48,7 @@ from common import (DEFAULT_SIZE, STUDIO_CAMERA_MAP, TASK_PLACE_BLUE, TASK_PLACE
 from move_to_start import JOINTS, read_state  # noqa: E402
 from run_policy import find_one, make_robot  # noqa: E402
 import brick_heatmap  # noqa: E402
+import brick_layout  # noqa: E402
 import camera_check  # noqa: E402
 
 SOUNDS = Path("/usr/share/sounds/freedesktop/stereo")
@@ -80,6 +81,7 @@ SAG_MAX = 8.0       # max per-joint over-command to cancel gravity sag at the in
 KEY_GRACE_S = 1.0     # space/Enter ignored this long after an episode starts (a held or repeated GO key kept
                       # the first real place episode after 6 frames, 5 Dec 14:12)
 KEEP_DELAY_S = 0.0    # after a judge GOOD: d / r within this time = bad, else kept (Peter: 0 = keep at once)
+SIMPLE_KEYS = False   # --layout: d / Backspace / r all = redo this brick; KEEP_DELAY_S = --keep-delay
 
 
 def features(size):
@@ -373,14 +375,16 @@ def record_episode(robot, leader, ds, task: str, judge, show, max_seconds: float
             print(f"  place {el:4.1f}s: gripper {state[5]:.0f} (open >= {judge.open_at:.0f}), "
                   f"moved {'yes' if judge.moved else 'no'}, still spread {judge.spread:.1f} "
                   f"(< {judge.still_tol:.0f} for 1 s) -> {verdict}", flush=True)
-        k = show(f"REC {label} {el:4.1f}s  {verdict}   (k=keep d=discard r=restart)", obs)
+        k = show(f"REC {label} {el:4.1f}s  {verdict}   " + ("(k=keep d=redo)" if SIMPLE_KEYS else
+                                                                  "(k=keep d=discard r=restart)"), obs)
         if good:   # judge says done: stop recording, keep after KEEP_DELAY_S unless Peter says bad (d / r)
             print(f"auto: GOOD {label}: keeping in {KEEP_DELAY_S:.0f} s unless d / r", flush=True)
             beep()
             t_done = time.perf_counter()
             while decision is None:
                 left = KEEP_DELAY_S - (time.perf_counter() - t_done)
-                k = show(f"DONE {label}: keep in {max(left, 0):.1f}s   d=discard  r=restart  k=keep now", obs)
+                k = show(f"DONE {label}: keep in {max(left, 0):.1f}s   " + ("d=REDO  k=keep now" if SIMPLE_KEYS else
+                                                                           "d=discard  r=restart  k=keep now"), obs)
                 decision = {ord("k"): "keep", 13: "keep", ord("d"): "discard", 8: "discard",
                             ord("r"): "restart", ord("q"): "quit"}.get(k)
                 if decision is None and left <= 0:
@@ -422,9 +426,18 @@ def main():
                     help="full wrist-roll sweep at the inspect pose (12 views); default: one view, no rotation")
     ap.add_argument("--skip-camera-check", action="store_true",
                     help="don't run camera_check.py at startup (the per-GO check still warns)")
+    ap.add_argument("--layout", action="store_true",
+                    help="with --pick-only: wait at the start pose with a random multi-brick layout drawn live on the "
+                         "overhead view (brick_layout.py); pick the numbered brick (closest to the robot base), "
+                         "space = GO; new layout when all are picked")
+    ap.add_argument("--keep-delay", type=float, default=3.0,
+                    help="with --layout: seconds after an automatic DONE in which d = redo (then kept)")
     ap.add_argument("--pick-only", action="store_true",
                     help="old loop: no inspect/place, put the brick back by teleop after each episode")
     args = ap.parse_args()
+    global KEEP_DELAY_S, SIMPLE_KEYS
+    if args.layout:
+        KEEP_DELAY_S, SIMPLE_KEYS = args.keep_delay, True
 
     from lerobot.teleoperators.so_leader import SOLeaderTeleopConfig
     from lerobot.teleoperators.utils import make_teleoperator_from_config
@@ -443,6 +456,7 @@ def main():
     # brick start positions of the kept picks: drive the "next best spot" hint on the overhead view
     pos_file = root / f"{args.name}_positions.json"
     positions = json.loads(pos_file.read_text()) if pos_file.exists() else None
+    layout_rng = np.random.default_rng()
     info = root / args.name / "meta" / "info.json"
     n_eps = json.loads(info.read_text()).get("total_episodes", 0) if info.exists() else 0
     if positions is None or len(positions) != n_eps:
@@ -464,11 +478,13 @@ def main():
     cv2.namedWindow("record", cv2.WINDOW_NORMAL)
     cv2.resizeWindow("record", 560, 1010)   # cameras stacked vertically: overhead, wrist, side
 
-    ui = {"plate": None, "target": None, "cnt": None, "brick": None}   # "green"/"blue" while a place is handed over / recorded: coloured border
+    ui = {"plate": None, "target": None, "cnt": None, "brick": None, "layout": None, "li": 0}   # "green"/"blue" while a place is handed over / recorded: coloured border
 
     def show(status, obs):
         if obs is not None:
             tiles = [cv2.cvtColor(resize_frame(obs[c]), cv2.COLOR_RGB2BGR) for c in ("overhead", "wrist", "side")]
+            if ui["layout"] is not None:
+                brick_layout.draw_live(tiles[0], DEFAULT_SIZE[0] / STORE_SIZE[0], ui["layout"], ui["li"])
             if ui["target"] is not None:
                 brick_heatmap.draw_target(tiles[0], DEFAULT_SIZE[0] / STORE_SIZE[0], ui["target"], ui["cnt"],
                                           ui["brick"])
@@ -504,16 +520,26 @@ def main():
     leader_locked = False
     try:
         while True:
-            reset(robot, leader, start, args.reset_seconds, show, release=args.pick_only)
-            leader_locked = not args.pick_only   # locked at the start pose until GO
-            if not args.pick_only:
+            reset(robot, leader, start, args.reset_seconds, show, release=args.pick_only and not args.layout)
+            leader_locked = not args.pick_only or args.layout   # locked at the start pose until GO
+            if not args.pick_only or args.layout:
                 print("put a brick on the table, then HOLD THE LEADER and space = GO (releases it)", flush=True)
                 beep()
-                (tr, tc), rot, cnt = brick_heatmap.next_target(positions, last_cell)
-                ui["target"], ui["cnt"], ui["brick"] = ((tr, tc), rot), cnt, None
-                print(f"next best spot: row {tr + 1} (1 = far), column {tc + 1} (1 = plate side), "
-                      f"rotate {rot} deg", flush=True)
-                k, status, prev, frozen = None, f"WAIT: brick in GREEN box, {rot} deg, hold leader, space=GO", {}, {}
+                if args.layout:
+                    if ui["layout"] is None or ui["li"] >= len(ui["layout"]):
+                        ui["layout"], ui["li"] = brick_layout.next_layout(layout_rng), 0
+                        print(f"NEW LAYOUT: {len(ui['layout'])} bricks, cells "
+                              f"{[b['cell'] for b in ui['layout']]} - place them as drawn", flush=True)
+                    print(f"pick brick {ui['li'] + 1} of {len(ui['layout'])} (closest to the base)", flush=True)
+                    status = (f"WAIT: bricks as drawn, pick #{ui['li'] + 1} of {len(ui['layout'])}, "
+                              f"hold leader, space=GO")
+                else:
+                    (tr, tc), rot, cnt = brick_heatmap.next_target(positions, last_cell)
+                    ui["target"], ui["cnt"], ui["brick"] = ((tr, tc), rot), cnt, None
+                    print(f"next best spot: row {tr + 1} (1 = far), column {tc + 1} (1 = plate side), "
+                          f"rotate {rot} deg", flush=True)
+                    status = f"WAIT: brick in GREEN box, {rot} deg, hold leader, space=GO"
+                k, prev, frozen = None, {}, {}
                 n_wait = 0
                 while True:
                     tick = time.perf_counter()
@@ -553,12 +579,18 @@ def main():
             # 1) pick (recorded)
             decision, act, n, rate = record_episode(robot, leader, ds, TASK_PICK, PickJudge(), show,
                                                     args.max_seconds, "pick")
+            if args.layout and decision == "restart":
+                decision = "discard"   # one key: redo this brick (put it back first, then the same brick again)
             if decision == "keep":
                 if not args.pick_only:
                     lock_leader(leader)   # Peter can let go; the leader holds its pose
                     leader_locked = True
                 ds.save_episode()
                 print(f"kept pick episode {ds.num_episodes - 1}: {n} frames, {rate:.1f} Hz", flush=True)
+                if args.layout:
+                    brick_layout.log_episode(root / f"{args.name}_layouts.jsonl", ds.num_episodes - 1,
+                                             ui["layout"], ui["li"])
+                    ui["li"] += 1
                 if not args.pick_only:
                     positions.append(go_brick)
                     pos_file.write_text(json.dumps(positions))
@@ -572,7 +604,10 @@ def main():
                 print("restart pick: put the brick back; arms go to the start pose", flush=True)
                 continue
             if decision != "keep" or args.pick_only:
-                if not not_recorded("brick back, open gripper" if args.pick_only else "fix the scene"):
+                msg = ("fix the scene" if not args.pick_only else "brick back, open gripper" if not args.layout
+                       else "brick away, open gripper" if decision == "keep"
+                       else "REDO: brick back in its outline, open gripper")
+                if not not_recorded(msg):
                     break
                 continue
 
