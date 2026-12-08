@@ -19,7 +19,7 @@ __pycache__/
 src/vla/STOP
 src/vla/ESTOP
 
-# videos stay local, except those in docs/
+# videos stay local, except those in docs/ and site/
 *.[mM][pP]4
 *.[mM]4[vV]
 *.[mM][oO][vV]
@@ -30,3 +30,4 @@ src/vla/ESTOP
 *.[mM][pP][eE][gG]
 !/docs/videos/**
 !/docs/media/**
+!/site/video/**

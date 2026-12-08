@@ -10,6 +10,8 @@ Hackathon (Zürich, 4–6 December 2026). Built in a weekend by team Engineers W
 
 *Green plate: good. Blue plate: defective.*
 
+**[Visit the website](https://dcarvalh.github.io/physicalAIhack/)** for the full story, and try to beat the robot at spotting defects.
+
 **In short:** about 35 s per brick · 68 bricks placed in 86 tries ([details](#results))
 
 ## How it works
@@ -65,19 +67,9 @@ We moved the black leader arm by hand, and the white arm copied it while the cam
   - **CPU:** the detector's last step, which needs more precision than the NPU's 16-bit maths.
     [The full story](docs/efficiency/DETECTOR_V5_NPU.md)
 
-## Try it
+## Running it
 
-**Without a robot:** a MuJoCo simulation of the station, with a scripted arm and a mock inspector. It needs Python 3.11+.
-
-```bash
-git clone --single-branch https://github.com/dcarvalh/physicalAIhack.git
-cd physicalAIhack
-python3 -m venv .venv
-.venv/bin/pip install -e .
-.venv/bin/python -m classic --view      # leave out --view to run without a window
-```
-
-**With the robot:** you need an SO-101 arm, three cameras, an Intel Core Ultra laptop and your own trained models.
+You need an SO-101 arm, three cameras, an Intel Core Ultra laptop and your own trained models.
 See [running the robot](docs/running.md).
 
 ![The arm at the station, with the bricks and the two plates](docs/media/station.jpg)
@@ -122,14 +114,14 @@ tuned to one table, one light and one kind of brick. The model weights are not p
 | [src/dashboard](src/dashboard/README.md) | live dashboard: cameras, heatmaps, power |
 | [src/metrics](src/metrics/README.md) | speed, energy and temperature benchmarks |
 | [src/voice](src/voice/README.md) | optional voice that comments on the sorting |
-| [src/classic](src/classic/README.md) | MuJoCo simulation with classical vision and motion planning |
 | [src/data-collect](src/data-collect/README.md) | Isaac Sim station that generates training data |
+| [site](site) | the [website](https://dcarvalh.github.io/physicalAIhack/) |
 | [docs/gallery](docs/gallery.md) | what the robot saw: catches, mistakes and extras |
 | [docs/how-we-worked](docs/how-we-worked/README.md) | how four people and their AI agents shared one repo |
 | [docs/pitch](docs/pitch/Brick-inspection.pdf) | our pitch deck |
 
-The final robot loop doesn't use the two simulation folders. The tag `hackathon-final` is the repo exactly as it was
-when the hackathon ended.
+The final models only use real demonstrations, so the robot doesn't need the Isaac Sim code. The tag `hackathon-final`
+is the repo exactly as it was when the hackathon ended.
 
 ## Team
 

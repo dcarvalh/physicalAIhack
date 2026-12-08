@@ -4,7 +4,7 @@ The example picks a blue brick and a purple brick. The arm holds each brick in f
 
 ## Run the simulation
 
-Set up the repository's [shared virtual environment](../../README.md), then run these commands from the repository root. The first command runs a complete sort. The second opens the viewer on a desktop. On Linux, headless rendering requires an OpenGL driver with EGL support.
+From the repository root, set up a virtual environment with Python 3.11+ (`python3 -m venv .venv`, then `.venv/bin/pip install -e .`) and run these commands. The first command runs a complete sort. The second opens the viewer on a desktop. On Linux, headless rendering requires an OpenGL driver with EGL support.
 
 ```bash
 .venv/bin/python -m classic
