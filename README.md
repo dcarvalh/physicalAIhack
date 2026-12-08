@@ -50,6 +50,11 @@ We moved the black leader arm by hand, and the white arm copied it while the cam
 
 ## Choices we made
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/logic-dark.svg">
+  <img src="docs/media/logic.svg" width="660" alt="Flow: a Pi0.5 VLA picks the brick; a script checks the gripper holds it, else picks again; a script shows it to the side camera at 4 wrist angles, the same pose every time; PatchCore scores the 4 photos; a script checks for a defect and sends the prompt 'green plate' or 'blue plate' to a second Pi0.5 VLA, which places it. VLAs run on the iGPU, scripts on the CPU, PatchCore on the NPU and CPU, all on one Intel Core Ultra X9 388H.">
+</picture>
+
 - **The inspection model only saw perfect bricks.** It was trained on 340 photos of bricks without defects, so anything
   that looks different stands out. [How the detector works](src/vision/README.md)
 - **A VLA for picking and placing.** The brick can be anywhere on the table and never lands in the gripper the same way
