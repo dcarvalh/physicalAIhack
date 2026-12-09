@@ -63,6 +63,7 @@ I18N.pl = {
     'models.smolvla': 'Nasze pierwsze pełne sortowanie. Szybki w obliczeniach, ale ruchy były szarpane. Odkładanie trwało od 8 do 15 s',
     'models.pi53': 'Płynniejszy. Odkładanie trwało około 6 s',
     'models.pi103': 'Ostateczny. Odkładanie skróciło się do około 3,5 s, bo pętla planuje kolejne ruchy, gdy ramię jeszcze się porusza, i zatrzymuje się, gdy tylko puści klocek',
+    'models.hf': 'Ostateczny model podnoszenia jest na <a href="https://huggingface.co/so101-brick-inspector/pi05-pick">Hugging Face</a>.',
     'models.more': 'Jak je trenowaliśmy',
     'models.training': '<strong>Trening.</strong> Physical AI Studio uruchomiło go na GPU H200 w Modal: pełny fine-tuning Pi0.5, 8 epok (przejść przez dane) dla podnoszenia i 20 dla odkładania. Najpierw zmniejszyliśmy filmy do 360p i pominęliśmy kamerę boczną, która służy tylko do inspekcji.',
     'models.placeData': '<strong>Dane do odkładania.</strong> 51 demonstracji: 26 na zieloną płytkę i 25 na niebieską, żeby model nauczył się obu poleceń po równo.',
@@ -158,7 +159,7 @@ I18N.pl = {
     'game.note': '„Poprawna” odpowiedź to to, co zobaczyliśmy, sprawdzając zdjęcia gołym okiem. Każda mapa cieplna ma własną skalę kolorów, więc sam czerwony kolor nie oznacza wady. Decyduje wynik.',
 
     'footer.team': '<strong>Drużyna Engineers Without Borders</strong> (bez związku z organizacją o tej samej nazwie): <a href="https://github.com/dcarvalh">David Carvalho</a>, <a href="https://github.com/Wojcik98">Michał Wójcik</a>, <a href="https://github.com/peterk05">Peter Kernohan</a> i <a href="https://github.com/mikez3">Michalis Zervas</a>.',
-    'footer.links': '<a href="https://github.com/dcarvalh/physicalAIhack">Kod</a> · <a href="https://github.com/dcarvalh/physicalAIhack/blob/main/docs/pitch/Brick-inspection.pdf">Prezentacja</a> · <a href="https://github.com/dcarvalh/physicalAIhack#results">Wyniki</a>',
+    'footer.links': '<a href="https://github.com/dcarvalh/physicalAIhack">Kod</a> · <a href="https://huggingface.co/so101-brick-inspector/pi05-pick">Model podnoszenia</a> · <a href="https://github.com/dcarvalh/physicalAIhack/blob/main/docs/pitch/Brick-inspection.pdf">Prezentacja</a> · <a href="https://github.com/dcarvalh/physicalAIhack#results">Wyniki</a>',
     'footer.thanks': 'Dziękujemy firmom Intel, European Robotics House, Ignite Next i Modal.',
   },
   game: {

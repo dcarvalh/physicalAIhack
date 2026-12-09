@@ -74,7 +74,8 @@ We moved the black leader arm by hand, and the white arm copied it while the cam
 
 ## Running it
 
-You need an SO-101 arm, three cameras, an Intel Core Ultra laptop and your own trained models.
+You need an SO-101 arm, three cameras, an Intel Core Ultra laptop and trained models. Our pick model is on
+[Hugging Face](https://huggingface.co/so101-brick-inspector/pi05-pick); for placing, you need to train your own.
 See [running the robot](docs/running.md).
 
 ![The arm at the station, with the bricks and the two plates](docs/media/station.jpg)
@@ -108,7 +109,7 @@ Measured on an Intel Core Ultra X9 388H with OpenVINO 2026.5.
 [Run by run](docs/efficiency/final_runs/README.md) · [How we measured](docs/efficiency/METHODS.md)
 
 **Known limits:** small marks and marks under the gripper fingers can be missed, some good bricks are rejected, and the setup is
-tuned to one table, one light and one kind of brick. The model weights are not published.
+tuned to one table, one light and one kind of brick. Our final pick model is on [Hugging Face](https://huggingface.co/so101-brick-inspector/pi05-pick).
 
 ## What's in the repo
 

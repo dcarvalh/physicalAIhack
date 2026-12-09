@@ -63,6 +63,7 @@ I18N.el = {
     'models.smolvla': 'Η πρώτη μας πλήρης ταξινόμηση. Γρήγορο στους υπολογισμούς, αλλά με τρέμουλο. Η τοποθέτηση έπαιρνε 8 έως 15 s',
     'models.pi53': 'Πιο ομαλό. Η τοποθέτηση έπαιρνε περίπου 6 s',
     'models.pi103': 'Το τελικό. Η τοποθέτηση έπεσε στα 3,5 s περίπου, επειδή ο βρόχος σχεδιάζει τις επόμενες κινήσεις ενώ ο βραχίονας ακόμα κινείται και σταματά μόλις αφήσει το τουβλάκι',
+    'models.hf': 'Το τελικό μοντέλο πιασίματος είναι στο <a href="https://huggingface.co/so101-brick-inspector/pi05-pick">Hugging Face</a>.',
     'models.more': 'Πώς τα εκπαιδεύσαμε',
     'models.training': '<strong>Εκπαίδευση.</strong> Το Physical AI Studio την έτρεξε σε μια GPU H200 στη Modal: πλήρες fine-tuning του Pi0.5, 8 εποχές (περάσματα από τα δεδομένα) για το πιάσιμο και 20 για την τοποθέτηση. Πρώτα μικρύναμε τα βίντεο στα 360p και αφήσαμε έξω την πλαϊνή κάμερα, που χρησιμεύει μόνο για τον έλεγχο.',
     'models.placeData': '<strong>Δεδομένα τοποθέτησης.</strong> 51 επιδείξεις: 26 προς την πράσινη πλάκα και 25 προς τη μπλε, ώστε το μοντέλο να μάθει και τις δύο οδηγίες εξίσου.',
@@ -158,7 +159,7 @@ I18N.el = {
     'game.note': '«Σωστό» είναι ό,τι είδαμε όταν ελέγξαμε τις φωτογραφίες με το μάτι. Κάθε χάρτης θερμότητας έχει τη δική του χρωματική κλίμακα, οπότε το κόκκινο από μόνο του δεν σημαίνει ελάττωμα. Αποφασίζει η βαθμολογία.',
 
     'footer.team': '<strong>Ομάδα Engineers Without Borders</strong> (καμία σχέση με τον οργανισμό με το ίδιο όνομα): <a href="https://github.com/dcarvalh">David Carvalho</a>, <a href="https://github.com/Wojcik98">Michał Wójcik</a>, <a href="https://github.com/peterk05">Peter Kernohan</a> και <a href="https://github.com/mikez3">Michalis Zervas</a>.',
-    'footer.links': '<a href="https://github.com/dcarvalh/physicalAIhack">Κώδικας</a> · <a href="https://github.com/dcarvalh/physicalAIhack/blob/main/docs/pitch/Brick-inspection.pdf">Παρουσίαση</a> · <a href="https://github.com/dcarvalh/physicalAIhack#results">Αποτελέσματα</a>',
+    'footer.links': '<a href="https://github.com/dcarvalh/physicalAIhack">Κώδικας</a> · <a href="https://huggingface.co/so101-brick-inspector/pi05-pick">Μοντέλο πιασίματος</a> · <a href="https://github.com/dcarvalh/physicalAIhack/blob/main/docs/pitch/Brick-inspection.pdf">Παρουσίαση</a> · <a href="https://github.com/dcarvalh/physicalAIhack#results">Αποτελέσματα</a>',
     'footer.thanks': 'Ευχαριστούμε την Intel, το European Robotics House, την Ignite Next και τη Modal.',
   },
   game: {

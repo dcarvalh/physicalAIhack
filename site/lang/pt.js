@@ -63,6 +63,7 @@ I18N.pt = {
     'models.smolvla': 'A nossa primeira separação completa. Rápido a calcular, mas aos solavancos. Pousar demorava 8 a 15 s',
     'models.pi53': 'Mais suave. Pousar demorava cerca de 6 s',
     'models.pi103': 'O final. Pousar desceu para cerca de 3,5 s, porque o ciclo planeia os movimentos seguintes enquanto o braço ainda se mexe e para assim que larga o bloco',
+    'models.hf': 'O modelo final de apanhar está no <a href="https://huggingface.co/so101-brick-inspector/pi05-pick">Hugging Face</a>.',
     'models.more': 'Como os treinámos',
     'models.training': '<strong>Treino.</strong> O Physical AI Studio correu-o numa GPU H200 na Modal: um fine-tune completo do Pi0.5, com 8 épocas (passagens pelos dados) para apanhar e 20 para pousar. Antes, reduzimos os vídeos para 360p e tirámos a câmara lateral, que só serve para a inspeção.',
     'models.placeData': '<strong>Dados para pousar.</strong> 51 demonstrações: 26 para a placa verde e 25 para a azul, para o modelo aprender as duas instruções por igual.',
@@ -158,7 +159,7 @@ I18N.pt = {
     'game.note': '“Certo” é o que vimos quando verificámos as fotos a olho. Cada mapa de calor tem a sua própria escala de cores, por isso o vermelho, só por si, não quer dizer defeito. Quem decide é a pontuação.',
 
     'footer.team': '<strong>Equipa Engineers Without Borders</strong> (sem ligação à organização com o mesmo nome): <a href="https://github.com/dcarvalh">David Carvalho</a>, <a href="https://github.com/Wojcik98">Michał Wójcik</a>, <a href="https://github.com/peterk05">Peter Kernohan</a> e <a href="https://github.com/mikez3">Michalis Zervas</a>.',
-    'footer.links': '<a href="https://github.com/dcarvalh/physicalAIhack">Código</a> · <a href="https://github.com/dcarvalh/physicalAIhack/blob/main/docs/pitch/Brick-inspection.pdf">Apresentação</a> · <a href="https://github.com/dcarvalh/physicalAIhack#results">Resultados</a>',
+    'footer.links': '<a href="https://github.com/dcarvalh/physicalAIhack">Código</a> · <a href="https://huggingface.co/so101-brick-inspector/pi05-pick">Modelo de apanhar</a> · <a href="https://github.com/dcarvalh/physicalAIhack/blob/main/docs/pitch/Brick-inspection.pdf">Apresentação</a> · <a href="https://github.com/dcarvalh/physicalAIhack#results">Resultados</a>',
     'footer.thanks': 'Obrigado à Intel, à European Robotics House, à Ignite Next e à Modal.',
   },
   game: {
