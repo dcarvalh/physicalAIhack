@@ -4,7 +4,7 @@ I18N.pt = {
     'meta.description': 'Um braço robótico que inspeciona blocos e separa os bons dos defeituosos. O que construímos, que modelos usámos e o que aprendemos.',
 
     'hero.title': 'Bloco bom ou bloco mau?',
-    'hero.lead': 'O nosso braço robótico apanha um bloco, olha para ele de quatro ângulos e separa-o. Os blocos bons vão para a placa verde, os defeituosos para a placa azul. Tudo corre num só portátil.',
+    'hero.lead': 'O nosso braço robótico apanha um bloco, olha para ele de quatro ângulos e seleciona-o. Os blocos bons vão para a placa verde, os defeituosos para a placa azul. Tudo corre num só portátil.',
     'hero.result': 'Construímo-lo num fim de semana e ficámos em <strong>3.º lugar entre 18 equipas</strong> no <a href="https://luma.com/d3pjvggt">Intel Physical AI Challenge</a>, em Zurique, em dezembro de 2026.',
     'hero.how': 'Como funciona',
     'hero.code': 'Ver o código',
