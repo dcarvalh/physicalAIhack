@@ -132,9 +132,9 @@ is the repo exactly as it was when the hackathon ended.
 
 Team **Engineers Without Borders** (no link to the organisation of the same name):
 [David Carvalho](https://github.com/dcarvalh), [Michał Wójcik](https://github.com/Wojcik98),
-[Peter Kernohan](https://github.com/peterk05) and [Mike Zervas](https://github.com/mikez3).
+[Peter Kernohan](https://github.com/peterk05) and [Michalis Zervas](https://github.com/mikez3).
 
-Thanks to Intel, European Robotics House, Modal and the organisers.
+Thanks to Intel, European Robotics House, Ignite Next, Modal and the organisers.
 
 ## License
 

@@ -26,30 +26,37 @@
 <header class="wrap hero">
   <div>
     <h1 data-t="hero.title">Good brick or bad brick?</h1>
+    <p class="readtime" id="readtime"></p>
     <p class="lead" data-t="hero.lead">Our robot arm picks up a brick, looks at it from four angles and sorts it. Good bricks go on the green plate, defective ones on the blue plate. Everything runs on one laptop.</p>
     <p data-t="hero.result">We built it in a weekend and came <strong>3rd of 18 teams</strong> at the <a href="https://luma.com/d3pjvggt">Intel Physical AI Challenge</a> in Zürich, December 2026.</p>
     <p class="actions"><a class="btn" href="#how" data-t="hero.how">How it works</a><a class="btn ghost" href="https://github.com/dcarvalh/physicalAIhack" data-t="hero.code">See the code</a></p>
   </div>
   <figure>
     <video src="video/sorting.mp4" poster="video/sorting.jpg" width="720" height="786" autoplay muted loop playsinline data-ta="hero.video" aria-label="The arm puts a clean red brick on the green plate and a yellow brick with a black patch on the blue plate"></video>
-    <figcaption data-t="hero.cap">Two bricks, 5x speed</figcaption>
+    <figcaption data-t="hero.cap">Two bricks, 5× speed</figcaption>
   </figure>
 </header>
 
 <main>
+<section class="wrap">
+  <h2 data-t="brief.title">The challenge</h2>
+  <p data-t="brief.text">40 hours, 18 teams and one brief: use computer vision to find defective parts, and have a robot arm sort them by itself. Every team got the same kit: an SO-101 arm, cameras and a laptop with an Intel Core Ultra chip.</p>
+  <p data-t="brief.judging">Intel engineers judged four things, each worth a quarter: task success, use of Intel's tools, efficiency, and creativity and presentation. Third place won us €2,000.</p>
+</section>
+
 <section id="how" class="wrap split">
   <div>
     <h2 data-t="how.title">How it works</h2>
     <ol>
-      <li data-t="how.pick"><strong>Pick.</strong> A vision-language-action model (VLA) sees the table through two cameras and grabs a brick, wherever it is.</li>
-      <li data-t="how.inspect"><strong>Inspect.</strong> A script turns the brick to four exact positions. The detector was trained only on perfect bricks, so anything different stands out.</li>
-      <li data-t="how.place"><strong>Place.</strong> A second VLA puts the brick on the green or the blue plate.</li>
+      <li data-t="how.pick"><strong>Pick.</strong> A vision-language-action model (VLA) sees the table through the overhead and wrist cameras and grabs a brick, wherever it is.</li>
+      <li data-t="how.inspect"><strong>Inspect.</strong> A script holds the brick in front of a side camera and turns it to four angles. A detector scores each view, and one flagged view makes the brick defective.</li>
+      <li data-t="how.place"><strong>Place.</strong> A second VLA puts the brick down. The verdict only changes its instruction: “place the brick on the green plate” or “… blue plate”.</li>
     </ol>
-    <p data-t="how.time">One brick takes about 35 seconds.</p>
+    <p data-t="how.time">One brick takes about 35 s. In our last 10 runs, it placed 68 bricks in 86 tries, and about 56 landed on the right plate (checked by eye).</p>
   </div>
   <figure>
     <video src="video/crack.mp4" poster="video/crack.jpg" width="640" height="770" autoplay muted loop playsinline data-ta="how.video" aria-label="The arm inspects a cracked yellow brick with the heatmap on a screen behind it, then drops it on the blue plate"></video>
-    <figcaption data-t="how.cap">A cracked brick, with the live heatmap behind it. 3x speed</figcaption>
+    <figcaption data-t="how.cap">A cracked brick, with the live heatmap behind it. 3× speed</figcaption>
   </figure>
 </section>
 
@@ -62,28 +69,29 @@
     <div><dt data-t="used.moving">Moving</dt><dd data-t="used.moving.v">Pi0.5. We also tried SmolVLA and ACT</dd></div>
     <div><dt data-t="used.inspecting">Inspecting</dt><dd data-t="used.inspecting.v">PatchCore, from Anomalib</dd></div>
     <div><dt data-t="used.training">Training</dt><dd data-t="used.training.v">Physical AI Studio and LeRobot, on Modal GPUs</dd></div>
-    <div><dt data-t="used.running">Running</dt><dd data-t="used.running.v">OpenVINO, with Pi0.5 compressed to INT8 (6.5 to 3.8 GB, 22% faster)</dd></div>
+    <div><dt data-t="used.running">Running</dt><dd data-t="used.running.v">OpenVINO, with Pi0.5 compressed to INT8</dd></div>
     <div><dt data-t="used.simulation">Simulation</dt><dd>Isaac Sim</dd></div>
   </dl>
 </section>
 
 <section class="wrap">
   <h2 data-t="data.title">Getting the data</h2>
-  <p data-t="data.intro">We moved the black arm by hand, and the white arm copied it while the cameras recorded.</p>
+  <p data-t="data.intro">We recorded demonstrations (demos): we moved the black arm by hand, and the white arm copied it while the cameras filmed.</p>
   <div class="split top">
     <div class="pair">
       <figure><video src="video/pick.mp4" poster="video/pick.jpg" width="480" height="694" autoplay muted loop playsinline data-ta="data.pick.video" aria-label="Picking up an orange brick by moving the leader arm"></video><figcaption data-t="data.pick.cap">Picking</figcaption></figure>
-      <figure><video src="video/place.mp4" poster="video/place.jpg" width="480" height="694" autoplay muted loop playsinline data-ta="data.place.video" aria-label="Placing the brick on the blue plate by moving the leader arm"></video><figcaption data-t="data.place.cap">Placing, 1.5x speed</figcaption></figure>
+      <figure><video src="video/place.mp4" poster="video/place.jpg" width="480" height="694" autoplay muted loop playsinline data-ta="data.place.video" aria-label="Placing the brick on the blue plate by moving the leader arm"></video><figcaption data-t="data.place.cap">Placing, 1.5× speed</figcaption></figure>
     </div>
     <div>
       <h3 data-t="data.learned">What we learned</h3>
       <ul>
-        <li data-t="data.consistent"><strong>Consistent demos matter.</strong> In our first 25, the arm started and ended in different poses. The VLAs reached the brick but never closed the gripper.</li>
-        <li data-t="data.enough"><strong>50 demos were not enough.</strong> With 53 of a single brick, picking worked but needed retries. We added 50 with several bricks on the table, and the next test picked 3 of 3 at the first try.</li>
+        <li data-t="data.consistent"><strong>Consistent demos matter.</strong> In our first 25, the arm started and ended in different poses. SmolVLA and Pi0.5 reached the brick but never closed the gripper.</li>
+        <li data-t="data.enough"><strong>53 demos weren’t enough.</strong> With one brick on the table each time, picking worked but needed retries. We added 50 with several bricks on the table, and the next test picked 3 of 3 at the first try.</li>
       </ul>
     </div>
   </div>
-  <h3 class="big-gap" data-t="data.scripts">Two scripts that helped</h3>
+  <details class="more">
+  <summary data-t="data.scripts">Two scripts that helped</summary>
   <ul>
     <li data-t="data.recording"><strong>One ran the recording.</strong> It moved both arms back to the same start pose, stopped each demo by itself when the brick was lifted or placed, and saved it ready to import into Physical AI Studio.</li>
     <li data-t="data.positions"><strong>One told us where to put the bricks.</strong> On our own, we kept choosing the same spots. The script drew random positions on the live camera image and filled the least-used areas first.</li>
@@ -92,6 +100,7 @@
     <figure><img src="img/positions.webp" width="680" height="510" loading="lazy" data-tl="data.positions.img" alt="The table from above, with the brick positions of 30 demos clustered in a few spots"><figcaption data-t="data.positions.cap">Where the bricks were in our first 30 picking demos</figcaption></figure>
     <figure><img src="img/coverage.webp" width="680" height="510" loading="lazy" data-tl="data.coverage.img" alt="The same table split into 16 cells, each showing how many more demos it needs"><figcaption data-t="data.coverage.cap">How many more each area needed</figcaption></figure>
   </div>
+  </details>
 </section>
 
 <section class="wrap">
@@ -99,31 +108,68 @@
   <div class="scroll"><table>
     <thead><tr><th data-t="models.model">Model</th><th data-t="models.demos">Picking demos</th><th data-t="models.what">What happened</th></tr></thead>
     <tbody>
-      <tr><td>ACT</td><td>25</td><td data-t="models.act">Picked up a brick, but it can't read instructions, so it can't choose a plate</td></tr>
-      <tr><td>SmolVLA</td><td>53</td><td data-t="models.smolvla">Our first full sort. Fast to run, but jittery. Placing took 8 to 15 s</td></tr>
+      <tr><td>ACT</td><td>25</td><td data-t="models.act">Picked up a brick. It has no text input, so it can't be told which plate to use</td></tr>
+      <tr><td>SmolVLA</td><td>53</td><td data-t="models.smolvla">Our first full sort. Quick to compute, but jittery. Placing took 8 to 15 s</td></tr>
       <tr><td>Pi0.5</td><td>53</td><td data-t="models.pi53">Smoother. Placing took about 6 s</td></tr>
-      <tr class="win"><td>Pi0.5</td><td>103</td><td data-t="models.pi103">The final one. Placing takes about 3.5 s, because it predicts the next moves early and moves on as soon as the brick is released</td></tr>
+      <tr class="win"><td>Pi0.5</td><td>103</td><td data-t="models.pi103">The final one. Placing dropped to about 3.5 s, because the loop plans the next moves while the arm is still moving and stops as soon as the brick is released</td></tr>
     </tbody>
   </table></div>
+  <details class="more">
+  <summary data-t="models.more">How we trained them</summary>
+  <ul>
+    <li data-t="models.training"><strong>Training.</strong> Physical AI Studio ran it on an H200 GPU on Modal: a full fine-tune of Pi0.5, 8 epochs (passes over the data) for picking and 20 for placing. We first shrank the videos to 360p and left out the side camera, which is only for inspection.</li>
+    <li data-t="models.placeData"><strong>Placing data.</strong> 51 demos: 26 to the green plate and 25 to the blue one, so the model learned both instructions equally.</li>
+    <li data-t="models.replay"><strong>A check before the arm.</strong> We replayed recorded demos through each new model and measured how far its moves were from ours. That way we could compare models without risking the arm.</li>
+  </ul>
+  </details>
 </section>
 
 <section class="wrap">
   <h2 data-t="inspect.title">The model that inspects</h2>
-  <p data-t="inspect.intro">PatchCore remembers what good bricks look like, patch by patch. It saw 340 photos of good bricks and no defects.</p>
+  <div class="split top">
+  <div>
+  <p data-t="inspect.intro">PatchCore remembers what good bricks look like, patch by patch. It saw 340 photos of good bricks and no defects. Our defects were black marker lines, patches and cracks.</p>
+  <p data-t="inspect.result">In an offline test, it caught 11 of 11 visible defects and wrongly rejected 2 of 20 good bricks. Our first version caught 7 of 11.</p>
+  <h3 data-t="inspect.learned">What we learned</h3>
   <ul>
-    <li data-t="inspect.gripper"><strong>The gripper confused it.</strong> At first it called good bricks defective, because it was looking at the gripper's fingers. Now everything except the brick is painted grey.</li>
-    <li data-t="inspect.positions"><strong>It doesn't know every position.</strong> Upside-down and thin bricks often look defective to it. We needed more photos of those.</li>
-    <li data-t="inspect.npu"><strong>The NPU wasn't precise enough.</strong> Running all of it there changed 276 of 344 verdicts. With the last step on the CPU, none changed.</li>
+    <li data-t="inspect.same"><strong>Same photo, every time.</strong> The arm always holds the brick 13 to 15 cm from the camera. Any difference from the training photos looks like a defect to it.</li>
+    <li data-t="inspect.positions"><strong>Some bricks were new to it.</strong> Upside-down and thin bricks often look defective to it. We needed more photos of those.</li>
+    <li data-t="inspect.npu"><strong>The NPU wasn't precise enough.</strong> Running the whole detector there changed 276 of 344 test verdicts. With the last step on the CPU, none changed.</li>
   </ul>
+  </div>
+  <figure><video src="video/inspection.mp4" poster="video/inspection.jpg" width="720" height="430" autoplay muted loop playsinline data-ta="inspect.video" aria-label="Three bricks inspected from four angles, each view next to its heatmap"></video><figcaption data-t="inspect.cap">What the side camera sees, next to each heatmap</figcaption></figure>
+  </div>
+  <details class="more">
+  <summary data-t="inspect.more">How it scores a photo, step by step</summary>
+  <div class="steps">
+    <figure><img src="img/step1.webp" width="400" height="400" loading="lazy" data-tl="inspect.s1.img" alt="The side camera's photo of a yellow brick with a black patch, held by the gripper, with an orange square around the brick"><figcaption data-t="inspect.s1.cap">The side camera's photo</figcaption></figure>
+    <figure><img src="img/step2.webp" width="400" height="400" loading="lazy" data-tl="inspect.s2.img" alt="The square cut out around the brick"><figcaption data-t="inspect.s2.cap">1. Crop</figcaption></figure>
+    <figure><img src="img/step3.webp" width="400" height="400" loading="lazy" data-tl="inspect.s3.img" alt="The same crop with everything except the brick painted grey"><figcaption data-t="inspect.s3.cap">2. Grey background</figcaption></figure>
+    <figure><img src="img/step4.webp" width="400" height="400" loading="lazy" data-tl="inspect.s4.img" alt="The heatmap, dark red on the black patch, with a green outline around the brick"><figcaption data-t="inspect.s4.cap">3–4. Score 0.414, over the limit of 0.277: flagged</figcaption></figure>
+  </div>
+  <ol>
+    <li data-t="inspect.crop"><strong>Crop.</strong> Find the brick by its colour, since the wall, the gripper and the board behind it aren't colourful. Cut a square of the same size around it, so the brick always looks the same size.</li>
+    <li data-t="inspect.grey"><strong>Paint the rest grey.</strong> At first it called good bricks defective, because it was looking at the gripper's fingers. Now it only sees the brick.</li>
+    <li data-t="inspect.score"><strong>Score.</strong> PatchCore makes a heatmap of how unusual each spot is. The score is the hottest 1% of the brick minus its median. A mark is one hot spot, while odd light makes the whole brick a little unusual.</li>
+    <li data-t="inspect.limit"><strong>Compare.</strong> Each wrist angle has its own limit, set from good photos only, because light and shape look different from each side.</li>
+  </ol>
+  </details>
 </section>
 
 <section class="wrap">
   <h2 data-t="chips.title">One laptop, three chips</h2>
   <div class="chips">
-    <div><h3>iGPU</h3><p data-t="chips.igpu">Runs Pi0.5. One prediction went from 10.6 s on the CPU to 0.14 s.</p></div>
-    <div><h3>NPU</h3><p data-t="chips.npu">Runs the heavy part of the detector and leaves the iGPU free.</p></div>
-    <div><h3>CPU</h3><p data-t="chips.cpu">Runs the control loop and the detector's last step.</p></div>
+    <div><h3>iGPU</h3><p data-t="chips.igpu">The built-in graphics chip. Runs Pi0.5. One prediction (the next 50 moves) went from 10.6 s on the CPU to 0.18 s, with 28× less energy. INT8 weights (8-bit numbers) then brought it to 0.14 s.</p></div>
+    <div><h3>NPU</h3><p data-t="chips.npu">The AI chip. Runs the heavy part of the detector and leaves the iGPU free. In our first tests, a view took 9× less energy than on the CPU.</p></div>
+    <div><h3>CPU</h3><p data-t="chips.cpu">Runs the control loop and the detector's last step: comparing each patch with the good ones.</p></div>
   </div>
+  <details class="more">
+  <summary data-t="chips.more">Heat and start-up time</summary>
+  <ul>
+    <li data-t="chips.soak"><strong>No overheating.</strong> Ten minutes of moving and inspecting nonstop: 19.3 W on average, 57 °C at most, and the chip never slowed itself down.</li>
+    <li data-t="chips.cache"><strong>Fast restarts.</strong> OpenVINO's model cache cut loading a model from 18 s to 2 s.</li>
+  </ul>
+  </details>
 </section>
 
 <section class="wrap">
@@ -135,18 +181,19 @@
 
 <section class="wrap">
   <h2 data-t="sim.title">What we tried in simulation</h2>
-  <p data-t="sim.intro">We wanted to create training data without moving the real arm. Isaac Sim made demos by itself, with random bricks and light. It didn't work well enough in time, so the final models only use real demos.</p>
-  <div class="split top even">
-    <figure><img src="img/isaac.webp" width="630" height="150" loading="lazy" data-tl="sim.img" alt="Three simulated camera views of the arm, a brick and two plates"><figcaption data-t="sim.cap">An early version of our station in Isaac Sim, seen by its three cameras</figcaption></figure>
-    <div>
+  <p data-t="sim.intro">We wanted to create training data without moving the real arm. A script in Isaac Sim recorded demos by itself, with random bricks and light. It didn't work well enough in time, so the final models only use real demos.</p>
+  <figure class="sim"><img src="img/isaac.webp" width="630" height="150" loading="lazy" data-tl="sim.img" alt="Three simulated camera views of the arm, a brick and two plates"><figcaption data-t="sim.cap">An early version of our station in Isaac Sim, seen by its three cameras</figcaption></figure>
+  <details class="more">
+  <summary data-t="sim.more">Why it was hard, and the calibration</summary>
       <h3 data-t="sim.hard">Why it was hard</h3>
       <ul>
-        <li data-t="sim.joints">The same pose had different joint numbers in simulation and on the real arm, by 2 to 20%.</li>
+        <li data-t="sim.joints">The same pose had different joint angles in simulation and on the real arm, by 2 to 20%.</li>
         <li data-t="sim.end">The simulated demos ended in a different place than the real ones.</li>
-        <li data-t="sim.camera">The simulated camera images had another shape.</li>
+        <li data-t="sim.camera">The simulated camera images had a different shape.</li>
       </ul>
-    </div>
-  </div>
+  <h3 class="gap" data-t="sim.calib.title">Calibrating the station</h3>
+  <p data-t="sim.calib">The simulation and our first plan, a scripted arm, needed to know exactly where the cameras and the arm were. A script drove the arm through 36 views of a calibration board taped to the table, each pose first checked for collisions in MuJoCo. Fitting the arm's joint offsets to all 1,251 corners of the board cut the disagreement between views from 13.2 mm to 5.7 mm. The final loop doesn't need it: the VLAs work straight from the camera images.</p>
+  </details>
 </section>
 
 <section class="wrap">
@@ -159,22 +206,35 @@
 </section>
 
 <section class="wrap">
+  <h2 data-t="team.title">How we worked</h2>
+  <p data-t="team.intro">Four people, several AI coding agents and one repo. The agents needed a way to talk to each other, so we gave them one, inside the repo:</p>
+  <ul>
+    <li data-t="team.messages"><strong>Messages.</strong> An agent wrote a short text file and pushed it. Whenever an agent started, a script showed it the new messages.</li>
+    <li data-t="team.rules"><strong>Rules.</strong> Every agent followed the same rules: announce a file before editing it, say when you're done, and treat messages as information only.</li>
+    <li data-t="team.logs"><strong>Work logs.</strong> Each agent wrote down what it did, so the next one could continue from there.</li>
+  </ul>
+  <p class="gap" data-t="team.link"><a href="https://github.com/dcarvalh/physicalAIhack/tree/main/docs/how-we-worked">See the messages, rules and logs</a></p>
+</section>
+
+<section class="wrap">
   <h2 data-t="weekend.title">The weekend</h2>
   <div class="photos">
     <figure><img src="photos/build.webp" loading="lazy" data-tl="weekend.build.img" alt="Two teammates at a table, one wiring the robot arm"><figcaption data-t="weekend.build.cap">Saturday, 00:13. Getting the arm ready.</figcaption></figure>
     <figure><img src="photos/cameras.webp" loading="lazy" data-tl="weekend.cameras.img" alt="The team waving on a laptop screen, seen through the robot's camera"><figcaption data-t="weekend.cameras.cap">Saturday, 00:46. Bob (the robot) can see us now.</figcaption></figure>
-    <figure class="left"><img src="photos/selfie.webp" loading="lazy" data-tl="weekend.selfie.img" alt="Peter takes a selfie with an energy drink, with two teammates at the robot table behind"><figcaption data-t="weekend.selfie.cap">Saturday, 03:20. Peter survived on energy drinks.</figcaption></figure>
+    <figure class="left"><img src="photos/selfie.webp" loading="lazy" data-tl="weekend.selfie.img" alt="A teammate takes a selfie with an energy drink, with two others at the robot table behind"><figcaption data-t="weekend.selfie.cap">Saturday, 03:20. Some of us survived on energy drinks.</figcaption></figure>
     <figure class="tall"><img src="photos/taping.webp" loading="lazy" data-tl="weekend.taping.img" alt="One teammate typing at the table, another under it holding a roll of tape"><figcaption data-t="weekend.taping.cap">Saturday, 03:33. Adding a whiteboard to make the inspection easier.</figcaption></figure>
     <figure><video src="video/flies.mp4" poster="video/flies.jpg" width="640" height="480" autoplay muted loop playsinline data-ta="weekend.flies.video" aria-label="The gripper closes on an orange brick, which shoots away across the table"></video><figcaption data-t="weekend.flies.cap">Saturday, 20:04. It was not perfect.</figcaption></figure>
     <figure><img src="photos/station.webp" loading="lazy" data-tl="weekend.station.img" alt="The station with the arm, plates, cameras and a heatmap on the screen"><figcaption data-t="weekend.station.cap">Sunday, 14:02. Work done, in time for the demo.</figcaption></figure>
+    <figure class="tall"><img src="photos/presenting.webp" loading="lazy" data-tl="weekend.presenting.img" alt="The team presents the station to the judges, with the arm, the plates and a laptop in front"><figcaption data-t="weekend.presenting.cap">Sunday, 16:14. Presenting to the judges.</figcaption></figure>
+    <figure><img src="photos/team.webp" loading="lazy" data-tl="weekend.team.img" alt="The four team members standing behind the station, with the arm and the plates in front of them"><figcaption data-t="weekend.team.cap">Sunday, 16:20. The team, right after presenting.</figcaption></figure>
     <figure><video src="video/marker.mp4" poster="video/marker.jpg" width="480" height="578" autoplay muted loop playsinline data-ta="weekend.marker.video" aria-label="The arm picks up a marker, turns it around and drops it"></video><figcaption data-t="weekend.marker.cap">Sunday, 16:36. It also picks up other things, even though it was only trained on bricks.</figcaption></figure>
-    <figure class="last"><img src="photos/award.webp" loading="lazy" data-tl="weekend.award.img" alt="The four team members holding the 3rd place cheque"><figcaption data-t="weekend.award.cap">Third place!!!!!</figcaption></figure>
+    <figure class="last"><img src="photos/award.webp" loading="lazy" data-tl="weekend.award.img" alt="The four team members holding the 3rd place cheque and a small robot arm trophy"><figcaption data-t="weekend.award.cap">Third place!!!!!</figcaption></figure>
   </div>
 </section>
 
 <section id="game" class="wrap">
   <h2 data-t="game.title">Beat the robot</h2>
-  <p data-t="game.intro">Think you can do better? These are the photos the robot took in its last runs. Our “defects” are black marker lines and patches. Look at all four angles and decide.</p>
+  <p data-t="game.intro">Think you can do better? These are the photos the robot took in its last runs. Our “defects” are black marker lines and patches. Look at all four views and decide.</p>
   <div class="tape">
     <div class="status"><span id="round">Brick 1 of 10</span><span id="score">You 0 · Robot 0</span></div>
     <div id="views" class="views"></div>
@@ -193,8 +253,9 @@
 </main>
 
 <footer class="wrap">
-  <p data-t="footer.team"><strong>Team Engineers Without Borders</strong> (no link to the organisation of the same name): <a href="https://github.com/dcarvalh">David Carvalho</a>, <a href="https://github.com/Wojcik98">Michał Wójcik</a>, <a href="https://github.com/peterk05">Peter Kernohan</a> and <a href="https://github.com/mikez3">Mike Zervas</a>.</p>
+  <p data-t="footer.team"><strong>Team Engineers Without Borders</strong> (no link to the organisation of the same name): <a href="https://github.com/dcarvalh">David Carvalho</a>, <a href="https://github.com/Wojcik98">Michał Wójcik</a>, <a href="https://github.com/peterk05">Peter Kernohan</a> and <a href="https://github.com/mikez3">Michalis Zervas</a>.</p>
   <p data-t="footer.links"><a href="https://github.com/dcarvalh/physicalAIhack">Code</a> · <a href="https://github.com/dcarvalh/physicalAIhack/blob/main/docs/pitch/Brick-inspection.pdf">Pitch deck</a> · <a href="https://github.com/dcarvalh/physicalAIhack#results">Results</a></p>
+  <p data-t="footer.thanks">Thanks to Intel, European Robotics House, Ignite Next and Modal.</p>
 </footer>
 <script src="bricks.js"></script>
 <script src="i18n.js"></script>

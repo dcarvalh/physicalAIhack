@@ -32,6 +32,7 @@ const I18N = {
       lose: 'The robot wins!',
       final: 'You got {you} of {total}, the robot got {robot}.',
       faster: 'Now do it faster than 16 photos a second.',
+      readTime: '{n} min read',
     },
   },
 };
@@ -76,8 +77,16 @@ const num = (x, digits) => x.toLocaleString(LANG, { minimumFractionDigits: digit
     document.head.append(s);
   });
 
+  // Read time of the text you see at first: the boxes that open on click don't count. About 230 words a minute.
+  function readTime() {
+    const words = [document.querySelector('header'), document.querySelector('main')]
+      .map(el => el.innerText.split(/\s+/).filter(Boolean).length).reduce((a, b) => a + b, 0);
+    document.getElementById('readtime').textContent = t('readTime', { n: Math.max(1, Math.ceil(words / 230)) });
+  }
+
   function choose(code) {
-    return load(code).then(() => apply(code), () => apply('en')).finally(() => root.classList.remove('wait'));
+    return load(code).then(() => apply(code), () => apply('en'))
+      .finally(() => { root.classList.remove('wait'); readTime(); });
   }
 
   document.querySelectorAll('.langs a').forEach(a => a.addEventListener('click', e => {
