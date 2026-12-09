@@ -6,6 +6,9 @@
   --body: "Atkinson Hyperlegible", Verdana, sans-serif;
   color-scheme: light;
 }
+/* Our two fonts have no Greek letters, so Greek uses two that look close. */
+:root:lang(el) { --display: Manrope, Arial, sans-serif; --body: "Noto Sans", Verdana, sans-serif; }
+.wait body { visibility: hidden; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { scroll-behavior: smooth; }
@@ -70,6 +73,11 @@ td:first-child { font-weight: 700; white-space: nowrap; }
 .photos .left img { object-position: left; }
 .photos .tall { grid-row: span 2; }
 .photos .tall img { aspect-ratio: auto; flex: 1 1 0; min-height: 0; }
+/* language menu */
+.langs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 18px; padding-block: 16px 0; font-size: .9rem; }
+.langs a { text-decoration: none; color: var(--soft); padding: 2px 0; border-bottom: 2px solid transparent; }
+.langs a:hover { color: var(--tape); }
+.langs a[aria-current] { color: var(--tape); font-weight: 700; border-bottom-color: var(--brick); }
 footer { border-top: 14px solid var(--tape); margin-top: 30px; }
 
 @media (max-width: 760px) {
